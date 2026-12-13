@@ -1,0 +1,118 @@
+#|
+Goal: to develop interval arithmetic (IA) following the IEEE 1788 guidelines.
+Tests for intervals.lsp (interval arithmetic following the IEEE standard,
+by Stewart Breier).
+Run from this directory:
+  sbcl --noinform --non-interactive --load IA-tests.lsp
+|#
+
+(load "intervals.lsp")
+
+(defun check (name got want)
+  (format t "~A: ~A ~A~%" name (if (equal got want) "ok  " "FAIL") got))
+
+(check "[-4, 5]"      (interval-sqr -4 5)       '(0 25))
+(check "[-4, -2]"     (interval-sqr -4 -2)      '(4 16))
+(check "[4, 5]"       (interval-sqr 4 5)        '(16 25))
+(check "[-3, 0]"      (interval-sqr -3 0)       '(0 9))
+(check "[0, 0]"       (interval-sqr 0 0)        '(0 0))
+(check "[-1/2, 1/3]"  (interval-sqr -1/2 1/3)   '(0 1/4))
+(check "[-inf, 5]"    (interval-sqr 'minf 5)    '(0 inf))
+(check "[-inf, -2]"   (interval-sqr 'minf -2)   '(4 inf))
+(check "[-inf, 0]"    (interval-sqr 'minf 0)    '(0 inf))
+(check "[-inf, inf]"  (interval-sqr 'minf 'inf) '(0 inf))
+(check "[3, inf]"     (interval-sqr 3 'inf)     '(9 inf))
+(check "[0, inf]"     (interval-sqr 0 'inf)     '(0 inf))
+(check "[-3, inf]"    (interval-sqr -3 'inf)    '(0 inf))
+(check "empty"        (interval-sqr nil nil)    nil)
+(check "reversed"     (interval-sqr 2 -3)       nil)
+(check "infinity reversed" (interval-sqr 'inf 'minf) nil)
+(check "[inf inf]" (interval-sqr 'inf 'inf) nil)
+(check "[-inf -inf]" (interval-sqr 'minf 'minf) nil)
+
+(check "add [1,2]+[3,4]"      (interval-add 1 2 3 4)       '(4 6))
+(check "add [-1,2]+[-3,5]"    (interval-add -1 2 -3 5)     '(-4 7))
+(check "mult [1,2]*[3,4]"     (interval-mult 1 2 3 4)      '(3 8))
+(check "mult [-1,2]*[3,4]"    (interval-mult -1 2 3 4)     '(-4 8))
+(check "mult [-2,-1]*[-4,3]"  (interval-mult -2 -1 -4 3)   '(-6 8))
+(check "mult [-1,2]*[-3,5]"   (interval-mult -1 2 -3 5)    '(-6 10))
+(check "mult [-1,2]*[-1,2]"   (interval-mult -1 2 -1 2)    '(-2 4))
+(check "square [-1,2]"        (interval-sqr -1 2)         '(0 4))
+
+(check "mult [1,2]*[3,inf]"     (interval-mult 1 2 3 'inf)       '(3 inf))
+(check "mult [0,2]*[1,inf]"     (interval-mult 0 2 1 'inf)       '(0 inf))
+(check "mult [-2,-1]*[3,inf]"   (interval-mult -2 -1 3 'inf)     '(minf -3))
+(check "mult [-1,2]*[3,inf]"    (interval-mult -1 2 3 'inf)      '(minf inf))
+(check "mult [-inf,-1]*[2,3]"   (interval-mult 'minf -1 2 3)     '(minf -2))
+(check "mult [-inf,inf]*[-1,1]" (interval-mult 'minf 'inf -1 1)  '(minf inf))
+(check "mult [-inf,2]*[-inf,3]" (interval-mult 'minf 2 'minf 3)  '(minf inf))
+
+(check "add [1,inf]+[2,3]"       (interval-add 1 'inf 2 3)        '(3 inf))
+(check "add [-inf,2]+[3,4]"      (interval-add 'minf 2 3 4)       '(minf 6))
+(check "add [-inf,inf]+[1,2]"    (interval-add 'minf 'inf 1 2)    '(minf inf))
+(check "add [-inf,2]+[-inf,3]"   (interval-add 'minf 2 'minf 3)   '(minf 5))
+
+(check "neg 5"       (flip-sign 5)      -5)
+(check "neg inf"     (flip-sign 'inf)   'minf)
+(check "neg minf"    (flip-sign 'minf)  'inf)
+(check "sub [5,7]-[1,2]"        (interval-sub 5 7 1 2)          '(3 6))
+(check "sub [1,2]-[1,2]"        (interval-sub 1 2 1 2)          '(-1 1))
+(check "sub [1,inf]-[2,3]"      (interval-sub 1 'inf 2 3)       '(-2 inf))
+(check "sub [1,2]-[1,inf]"      (interval-sub 1 2 1 'inf)       '(minf 1))
+(check "sub [-inf,2]-[-inf,3]"  (interval-sub 'minf 2 'minf 3)  '(minf inf))
+
+(check "div [1,2]/[4,8]"  (interval-div 1 2 4 8)       '(1/8 1/2))
+(check "div [-2,4]/[1,2]" (interval-div -2 4 1 2)      '(-2 4))
+(check "div [1,2]/[0,1]"  (interval-div 1 2 0 1)       '(1 inf))
+(check "div [1,2]/[-1,1]" (interval-div 1 2 -1 1)      '(minf inf))
+(check "div [1,2]/[0,0]"  (interval-div 1 2 0 0)       nil)
+(check "recip [1,inf]"    (interval-recip 1 'inf)      '(0 1))
+(check "recip [-inf,-2]"  (interval-recip 'minf -2)    '(-1/2 0))
+(check "recip [0,inf]"    (interval-recip 0 'inf)      '(0 inf))
+(check "recip [-inf,0]"   (interval-recip 'minf 0)     '(minf 0))
+(check "sub [3,3]-[3,3]"  (interval-sub 3 3 3 3)  '(0 0))
+;;; intersect / hull
+(check "int [1,3]^[2,5]"       (interval-intersect 1 3 2 5)         '(2 3))
+(check "int disjoint"          (interval-intersect 1 2 3 4)         nil)
+(check "int touching"          (interval-intersect 1 2 2 3)         '(2 2))
+(check "int [minf,5]^[2,inf]"  (interval-intersect 'minf 5 2 'inf)  '(2 5))
+(check "int [minf,5]^[minf,3]" (interval-intersect 'minf 5 'minf 3) '(minf 3))
+(check "int [1,inf]^[2,inf]"   (interval-intersect 1 'inf 2 'inf)   '(2 inf))
+(check "int [minf,inf]^[1,2]"  (interval-intersect 'minf 'inf 1 2)  '(1 2))
+(check "int [minf,0]^[1,inf]"  (interval-intersect 'minf 0 1 'inf)  nil)
+(check "hull [1,2],[5,6]"      (interval-hull 1 2 5 6)              '(1 6))
+(check "hull [1,3],[2,5]"      (interval-hull 1 3 2 5)              '(1 5))
+(check "hull [minf,0],[1,2]"   (interval-hull 'minf 0 1 2)          '(minf 2))
+(check "hull [1,inf],[0,2]"    (interval-hull 1 'inf 0 2)           '(0 inf))
+
+;;; rounding: the helpers
+(check "down 0.1d0"    (< (round-down 0.1d0) 0.1d0)  t)
+(check "up 0.1d0"      (> (round-up 0.1d0) 0.1d0)    t)
+(check "down -2d0"     (< (round-down -2d0) -2d0)    t)
+(check "up -2d0"       (> (round-up -2d0) -2d0)      t)
+(check "down single"   (< (round-down 0.1) 0.1)      t)
+(check "up single"     (> (round-up 0.1) 0.1)        t)
+(check "down 0d0"      (< (round-down 0d0) 0d0)      t)
+(check "up 0d0"        (> (round-up 0d0) 0d0)        t)
+(check "down exact"    (round-down 1/3)              1/3)
+(check "up exact"      (round-up 0)                  0)
+(check "down minf"     (round-down 'minf)            'minf)
+(check "up inf"        (round-up 'inf)               'inf)
+
+;;; rounding: results must contain the exact answer
+(check "add contains"
+       (let ((r (interval-add 0.1d0 0.1d0 0.2d0 0.2d0))
+             (x (+ (rational 0.1d0) (rational 0.2d0))))
+         (< (rational (first r)) x (rational (second r))))
+       t)
+(check "mult contains"
+       (let ((r (interval-mult 0.1d0 0.1d0 0.3d0 0.3d0))
+             (x (* (rational 0.1d0) (rational 0.3d0))))
+         (< (rational (first r)) x (rational (second r))))
+       t)
+
+;;; float zeros
+(check "recip [0.0,2d0] upper"  (second (interval-recip 0d0 2d0))       'inf)
+(check "recip [-2d0,0.0] lower" (first (interval-recip -2d0 0d0))       'minf)
+(check "recip [0.0,0.0]"        (interval-recip 0d0 0d0)                nil)
+(check "mult 0.0*inf"           (second (interval-mult 0d0 0d0 1 'inf)) 0)

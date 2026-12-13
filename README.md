@@ -1,0 +1,95 @@
+# IA: interval arithmetic in Common Lisp, with a Maxima interface
+
+The goal is to develop interval arithmetic (IA) following the IEEE 1788
+guidelines. This is a partial implementation and does not claim conformance.
+
+## Files
+
+- `intervals.lsp`: the library (developed with SBCL)
+- `intervalA-maxima.lisp`: named functions for Maxima
+- `intervalA-ops.lsp`: operator support, work in progress
+- `IA-tests.lsp`: tests
+
+## Use
+
+Run these from the project folder.
+
+    sbcl --noinform --non-interactive --load IA-tests.lsp
+
+In Maxima:
+
+    load("./intervalA-maxima.lisp")$
+    interval_sub([1,2], [1,2]);    /* [-1, 1] */
+
+## Progress report
+
+**Core library**
+
+- Addition, subtraction, multiplication, division, reciprocal and square
+- Intersection and hull
+- Unbounded intervals using `inf` and `minf`, including 0 × inf = 0
+- Division by intervals containing zero
+- Set semantics: [1,2] - [1,2] gives [-1,1]
+- Exact arithmetic for integers and ratios
+- Outward rounding for floats
+
+**Maxima interface**
+
+- `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
+  `interval_hull`, `interval_intersect`, `interval_sqr`, `interval_recip`
+- Conversion of Maxima's ratios and infinities
+- No changes to Maxima's source code
+
+**Testing**
+
+- 85 passing checks for the library
+- Maxima functions spot-checked
+
+**Operator support (`+ - * /`)**
+
+- Started in `intervalA-ops.lsp`; `+ - * /` do not work on intervals yet
+
+## Floating-point handling
+
+- Integer and ratio endpoints are computed exactly.
+- Float results are widened outward by |x| × 2ε after the operation
+  (a float zero by the smallest positive float).
+- Bounds are not the tightest possible, which the standard asks of the
+  basic operations.
+
+**Known limitations**
+
+- Containment is not guaranteed when one call mixes floats and ratios.
+- Extremely small floats (around 1e-310 and below) are not widened.
+- Maxima bigfloats and float overflow are not yet handled.
+
+## To do
+
+- [ ] Operator support for `+ - * /` in Maxima
+- [ ] Constants and constructors: empty, entire, numsToInterval, textToInterval, setDec
+- [ ] Validation and exceptions: invalid endpoints, NaI, warnings
+- [ ] Negation, fused multiply-add
+- [ ] Elementary functions: square root, powers, exponentials, logarithms,
+      trigonometric and hyperbolic functions, rounding, absolute value, min, max
+- [ ] Reverse operations, including two-output division
+- [ ] Cancellative operations
+- [ ] Numeric functions: inf, sup, mid, wid, rad, mag, mig
+- [ ] Comparisons: isEmpty, isEntire, equal, subset, less, precedes,
+      interior, strictLess, strictPrecedes, disjoint
+- [ ] Decorations
+- [ ] Recommended extras: overlap, rootn, expm1, logp1, hypot, rSqrt,
+      isCommonInterval, isSingleton, isMember
+- [ ] Exact sums and dot products
+- [ ] Text and interchange formats
+- [ ] Conformance documentation
+
+The list of remaining items is based on a third-party summary of IEEE 1788
+and has not been checked against the standard's text.
+
+## Credits and license
+
+By Stewart Breier, developed with guidance from Claude (an AI), which
+suggested some of the code, wrote most of the tests and much of the Maxima
+interface code.
+
+MIT License; see `LICENSE`.
