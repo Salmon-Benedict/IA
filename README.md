@@ -2,6 +2,7 @@
 
 The goal is to develop interval arithmetic (IA) following the IEEE 1788
 guidelines. This is a partial implementation and does not claim conformance.
+You may consider it an "On the road to. . .IEEE 1788."
 
 ## Files
 
