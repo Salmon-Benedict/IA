@@ -63,4 +63,24 @@ Pure Claude
               (simplus (cons (car x) terms) 1 t)   ; variables left over
               (first terms))))))                   ; just the interval
 
+
+(defun ia-times (x w z)
+"
+- x is the expression Maxima hands you.
+- z indicates whether the arguments are already simplified; w is only passed on.
+- This function implements interval multiplication for Maxima, following IEEE 1788 guidelines.
+- The last line is the hook: it tells Maxima to use ia-times for *.
+Pure Claude
+"
+  (let ((args (if z
+                  (cdr x)
+                  (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+    (if (notany #'interval-p args)
+        (simptimes x w z)                    ; no intervals: ordinary Maxima
+        (let ((terms (opera (cons (car x) args))))
+          (if (rest terms)
+              (simptimes (cons (car x) terms) 1 t)   ; variables left over
+              (first terms))))))                   ; just the interval
+
 (setf (get 'mplus 'operators) 'ia-plus)
+(setf (get 'mtimes 'operators) 'ia-times)

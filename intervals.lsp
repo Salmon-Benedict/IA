@@ -11,9 +11,16 @@ Don't mix floats and ratios in one call: containment isn't guaranteed.
 Still to implement:
 - decorations
 - elementary functions
-- operator overloading
+. . .
 |#
 
+(defmacro def-interval-op (name args &body body)
+  "Like defun, but returns nil if any argument is nil.
+  Works with most functions. Some don't need it.
+  By Claude."
+  `(defun ,name ,args
+     (unless (some #'null (list ,@args))
+       ,@body)))
 ;;; Rounding
 
 (defun widen-by (q)
@@ -93,7 +100,7 @@ For + - * / expt"
 ((member 'inf (list a b)) 'inf)
 (t (+ a b))))
 
-(defun interval-add (a b c d)    
+(def-interval-op interval-add (a b c d)    
 ; [a,b] + [c,d]
 
 (widen (add-infinity a c) (add-infinity b d)))
@@ -104,7 +111,7 @@ For + - * / expt"
 ((eq a 'minf) 'inf)
 (t (- a))))
 
-(defun interval-sub (a b c d)
+(def-interval-op interval-sub (a b c d)
 (interval-add a b (flip-sign d) (flip-sign c)))
 
 (defun sign-of (x)
@@ -126,7 +133,7 @@ numerical product i.e. (3 4) -> 12"
 (t (* a b))
 ))
 
-(defun interval-mult (a b c d)
+(def-interval-op interval-mult (a b c d)
 ; [a,b] * [c,d]
 ; compute a·c, a·d, b·c and b·d, then take their min and max.
 (let* ((r1 (mult-infinity a c))
@@ -149,7 +156,7 @@ numerical product i.e. (3 4) -> 12"
 )
 
 
-(defun interval-recip (c d)
+(def-interval-op interval-recip (c d)
 "For interval-div."
 
 (cond 
@@ -159,7 +166,7 @@ numerical product i.e. (3 4) -> 12"
 ((and (= (sign-of c) -1) (= (sign-of d) 1)) (list 'minf 'inf)) ; 0 inside
 (t (widen (inf-recip d) (inf-recip c))))) ;0 outside
 
-(defun interval-div (a b c d)
+(def-interval-op interval-div (a b c d)
   (let ((recip (interval-recip c d)))
     (if (null recip)
         nil
@@ -168,13 +175,13 @@ numerical product i.e. (3 4) -> 12"
 
 
 
-(defun interval-hull (a b c d)
+(def-interval-op interval-hull (a b c d)
 "Returns the smaller of a c and the larger of b d;
 considering 'inf & 'minf."
 
 (list (min-i a c) (max-i b d)))
 
-(defun interval-intersect (a b c d)
+(def-interval-op interval-intersect (a b c d)
 
 (let ((lb (max-i a c)) (ub (min-i b d)))
 (cond ((eq lb 'inf) nil)
