@@ -104,3 +104,9 @@ suggested some of the code, wrote most of the tests and much of the Maxima
 interface code.
 
 MIT License; see `LICENSE`.
+
+## Contributing
+
+Contributions are welcome, including from beginners. The comparison
+operations are open for contribution. See
+[CONTRIBUTING.md](CONTRIBUTING.md) to get started.
