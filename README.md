@@ -8,7 +8,7 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 - `intervals.lsp`: the library (developed with SBCL)
 - `intervalA-maxima.lisp`: named functions for Maxima
-- `intervalA-ops.lsp`: operator support, work in progress
+- `intervalA-ops.lsp`: operator support (`+` works)
 - `IA-tests.lsp`: tests
 
 ## Use
@@ -46,9 +46,17 @@ In Maxima:
 - 85 passing checks for the library
 - Maxima functions spot-checked
 
-**Operator support (`+ - * /`)**
+**Operator support**
 
-- Started in `intervalA-ops.lsp`; `+ - * /` do not work on intervals yet
+- `+` works on intervals, numbers and symbols:
+
+      load("./intervalA-ops.lsp")$
+      interval(1,2) + interval(3,4);    /* interval(4,6) */
+      interval(1,2) + 5;                /* interval(6,7) */
+      interval(1,2) + a;                /* a + interval(1,2) */
+
+- Not yet working: `*`, `-`, `/`, `^`, and possibly ∩ (intersection)
+- Loading the file changes how Maxima simplifies `+` for that session
 
 ## Floating-point handling
 
@@ -66,7 +74,9 @@ In Maxima:
 
 ## To do
 
-- [ ] Operator support for `+ - * /` in Maxima
+- [x] `+` operator in Maxima
+- [ ] `*`, `-`, `/` and `^` operators
+- [ ] Possibly an ∩ (intersection) operator
 - [ ] Constants and constructors: empty, entire, numsToInterval, textToInterval, setDec
 - [ ] Validation and exceptions: invalid endpoints, NaI, warnings
 - [ ] Negation, fused multiply-add

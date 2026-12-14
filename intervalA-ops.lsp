@@ -14,23 +14,53 @@ Starter skeleton written by Claude (an AI).
 (and (consp x) (eq (caar x) '$interval)))
 
 (defun make-interval (a b)
-(list '($interval simp) a b))
+(list '($interval simp) (to-max a) (to-max b)))
 
 (defun interval-pair (x)
-(if (interval-p x) (cdr x)
-  (list x x)))
+(if (interval-p x)
+      (mapcar #'from-max (cdr x))
+      (list (from-max x) (from-max x))))
 
-;; Put our own function in front of Maxima's simplifier for OP.
-;; IA-FN is a library function such as #'interval-add.
-;; ORIGINAL is Maxima's own simplifier for OP.
-(defun ia-hook (op ia-fn original)
-  (setf (get op 'operators)
-        (lambda (x w z)
-          ;; TODO 1. simplify the arguments (cdr x), unless z says they already are
-          ;; TODO 2. if one is an interval and the rest are intervals or numbers,
-          ;;         combine them with ia-fn
-          ;; 3. otherwise let Maxima do what it always did
-          (funcall original x w z))))
+(defun operand-p (e)
+"Is it an interval or a number?"
+  (or (interval-p e) (numberp (from-max e))))
 
-;; Start with + only.
-(ia-hook 'mplus #'interval-add #'simplus)
+(defun combine-terms (ia-fn terms)
+
+  (let ((vars (remove-if #'operand-p terms))
+    (consts (remove-if-not #'operand-p terms)))
+(cons (combine-consts ia-fn consts) vars)))
+
+(defun combine-consts (ia-fn consts)
+"Combines all constants and intervals."
+  (let ((r (reduce (lambda (p q) (apply ia-fn (append p q)))
+                   (mapcar #'interval-pair consts))))
+    (make-interval (first r) (second r))))
+
+(defun opera (expr)
+
+  (let ((op (caar expr)) (terms (cdr expr)))
+  (cond ((equal op 'mplus) (combine-terms #'interval-add terms))
+    ((equal op 'mtimes) (combine-terms #'interval-mult terms))
+  ))
+)
+
+(defun ia-plus (x w z)
+"
+- x is the expression Maxima hands you.
+- z says whether its arguments are already simplified. w is only passed on.
+- The last line is the hook: it tells Maxima to use ia-plus for +.
+Pure Claude
+"
+
+  (let ((args (if z
+                  (cdr x)
+                  (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+    (if (notany #'interval-p args)
+        (simplus x w z)                    ; no intervals: ordinary Maxima
+        (let ((terms (opera (cons (car x) args))))
+          (if (rest terms)
+              (simplus (cons (car x) terms) 1 t)   ; variables left over
+              (first terms))))))                   ; just the interval
+
+(setf (get 'mplus 'operators) 'ia-plus)
