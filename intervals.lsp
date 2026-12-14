@@ -26,6 +26,19 @@ Still to implement:
   `(defun ,name ,args
      (unless (some #'null (list ,@args))
        ,@body)))
+
+;;; Constructors
+
+(defun nums-to-interval (lo hi)
+
+  (cond
+  ((or (null lo) (null hi)) (format t "nil input.~%") nil)
+  ((eq 'inf lo) (format t "infinity low.~%") nil)
+  ((eq 'minf hi) (format t "-infinity high.~%") nil)
+  ((and (numberp lo) (numberp hi)
+    (< hi lo)) (format t "reversed interval.~%") nil)
+  (t (list lo hi))))
+
 ;;; Rounding
 
 (defun widen-by (q)

@@ -161,3 +161,20 @@ Run from this directory:
 (check "down -max single"
        (handler-case (round-down (- most-positive-single-float)) (error () :overflow))
        'minf)
+
+;;; constructor: nums-to-interval
+(defun quiet-make (lo hi)          ; hide the warning text during checks
+  (let ((*standard-output* (make-broadcast-stream)))
+    (nums-to-interval lo hi)))
+(check "make 1 3"          (quiet-make 1 3)         '(1 3))
+(check "make point"        (quiet-make 2 2)         '(2 2))
+(check "make ratio"        (quiet-make 1/3 1/2)     '(1/3 1/2))
+(check "make float"        (quiet-make 0.5d0 1d0)   '(0.5d0 1d0))
+(check "make minf 5"       (quiet-make 'minf 5)     '(minf 5))
+(check "make 3 inf"        (quiet-make 3 'inf)      '(3 inf))
+(check "make entire"       (quiet-make 'minf 'inf)  '(minf inf))
+(check "make reversed"     (quiet-make 3 1)         nil)
+(check "make inf low"      (quiet-make 'inf 'inf)   nil)
+(check "make minf high"    (quiet-make 'minf 'minf) nil)
+(check "make empty"        (quiet-make nil nil)     nil)
+(check "make half empty"   (quiet-make nil 5)       nil)

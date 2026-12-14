@@ -31,6 +31,7 @@ In Maxima:
 - Intersection and hull
 - Unbounded intervals using `inf` and `minf`, including 0 × inf = 0
 - Division by intervals containing zero
+- A constructor, `nums-to-interval`, that returns empty for invalid bounds
 - Empty inputs (`nil nil`) handled, and half-empty ones rejected by the hull
 - Set semantics: [1,2] - [1,2] gives [-1,1]
 - Exact arithmetic for integers and ratios
@@ -45,7 +46,7 @@ In Maxima:
 
 **Testing**
 
-- 107 passing checks for the library
+- 119 passing checks for the library
 - 559 cases from the [ITF1788 test suite](https://github.com/oheim/ITF1788)
   (bare `add`, `sub`, `mul`, `div`, `recip`, `sqr`, `intersection`,
   `convexHull`): all results contain the expected interval, 411 of them
@@ -90,7 +91,8 @@ In Maxima:
 - [x] `+`, `-` and `*` operators in Maxima
 - [ ] `/` and `^` operators
 - [ ] Possibly an ∩ (intersection) operator
-- [ ] Constants and constructors: empty, entire, numsToInterval, textToInterval, setDec
+- [x] `numsToInterval` constructor (in the library, not yet used by Maxima)
+- [ ] Constants and other constructors: empty, entire, textToInterval, setDec
 - [ ] Validation and exceptions: invalid endpoints, NaI, warnings
 - [ ] Negation, fused multiply-add
 - [ ] Elementary functions: square root, powers, exponentials, logarithms,
