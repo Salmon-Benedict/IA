@@ -45,7 +45,7 @@ In Maxima:
 
 **Testing**
 
-- 85 passing checks for the library
+- 107 passing checks for the library
 - 559 cases from the [ITF1788 test suite](https://github.com/oheim/ITF1788)
   (bare `add`, `sub`, `mul`, `div`, `recip`, `sqr`, `intersection`,
   `convexHull`): all results contain the expected interval, 411 of them
@@ -79,8 +79,7 @@ In Maxima:
 **Known limitations**
 
 - Containment is not guaranteed when one call mixes floats and ratios.
-- Extremely small floats (around 1e-310 and below) are not widened.
-- Single floats, and sums of two huge endpoints, can still overflow.
+- Adding two huge float endpoints can still overflow.
 - Maxima bigfloats are not yet handled.
 - An empty interval typed in Maxima, `interval(nil,nil)`, gives an error.
 - In products, each factor is treated as independent, so `X*X` can be wider

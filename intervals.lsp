@@ -31,17 +31,23 @@ Still to implement:
 (defun widen-by (q)
 "Returns the margin that a rounding will be widened by."
 
-(typecase q (single-float (if (zerop q) least-positive-single-float
+(typecase q (single-float (max least-positive-single-float
               (* (abs q) 2 single-float-epsilon)))
-(double-float (if (zerop q) least-positive-double-float
-                (* (abs q) 2 double-float-epsilon)))))
+
+(double-float (max least-positive-double-float
+              (* (abs q) 2 double-float-epsilon)))))
 
 (defun round-up (q)
 
 "Note, Check for overflow: M - (q + margin) < 0; M - margin < q; 
 M - margin > q, no overflow"
 
-(let ((margin (widen-by q)) (M most-positive-double-float))
+
+(let ((margin (widen-by q)) (M (typecase q 
+  (double-float most-positive-double-float)
+  (single-float most-positive-single-float)
+  (t nil)))) ; Default case: M is nil if not a float
+
 (cond 
 ((and (floatp q ) ; float
   (< (- M margin) q)) 'inf) ;overflow
@@ -53,7 +59,11 @@ M - margin > q, no overflow"
 
 "Overflow: q - margin < -M; q < margin - M"
 
-(let ((margin (widen-by q)) (M most-positive-double-float))
+(let ((margin (widen-by q)) (M (typecase q 
+  (double-float most-positive-double-float)
+  (single-float most-positive-single-float)
+  (t nil)))) ; Default case: M is nil if not a float
+
 (cond 
 ((and (floatp q)
   (< q (- margin M))) 'minf) ;overflow

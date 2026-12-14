@@ -116,3 +116,48 @@ Run from this directory:
 (check "recip [-2d0,0.0] lower" (first (interval-recip -2d0 0d0))       'minf)
 (check "recip [0.0,0.0]"        (interval-recip 0d0 0d0)                nil)
 (check "mult 0.0*inf"           (second (interval-mult 0d0 0d0 1 'inf)) 0)
+
+;;; tiny floats must still be widened
+(check "down 1d-320"   (< (round-down 1d-320) 1d-320)    t)
+(check "up 1d-320"     (> (round-up 1d-320) 1d-320)      t)
+(check "down -1d-320"  (< (round-down -1d-320) -1d-320)  t)
+(check "up tiny single" (> (round-up 1.0e-44) 1.0e-44)   t)
+
+;;; tightness: a margin that is too wide still contains, so test its size
+(check "margin 1d0 small"  (< (widen-by 1d0) 1d-15)      t)
+(check "margin 1.0 small"  (< (widen-by 1.0) 1.0e-6)     t)
+(check "add 1d0 1d0 tight"
+       (let ((r (interval-add 1d0 1d0 1d0 1d0)))
+         (< (- (second r) (first r)) 1d-14))
+       t)
+
+;;; overflow at the largest double
+(check "up max"        (round-up most-positive-double-float)         'inf)
+(check "down -max"     (round-down (- most-positive-double-float))   'minf)
+(check "add past max"
+       (second (interval-add 1d0 most-positive-double-float 3d0 4d0))
+       'inf)
+
+;;; empty inputs
+(check "add empty"       (interval-add nil nil 1 2)        nil)
+(check "sub empty"       (interval-sub 1 2 nil nil)        nil)
+(check "mult empty"      (interval-mult nil nil 1 2)       nil)
+(check "div empty"       (interval-div 1 2 nil nil)        nil)
+(check "recip empty"     (interval-recip nil nil)          nil)
+(check "intersect empty" (interval-intersect 1 2 nil nil)  nil)
+
+;;; hull with empty, and the half-empty guard
+(check "hull empty first"  (interval-hull nil nil 1 2)     '(1 2))
+(check "hull empty second" (interval-hull 1 2 nil nil)     '(1 2))
+(check "hull both empty"   (interval-hull nil nil nil nil) '(nil nil))
+(check "hull half empty"
+       (handler-case (interval-hull 1 nil 3 4) (error () :rejected))
+       :rejected)
+
+;;; overflow at the largest single float
+(check "up max single"
+       (handler-case (round-up most-positive-single-float) (error () :overflow))
+       'inf)
+(check "down -max single"
+       (handler-case (round-down (- most-positive-single-float)) (error () :overflow))
+       'minf)
