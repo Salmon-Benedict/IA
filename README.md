@@ -79,7 +79,7 @@ In Maxima:
 **Known limitations**
 
 - Containment is not guaranteed when one call mixes floats and ratios.
-- Adding two huge float endpoints can still overflow.
+- Very large float results can overflow with an error.
 - Maxima bigfloats are not yet handled.
 - An empty interval typed in Maxima, `interval(nil,nil)`, gives an error.
 - In products, each factor is treated as independent, so `X*X` can be wider
