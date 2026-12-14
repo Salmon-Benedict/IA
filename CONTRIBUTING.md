@@ -17,7 +17,8 @@ One set of work is open at the moment:
 
 - Follow the library's style: names like `interval-subset`, taking endpoints
   `(a b c d)`, with `inf` and `minf` for unbounded ends.
-- An empty interval is currently `nil`.
+- An empty interval is currently returned as `nil`. To pass one in, use
+  `nil nil` for its two endpoints.
 - The file `libieeep1788_bool.itl` in the
   [ITF1788 test suite](https://github.com/oheim/ITF1788) has test cases.
   Check that file's license header before copying from it.
