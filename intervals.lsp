@@ -14,6 +14,11 @@ Still to implement:
 . . .
 |#
 
+(defun check-interval (lo hi)
+  "Error if exactly one endpoint is nil."
+  (unless (eq (null lo) (null hi))
+    (error "Half-empty interval: ~a ~a" lo hi)))
+
 (defmacro def-interval-op (name args &body body)
   "Like defun, but returns nil if any argument is nil.
   Works with most functions. Some don't need it.
@@ -33,17 +38,28 @@ Still to implement:
 
 (defun round-up (q)
 
+"Note, Check for overflow: M - (q + margin) < 0; M - margin < q; 
+M - margin > q, no overflow"
+
+(let ((margin (widen-by q)) (M most-positive-double-float))
 (cond 
-((floatp q ) (+ q (widen-by q))) ; float
+((and (floatp q ) ; float
+  (< (- M margin) q)) 'inf) ;overflow
+((floatp q) (+ q margin)) ; no overflow
 (t q))     ; exact integer or ratio, or 'minf
-)
+))
 
 (defun round-down (q)
 
+"Overflow: q - margin < -M; q < margin - M"
+
+(let ((margin (widen-by q)) (M most-positive-double-float))
 (cond 
-((floatp q) (- q (widen-by q))) ; float
+((and (floatp q)
+  (< q (- margin M))) 'minf) ;overflow
+((floatp q) (- q margin)) ; no overflow
 (t q))     ; exact integer or ratio, or 'inf
-)
+))
 
 (defun widen (lo hi)
 "Utilized instead of (list a b) -> (widen a b)
@@ -175,11 +191,18 @@ numerical product i.e. (3 4) -> 12"
 
 
 
-(def-interval-op interval-hull (a b c d)
+(defun interval-hull (a b c d)
 "Returns the smaller of a c and the larger of b d;
 considering 'inf & 'minf."
 
-(list (min-i a c) (max-i b d)))
+; guard
+(check-interval a b)
+(check-interval c d)
+
+(cond
+((null a) (list c d))
+((null c) (list a b))
+(t (list (min-i a c) (max-i b d)))))
 
 (def-interval-op interval-intersect (a b c d)
 

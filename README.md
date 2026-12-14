@@ -8,8 +8,9 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 - `intervals.lsp`: the library (developed with SBCL)
 - `intervalA-maxima.lisp`: named functions for Maxima
-- `intervalA-ops.lsp`: operator support (`+` works)
+- `intervalA-ops.lsp`: operator support (`+`, `-` and `*` work)
 - `IA-tests.lsp`: tests
+- `itl-tests.lisp`: runs the external ITF1788 test cases
 
 ## Use
 
@@ -30,9 +31,10 @@ In Maxima:
 - Intersection and hull
 - Unbounded intervals using `inf` and `minf`, including 0 × inf = 0
 - Division by intervals containing zero
+- Empty inputs (`nil nil`) handled, and half-empty ones rejected by the hull
 - Set semantics: [1,2] - [1,2] gives [-1,1]
 - Exact arithmetic for integers and ratios
-- Outward rounding for floats
+- Outward rounding for floats, going to infinity past the largest double
 
 **Maxima interface**
 
@@ -44,19 +46,27 @@ In Maxima:
 **Testing**
 
 - 85 passing checks for the library
+- 559 cases from the [ITF1788 test suite](https://github.com/oheim/ITF1788)
+  (bare `add`, `sub`, `mul`, `div`, `recip`, `sqr`, `intersection`,
+  `convexHull`): all results contain the expected interval, 411 of them
+  exactly. With a local copy of the suite:
+
+      sbcl --script itl-tests.lisp /path/to/ITF1788/
+
 - Maxima functions spot-checked
 
 **Operator support**
 
-- `+` works on intervals, numbers and symbols:
+- `+`, `-` and `*` work on intervals, numbers and symbols:
 
       load("./intervalA-ops.lsp")$
       interval(1,2) + interval(3,4);    /* interval(4,6) */
-      interval(1,2) + 5;                /* interval(6,7) */
       interval(1,2) + a;                /* a + interval(1,2) */
+      interval(5,7) - interval(1,2);    /* interval(3,6) */
+      interval(-2,1) * interval(3,4);   /* interval(-8,4) */
 
-- Not yet working: `*`, `-`, `/`, `^`, and possibly ∩ (intersection)
-- Loading the file changes how Maxima simplifies `+` for that session
+- Not yet working: `/`, `^`, and possibly ∩ (intersection)
+- Loading the file changes how Maxima simplifies `+` and `*` for that session
 
 ## Floating-point handling
 
@@ -70,12 +80,16 @@ In Maxima:
 
 - Containment is not guaranteed when one call mixes floats and ratios.
 - Extremely small floats (around 1e-310 and below) are not widened.
-- Maxima bigfloats and float overflow are not yet handled.
+- Single floats, and sums of two huge endpoints, can still overflow.
+- Maxima bigfloats are not yet handled.
+- An empty interval typed in Maxima, `interval(nil,nil)`, gives an error.
+- In products, each factor is treated as independent, so `X*X` can be wider
+  than the true square.
 
 ## To do
 
-- [x] `+` operator in Maxima
-- [ ] `*`, `-`, `/` and `^` operators
+- [x] `+`, `-` and `*` operators in Maxima
+- [ ] `/` and `^` operators
 - [ ] Possibly an ∩ (intersection) operator
 - [ ] Constants and constructors: empty, entire, numsToInterval, textToInterval, setDec
 - [ ] Validation and exceptions: invalid endpoints, NaI, warnings
@@ -100,8 +114,8 @@ and has not been checked against the standard's text.
 ## Credits and license
 
 By Stewart Breier, developed with guidance from Claude (an AI), which
-suggested some of the code, wrote most of the tests and much of the Maxima
-interface code.
+suggested some of the code, wrote most of the tests, the external test runner
+and much of the Maxima interface code.
 
 MIT License; see `LICENSE`.
 
