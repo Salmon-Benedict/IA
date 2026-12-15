@@ -25,6 +25,9 @@ In Maxima:
 
 ## Progress report
 
+Current work involves getting operators to interact with interval objects
+and other expressions.
+
 **Core library**
 
 - Addition, subtraction, multiplication, division, reciprocal and square
