@@ -18,16 +18,28 @@ Returns: the newly added interval list [v, lo, hi], or nil."
   (cond ((null result) nil)
   (t (push (list '(mequal simp) v 
     (make-interval (first result) (second result))) *ranges*)
-     (list '(mlist simp) v lo hi)))))
+     (list '(mlist simp) v lo hi)
+     '$done))))
 
 (defun $ival (e)
  "e: an expression that may contain intervals as variables
  *ranges*: our list of intervals with the variable names.
  substitute looks up variables in the substitute dictionary
- for evaluation."
-  ($substitute  (cons '(mlist simp) *ranges*) e)
-)
+ for evaluation.
+ ($substitute EQUATIONS EXPRESSIONS)
+ "
+  ($substitute  (cons '(mlist simp) *ranges*) e))
 
+" Apply the named ranges after Maxima has simplified the whole input.
+ calling one of Maxima's internal functions!"
+
+(defvar *orig-toplevel* #'toplevel-macsyma-eval)
+" Apply the named ranges after Maxima has simplified the whole input.
+ calling one of Maxima's internal functions!
+ Claude!"
+
+(defun toplevel-macsyma-eval (x)
+  ($ival (funcall *orig-toplevel* x)))
 
 (defun interval-p (x)
 "Interval? t / nil"

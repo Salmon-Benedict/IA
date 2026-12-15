@@ -8,8 +8,9 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 - `intervals.lsp`: the library (developed with SBCL)
 - `intervalA-maxima.lisp`: named functions for Maxima
-- `intervalA-ops.lsp`: operator support (`+`, `-` and `*` work)
-- `IA-tests.lsp`: tests
+- `intervalA-ops.lsp`: operator support (`+`, `-` and `*` work) and named intervals
+- `IA-tests.lsp`: tests for the library
+- `ops-tests.lsp`: tests for the Maxima operators (run inside Maxima)
 - `itl-tests.lisp`: runs the external ITF1788 test cases
 
 ## Use
@@ -45,7 +46,8 @@ and other expressions.
 - `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
   `interval_hull`, `interval_intersect`, `interval_sqr`, `interval_recip`
 - Conversion of Maxima's ratios and infinities
-- No changes to Maxima's source code
+- No changes to Maxima's source files. Loading `intervalA-ops.lsp` does change
+  how a running Maxima works; see "How it connects to Maxima" below.
 
 **Testing**
 
@@ -57,7 +59,11 @@ and other expressions.
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- Maxima functions spot-checked
+- 52 checks for the Maxima operators and named intervals, shown as command,
+  output and expected output. Run from this folder:
+
+      maxima --very-quiet --batch-string='load("ops-tests.lsp")$'
+
 
 **Operator support**
 
@@ -69,17 +75,45 @@ and other expressions.
       interval(5,7) - interval(1,2);    /* interval(3,6) */
       interval(-2,1) * interval(3,4);   /* interval(-8,4) */
 
-- Named intervals (experimental), so that a name cancels with itself:
+- Named intervals (experimental), so that a name cancels with itself. Give a
+  name a range, then use it in ordinary expressions:
 
       setrange(x, 1, 3)$
-      setrange(y, 1, 3)$
-      ival(x - x);    /* 0 */
-      ival(x - y);    /* interval(-2,2) */
+      setrange(y, 5, 6)$
+      x - x;          /* 0 */
+      x + y;          /* interval(6,9) */
+      x - y;          /* interval(-5,-2) */
+      2*x - x;        /* interval(1,3) */
 
   The name must not have a value (`kill(x)` clears one), and setting it again
-  replaces its range.
+  replaces its range. There is no way yet to remove a range, other than
+  restarting Maxima. `x*x` is not handled until `^` is.
 - Not yet working: `/`, `^`, and possibly ∩ (intersection)
-- Loading the file changes how Maxima simplifies `+` and `*` for that session
+
+**How it connects to Maxima**
+
+Loading `intervalA-ops.lsp` changes the running Maxima in three places. It
+does not edit Maxima's files.
+
+| Lisp definition | What it does |
+|---|---|
+| `ia-plus`, hooked on Maxima's `mplus` | `+` and `-` of intervals |
+| `ia-times`, hooked on Maxima's `mtimes` | `*` of intervals |
+| `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
+
+The last one is the delicate one. Maxima cancels `x - x` before the ranges are
+applied, which is why the substitution has to come last. The original function
+is saved in `*orig-toplevel*` and still called first, so Maxima's own error
+handling keeps working, and loading the file twice does not wrap it twice.
+
+Things to know:
+
+- Tested only with Maxima 5.50.0. A later release could change that function.
+- Maxima's `unit` package (in `share/contrib`) also redefines
+  `toplevel-macsyma-eval`. Use one or the other.
+- The results shown as `%o1`, `%o2`... already hold intervals, so reuse the
+  names rather than the labels.
+- Loading the file changes how Maxima simplifies `+` and `*` for that session.
 
 ## Floating-point handling
 
