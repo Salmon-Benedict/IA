@@ -41,21 +41,40 @@ Returns: '$done"
 (defun toplevel-macsyma-eval (x)
   ($ival (funcall *orig-toplevel* x)))
 
+(defun empty-symbol-p (x)
+"True for emptyset, but only while interval_empty_form is emptyset."
+(and (eq x '$emptyset) (eq $interval_empty_form '$emptyset)))
+
 (defun interval-p (x)
 "Interval? t / nil"
 (and (consp x) (eq (caar x) '$interval)))
 
 (defun make-interval (a b)
-(list '($interval simp) (to-max a) (to-max b)))
+"Both ends nil is the empty interval, shown as $interval_empty_form says."
+(if (and (null a) (null b))
+    (empty-max)
+    (list '($interval simp) (to-max a) (to-max b))))
+
+(defun $interval (a &optional (b nil b-given))
+"Typed interval(a,b). Numbers and inf/minf are checked: a reversed or
+impossible pair gives the empty interval, with a message. Anything
+else, such as interval(a,b) with symbols, is left as typed."
+(let ((lo (from-max a)) (hi (from-max b)))
+  (flet ((end-p (v) (or (numberp v) (member v '(inf minf)))))
+    (cond ((not b-given) (list '($interval simp) a))   ; interval(empty)
+          ((and (end-p lo) (end-p hi))
+           (let ((result (nums-to-interval lo hi)))
+             (if result (make-interval lo hi) (empty-max))))
+          (t (list '($interval simp) a b))))))
 
 (defun interval-pair (x)
 (if (interval-p x)
-      (mapcar #'from-max (cdr x))
+      (if (equal (cdr x) '($empty)) (list nil nil) (mapcar #'from-max (cdr x)))
       (list (from-max x) (from-max x))))
 
 (defun operand-p (e)
 "Is it an interval or a number?"
-  (or (interval-p e) (numberp (from-max e))))
+  (or (interval-p e) (empty-symbol-p e) (numberp (from-max e))))
 
 (defun combine-terms (ia-fn terms)
 
@@ -88,7 +107,7 @@ Pure Claude
   (let ((args (if z
                   (cdr x)
                   (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
-    (if (notany #'interval-p args)
+    (if (notany (lambda (a) (or (interval-p a) (empty-symbol-p a))) args)
         (simplus x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
           (if (rest terms)
@@ -107,7 +126,7 @@ Pure Claude
   (let ((args (if z
                   (cdr x)
                   (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
-    (if (notany #'interval-p args)
+    (if (notany (lambda (a) (or (interval-p a) (empty-symbol-p a))) args)
         (simptimes x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
           (if (rest terms)

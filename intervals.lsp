@@ -3,9 +3,6 @@ Goal: to develop interval arithmetic (IA) following the IEEE 1788 guidelines.
 Interval arithmetic based on the 1788 IEEE standard, by Stewart Breier
 Claude was used as a guide through the math, IEEE standard,
 suggested some of the code, and wrote most of the tests.
-
---Don't mix floats and ratios in one call: containment isn't guaranteed.
-
 |#
 
 (defun bad-interval-p (lo hi)

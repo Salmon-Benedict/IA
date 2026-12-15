@@ -65,7 +65,7 @@ Maxima functions?
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 52 checks for the Maxima operators and named intervals, shown as command,
+- 66 checks for the Maxima operators and named intervals, shown as command,
   output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lsp")$'
@@ -134,8 +134,8 @@ Things to know:
 - Containment is not guaranteed when one call mixes floats and ratios.
 - Very large float results can overflow with an error.
 - Maxima bigfloats are not yet handled.
-- An empty interval typed in Maxima, `interval(nil,nil)`, gives an error, and a
-  typed `interval(3,1)` is accepted.
+- `interval(nil,nil)` and bigfloat endpoints are not yet handled politely.
+- With `interval_empty_form: false`, an empty result cannot be used as input.
 - In products, each factor is treated as independent, so `X*X` can be wider
   than the true square.
 - Maxima's `orthopoly` package uses `interval(c, r)` to mean center and
@@ -145,24 +145,21 @@ Things to know:
 
 ### Next up, in priority order
 
-1. [ ] Maxima side of rejecting bad endpoints: a typed `interval(3,1)` is still
-   accepted, and an empty result is shown as `interval(false,false)`. Decide
-   how Maxima should show an empty interval.
-2. [ ] Overflow: very large float results (products, quotients, squares,
+1. [ ] Overflow: very large float results (products, quotients, squares,
    reciprocals) should give `inf` or `minf`, not a Lisp error.
-3. [ ] `/` and `^` operators in Maxima, so that `X*X` can be as tight as the true
+2. [ ] `/` and `^` operators in Maxima, so that `X*X` can be as tight as the true
    square. The division cases are in Table 1 of Marco Antoniotti's
    "Interval Arithmetic". Possibly an ∩ (intersection) operator.
-4. [ ] `unsetrange`: a way to remove a named range (`kill(x)` does not).
-5. [ ] Decide the syntax `x: interval(1,3)` for named intervals, so that
+3. [ ] `unsetrange`: a way to remove a named range (`kill(x)` does not).
+4. [ ] Decide the syntax `x: interval(1,3)` for named intervals, so that
    `x - x` gives 0 there too.
-6. [ ] Fail politely, not with a Lisp error, on `interval(nil,nil)` and on
+5. [ ] Fail politely, not with a Lisp error, on `interval(nil,nil)` and on
    bigfloat endpoints.
-7. [ ] Small library additions: `inf`, `sup`, `mid`, `wid`, `contains`,
+6. [ ] Small library additions: `inf`, `sup`, `mid`, `wid`, `contains`,
    `is-singleton`, `empty`, `entire`, and `interval-sum` for any number of
    intervals.
-8. [ ] Bigfloat endpoints (needs directed rounding on Maxima bigfloats).
-9. [ ] Mixed floats and ratios in one call; two-piece division; complex
+7. [ ] Bigfloat endpoints (needs directed rounding on Maxima bigfloats).
+8. [ ] Mixed floats and ratios in one call; two-piece division; complex
     intervals (an extra, not part of IEEE 1788).
 
 ### Done
@@ -170,6 +167,10 @@ Things to know:
 - [x] `+`, `-` and `*` operators in Maxima
 - [x] Files load their partners from their own folder, so everything runs from any folder
 - [x] Library operations return empty for reversed or impossible endpoints
+- [x] Empty intervals in Maxima: a typed `interval(3,1)` or an empty result shows
+  as `interval(empty)`. The switch `interval_empty_form` changes this to
+  `emptyset` or `false`. (`false` is output only: it cannot be typed back in.
+  `emptyset` is read as an operand only while that form is selected.)
 - [x] `numsToInterval` constructor (used by `setrange` in Maxima)
 - [x] Named intervals: `setrange`, with ranges applied after each input
 
