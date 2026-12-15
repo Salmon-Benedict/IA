@@ -69,6 +69,15 @@ and other expressions.
       interval(5,7) - interval(1,2);    /* interval(3,6) */
       interval(-2,1) * interval(3,4);   /* interval(-8,4) */
 
+- Named intervals (experimental), so that a name cancels with itself:
+
+      setrange(x, 1, 3)$
+      setrange(y, 1, 3)$
+      ival(x - x);    /* 0 */
+      ival(x - y);    /* interval(-2,2) */
+
+  The name must not have a value (`kill(x)` clears one), and setting it again
+  replaces its range.
 - Not yet working: `/`, `^`, and possibly ∩ (intersection)
 - Loading the file changes how Maxima simplifies `+` and `*` for that session
 
@@ -88,13 +97,15 @@ and other expressions.
 - An empty interval typed in Maxima, `interval(nil,nil)`, gives an error.
 - In products, each factor is treated as independent, so `X*X` can be wider
   than the true square.
+- Maxima's `orthopoly` package uses `interval(c, r)` to mean center and
+  radius. Don't use these operators with `orthopoly_returns_intervals` on.
 
 ## To do
 
 - [x] `+`, `-` and `*` operators in Maxima
 - [ ] `/` and `^` operators
 - [ ] Possibly an ∩ (intersection) operator
-- [x] `numsToInterval` constructor (in the library, not yet used by Maxima)
+- [x] `numsToInterval` constructor (used by `setrange` in Maxima)
 - [ ] Constants and other constructors: empty, entire, textToInterval, setDec
 - [ ] Validation and exceptions: invalid endpoints, NaI, warnings
 - [ ] Negation, fused multiply-add

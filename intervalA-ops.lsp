@@ -8,6 +8,26 @@ Starter skeleton written by Claude (an AI).
 (in-package :maxima)
 (load "intervalA-maxima.lisp")   ; also loads intervals.lsp
 
+(defvar *ranges* nil)
+
+(defun $setrange (v lo hi)
+"Side effect: the new item stays in the list.
+Returns: the newly added interval list [v, lo, hi], or nil."
+
+  (let ((result (nums-to-interval (from-max lo) (from-max hi))))
+  (cond ((null result) nil)
+  (t (push (list '(mequal simp) v 
+    (make-interval (first result) (second result))) *ranges*)
+     (list '(mlist simp) v lo hi)))))
+
+(defun $ival (e)
+ "e: an expression that may contain intervals as variables
+ *ranges*: our list of intervals with the variable names.
+ substitute looks up variables in the substitute dictionary
+ for evaluation."
+  ($substitute  (cons '(mlist simp) *ranges*) e)
+)
+
 
 (defun interval-p (x)
 "Interval? t / nil"
