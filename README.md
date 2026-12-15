@@ -26,8 +26,10 @@ In Maxima:
 
 ## Progress report
 
-Progress has been made with the operators. The current step is to check references with regard to operator handling. How does this approach measure up? What could be better?
-Is there a way around going through the system?
+Progress has been made with the operators. The current step is to check the
+references regarding operator handling. How does this approach compare with
+others? What could be better? Is there a way around going through operator
+Maxima functions?
 
 **Core library**
 
@@ -136,10 +138,38 @@ Things to know:
 
 ## To do
 
+### Next up, in priority order
+
+1. [ ] Load from any folder: `intervalA-ops.lsp` and `intervalA-maxima.lisp`
+   should find their partner files next to themselves.
+2. [ ] Reject reversed or impossible endpoints, in the arithmetic and in a typed
+   `interval(a,b)`, using `nums-to-interval`. Today `(interval-add 2 1 3 4)`
+   returns `(5 5)`.
+3. [ ] Overflow: very large float results (products, quotients, squares,
+   reciprocals) should give `inf` or `minf`, not a Lisp error.
+4. [ ] `/` and `^` operators in Maxima, so that `X*X` can be as tight as the true
+   square. The division cases are in Table 1 of Marco Antoniotti's
+   "Interval Arithmetic". Possibly an ∩ (intersection) operator.
+5. [ ] `unsetrange`: a way to remove a named range (`kill(x)` does not).
+6. [ ] Decide the syntax `x: interval(1,3)` for named intervals, so that
+   `x - x` gives 0 there too.
+7. [ ] Fail politely, not with a Lisp error, on `interval(nil,nil)` and on
+   bigfloat endpoints.
+8. [ ] Small library additions: `inf`, `sup`, `mid`, `wid`, `contains`,
+   `is-singleton`, `empty`, `entire`, and `interval-sum` for any number of
+   intervals.
+9. [ ] Bigfloat endpoints (needs directed rounding on Maxima bigfloats).
+10. [ ] Mixed floats and ratios in one call; two-piece division; complex
+    intervals (an extra, not part of IEEE 1788).
+
+### Done
+
 - [x] `+`, `-` and `*` operators in Maxima
-- [ ] `/` and `^` operators
-- [ ] Possibly an ∩ (intersection) operator
 - [x] `numsToInterval` constructor (used by `setrange` in Maxima)
+- [x] Named intervals: `setrange`, with ranges applied after each input
+
+### Longer term: IEEE 1788
+
 - [ ] Constants and other constructors: empty, entire, textToInterval, setDec
 - [ ] Validation and exceptions: invalid endpoints, NaI, warnings
 - [ ] Negation, fused multiply-add

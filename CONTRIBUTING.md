@@ -40,6 +40,9 @@ You need SBCL; the Maxima parts also need Maxima.
 
 Every line should say `ok`.
 
+If you change the Maxima operators, also run `ops-tests.lsp` from inside
+Maxima (the command is in the README).
+
 ## Sending a change
 
 1. Fork the repository and make a branch.
