@@ -26,8 +26,8 @@ In Maxima:
 
 ## Progress report
 
-Current work involves getting operators to interact with interval objects
-and other expressions.
+Progress has been made with the operators. The current step is to check references with regard to operator handling. How does this approach measure up? What could be better?
+Is there a way around going through the system?
 
 **Core library**
 
