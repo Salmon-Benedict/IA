@@ -6,7 +6,8 @@ Run from this directory:
   sbcl --noinform --non-interactive --load IA-tests.lsp
 |#
 
-(load "intervals.lsp")
+;(load "intervals.lsp")
+(load (merge-pathnames "intervals.lsp" *load-truename*))
 
 (defun check (name got want)
   (format t "~A: ~A ~A~%" name (if (equal got want) "ok  " "FAIL") got))
@@ -150,9 +151,26 @@ Run from this directory:
 (check "hull empty first"  (interval-hull nil nil 1 2)     '(1 2))
 (check "hull empty second" (interval-hull 1 2 nil nil)     '(1 2))
 (check "hull both empty"   (interval-hull nil nil nil nil) '(nil nil))
-(check "hull half empty"
-       (handler-case (interval-hull 1 nil 3 4) (error () :rejected))
-       :rejected)
+(check "hull half empty"   (interval-hull 1 nil 3 4)   nil)
+(check "hull reversed"     (interval-hull 2 1 5 6)     nil)
+(check "hull bad second"   (interval-hull 1 2 6 5)     nil)
+(check "hull inf low"      (interval-hull 'inf 'inf 1 2) nil)
+
+;;; bad-interval-p: t for an impossible interval, nil for a good or empty one
+(check "bad [1,2]"         (bad-interval-p 1 2)          nil)
+(check "bad point"         (bad-interval-p 2 2)          nil)
+(check "bad ratio/float"   (bad-interval-p 1/2 0.5d0)    nil)
+(check "bad [minf,5]"      (bad-interval-p 'minf 5)      nil)
+(check "bad [3,inf]"       (bad-interval-p 3 'inf)       nil)
+(check "bad [minf,inf]"    (bad-interval-p 'minf 'inf)   nil)
+(check "bad empty"         (bad-interval-p nil nil)      nil)
+(check "bad reversed"      (bad-interval-p 2 1)          t)
+(check "bad [inf,inf]"     (bad-interval-p 'inf 'inf)    t)
+(check "bad [minf,minf]"   (bad-interval-p 'minf 'minf)  t)
+(check "bad [inf,3]"       (bad-interval-p 'inf 3)       t)
+(check "bad [3,minf]"      (bad-interval-p 3 'minf)      t)
+(check "bad half empty lo" (bad-interval-p nil 5)        t)
+(check "bad half empty hi" (bad-interval-p 5 nil)        t)
 
 ;;; overflow at the largest single float
 (check "up max single"
@@ -178,3 +196,17 @@ Run from this directory:
 (check "make minf high"    (quiet-make 'minf 'minf) nil)
 (check "make empty"        (quiet-make nil nil)     nil)
 (check "make half empty"   (quiet-make nil 5)       nil)
+
+;;; operations refuse reversed or impossible endpoints (empty result)
+(defun quiet (thunk)                 ; hide any message while checking
+  (let ((*standard-output* (make-broadcast-stream))) (funcall thunk)))
+(check "add reversed first"    (quiet (lambda () (interval-add 2 1 3 4)))        nil)
+(check "add reversed second"   (quiet (lambda () (interval-add 1 2 4 3)))        nil)
+(check "add inf low"           (quiet (lambda () (interval-add 'inf 'inf 1 2)))  nil)
+(check "sub minf high"         (quiet (lambda () (interval-sub 1 2 3 'minf)))    nil)
+(check "mult reversed"         (quiet (lambda () (interval-mult 2 1 3 4)))       nil)
+(check "div reversed divisor"  (quiet (lambda () (interval-div 1 2 5 4)))        nil)
+(check "recip reversed"        (quiet (lambda () (interval-recip 3 2)))          nil)
+(check "intersect reversed"    (quiet (lambda () (interval-intersect 2 1 3 4)))  nil)
+(check "add still works"       (interval-add 1 2 3 4)                            '(4 6))
+(check "add unbounded works"   (interval-add 'minf 'inf 1 2)                     '(minf inf))

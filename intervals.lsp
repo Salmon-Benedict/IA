@@ -4,27 +4,26 @@ Interval arithmetic based on the 1788 IEEE standard, by Stewart Breier
 Claude was used as a guide through the math, IEEE standard,
 suggested some of the code, and wrote most of the tests.
 
-A difference is how floats are handled. They are widened outward
-by |x| * 2 * epsilon.
-Don't mix floats and ratios in one call: containment isn't guaranteed.
+--Don't mix floats and ratios in one call: containment isn't guaranteed.
 
-Still to implement:
-- decorations
-- elementary functions
-. . .
 |#
 
-(defun check-interval (lo hi)
-  "Error if exactly one endpoint is nil."
-  (unless (eq (null lo) (null hi))
-    (error "Half-empty interval: ~a ~a" lo hi)))
+(defun bad-interval-p (lo hi)
+  "True if exactly one end is nil, lo is 'inf, hi is 'minf,
+  or they are reversed."  
+  (cond ((not (eq (null lo) (null hi))) t)
+  ((or  (eq lo 'inf) (eq hi 'minf)) t)
+  ((and (numberp lo) (numberp hi) (> lo hi)) t)
+  (t nil)))
 
 (defmacro def-interval-op (name args &body body)
   "Like defun, but returns nil if any argument is nil.
   Works with most functions. Some don't need it.
   By Claude."
   `(defun ,name ,args
-     (unless (some #'null (list ,@args))
+     (unless (or (some #'null (list ,@args))
+     (loop for (lo hi) on (list ,@args) by #'cddr
+      thereis (bad-interval-p lo hi)))
        ,@body)))
 
 ;;; Constructors
@@ -218,11 +217,11 @@ numerical product i.e. (3 4) -> 12"
 "Returns the smaller of a c and the larger of b d;
 considering 'inf & 'minf."
 
-; guard
-(check-interval a b)
-(check-interval c d)
 
 (cond
+; guard
+((bad-interval-p a b) nil)
+((bad-interval-p c d) nil)
 ((null a) (list c d))
 ((null c) (list a b))
 (t (list (min-i a c) (max-i b d)))))

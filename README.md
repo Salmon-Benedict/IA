@@ -15,7 +15,8 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 ## Use
 
-Run these from the project folder.
+The files load each other from their own folder, so you can run these from
+anywhere; give the path to the file if you are not in the project folder.
 
     sbcl --noinform --non-interactive --load IA-tests.lsp
 
@@ -38,7 +39,10 @@ Maxima functions?
 - Unbounded intervals using `inf` and `minf`, including 0 × inf = 0
 - Division by intervals containing zero
 - A constructor, `nums-to-interval`, that returns empty for invalid bounds
-- Empty inputs (`nil nil`) handled, and half-empty ones rejected by the hull
+- Empty inputs (`nil nil`) handled; the hull of an empty and a non-empty interval
+  is the non-empty one
+- Reversed endpoints, `inf` as a lower end and `minf` as an upper end give an
+  empty result from every operation (`bad-interval-p`)
 - Set semantics: [1,2] - [1,2] gives [-1,1]
 - Exact arithmetic for integers and ratios
 - Outward rounding for floats, going to infinity past the largest double
@@ -53,7 +57,7 @@ Maxima functions?
 
 **Testing**
 
-- 119 passing checks for the library
+- 146 passing checks for the library
 - 559 cases from the [ITF1788 test suite](https://github.com/oheim/ITF1788)
   (bare `add`, `sub`, `mul`, `div`, `recip`, `sqr`, `intersection`,
   `convexHull`): all results contain the expected interval, 411 of them
@@ -130,7 +134,8 @@ Things to know:
 - Containment is not guaranteed when one call mixes floats and ratios.
 - Very large float results can overflow with an error.
 - Maxima bigfloats are not yet handled.
-- An empty interval typed in Maxima, `interval(nil,nil)`, gives an error.
+- An empty interval typed in Maxima, `interval(nil,nil)`, gives an error, and a
+  typed `interval(3,1)` is accepted.
 - In products, each factor is treated as independent, so `X*X` can be wider
   than the true square.
 - Maxima's `orthopoly` package uses `interval(c, r)` to mean center and
@@ -140,31 +145,31 @@ Things to know:
 
 ### Next up, in priority order
 
-1. [ ] Load from any folder: `intervalA-ops.lsp` and `intervalA-maxima.lisp`
-   should find their partner files next to themselves.
-2. [ ] Reject reversed or impossible endpoints, in the arithmetic and in a typed
-   `interval(a,b)`, using `nums-to-interval`. Today `(interval-add 2 1 3 4)`
-   returns `(5 5)`.
-3. [ ] Overflow: very large float results (products, quotients, squares,
+1. [ ] Maxima side of rejecting bad endpoints: a typed `interval(3,1)` is still
+   accepted, and an empty result is shown as `interval(false,false)`. Decide
+   how Maxima should show an empty interval.
+2. [ ] Overflow: very large float results (products, quotients, squares,
    reciprocals) should give `inf` or `minf`, not a Lisp error.
-4. [ ] `/` and `^` operators in Maxima, so that `X*X` can be as tight as the true
+3. [ ] `/` and `^` operators in Maxima, so that `X*X` can be as tight as the true
    square. The division cases are in Table 1 of Marco Antoniotti's
    "Interval Arithmetic". Possibly an ∩ (intersection) operator.
-5. [ ] `unsetrange`: a way to remove a named range (`kill(x)` does not).
-6. [ ] Decide the syntax `x: interval(1,3)` for named intervals, so that
+4. [ ] `unsetrange`: a way to remove a named range (`kill(x)` does not).
+5. [ ] Decide the syntax `x: interval(1,3)` for named intervals, so that
    `x - x` gives 0 there too.
-7. [ ] Fail politely, not with a Lisp error, on `interval(nil,nil)` and on
+6. [ ] Fail politely, not with a Lisp error, on `interval(nil,nil)` and on
    bigfloat endpoints.
-8. [ ] Small library additions: `inf`, `sup`, `mid`, `wid`, `contains`,
+7. [ ] Small library additions: `inf`, `sup`, `mid`, `wid`, `contains`,
    `is-singleton`, `empty`, `entire`, and `interval-sum` for any number of
    intervals.
-9. [ ] Bigfloat endpoints (needs directed rounding on Maxima bigfloats).
-10. [ ] Mixed floats and ratios in one call; two-piece division; complex
+8. [ ] Bigfloat endpoints (needs directed rounding on Maxima bigfloats).
+9. [ ] Mixed floats and ratios in one call; two-piece division; complex
     intervals (an extra, not part of IEEE 1788).
 
 ### Done
 
 - [x] `+`, `-` and `*` operators in Maxima
+- [x] Files load their partners from their own folder, so everything runs from any folder
+- [x] Library operations return empty for reversed or impossible endpoints
 - [x] `numsToInterval` constructor (used by `setrange` in Maxima)
 - [x] Named intervals: `setrange`, with ranges applied after each input
 

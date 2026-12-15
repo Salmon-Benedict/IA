@@ -6,7 +6,8 @@ Claude wrote the converters and macros that migrate the CLisp code.
  |#
 
 (in-package :maxima)
-(load "intervals.lsp")
+;(load "intervals.lsp")
+(load (merge-pathnames "intervals.lsp" *load-truename*))
 
 
 ;;; Converting operands between Maxima and the library

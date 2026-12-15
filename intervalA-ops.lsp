@@ -6,19 +6,19 @@ Starter skeleton written by Claude (an AI).
 |#
 
 (in-package :maxima)
-(load "intervalA-maxima.lisp")   ; also loads intervals.lsp
+;(load "intervalA-maxima.lisp")   ; also loads intervals.lsp
+(load (merge-pathnames "intervalA-maxima.lisp" *load-truename*))
 
 (defvar *ranges* nil)
 
 (defun $setrange (v lo hi)
 "Side effect: the new item stays in the list.
-Returns: the newly added interval list [v, lo, hi], or nil."
+Returns: '$done"
 
   (let ((result (nums-to-interval (from-max lo) (from-max hi))))
   (cond ((null result) nil)
   (t (push (list '(mequal simp) v 
     (make-interval (first result) (second result))) *ranges*)
-     (list '(mlist simp) v lo hi)
      '$done))))
 
 (defun $ival (e)
@@ -34,7 +34,7 @@ Returns: the newly added interval list [v, lo, hi], or nil."
  calling one of Maxima's internal functions!"
 
 (defvar *orig-toplevel* #'toplevel-macsyma-eval)
-" Apply the named ranges after Maxima has simplified the whole input.
+"Apply the named ranges after Maxima has simplified the whole input.
  calling one of Maxima's internal functions!
  Claude!"
 
