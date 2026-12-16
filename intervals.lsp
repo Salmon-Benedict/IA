@@ -51,34 +51,31 @@ suggested some of the code, and wrote most of the tests.
 "Note, Check for overflow: M - (q + margin) < 0; M - margin < q; 
 M - margin > q, no overflow"
 
-
 (let ((margin (widen-by q)) (M (typecase q 
   (double-float most-positive-double-float)
   (single-float most-positive-single-float)
   (t nil)))) ; Default case: M is nil if not a float
 
 (cond 
-((and (floatp q ) ; float
-  (< (- M margin) q)) 'inf) ;overflow
-((floatp q) (+ q margin)) ; no overflow
-(t q))     ; exact integer or ratio, or 'minf
+((and (floatp q) (< q (- M))) (- M))
+((and (floatp q) (< (- M margin) q)) 'inf)
+((floatp q) (+ q margin))
+(t q))
 ))
 
 (defun round-down (q)
 
-"Overflow: q - margin < -M; q < margin - M"
-
 (let ((margin (widen-by q)) (M (typecase q 
   (double-float most-positive-double-float)
   (single-float most-positive-single-float)
   (t nil)))) ; Default case: M is nil if not a float
 
 (cond 
-((and (floatp q)
-  (< q (- margin M))) 'minf) ;overflow
-((floatp q) (- q margin)) ; no overflow
-(t q))     ; exact integer or ratio, or 'inf
-))
+((and (floatp q) (> q M)) M)
+((and (floatp q) (< q (- margin M))) 'minf)
+((floatp q) (- q margin))
+(t q)
+)))
 
 (defun widen (lo hi)
 "Utilized instead of (list a b) -> (widen a b)

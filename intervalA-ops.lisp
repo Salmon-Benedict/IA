@@ -135,3 +135,27 @@ Pure Claude
 
 (setf (get 'mplus 'operators) 'ia-plus)
 (setf (get 'mtimes 'operators) 'ia-times)
+
+(defun ia-expt (x w z)
+"
+- x is ((mexpt) base power). z says whether its arguments are already simplified.
+- Handles an interval raised to -1 (reciprocal, which also gives division,
+  since Maxima stores a/b as a*b^(-1)) and to 2 (square).
+- Anything else goes to Maxima's own simpexpt.
+"
+  (let* ((args (if z
+                   (cdr x)
+                   (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
+         (base (first args))
+         (power (second args)))
+    (cond ((and (interval-p base) (eql power -1))
+           (let ((pair (interval-pair base)))
+             (let ((r (interval-recip (first pair) (second pair))))
+               (make-interval (first r) (second r)))))
+          ((and (interval-p base) (eql power 2))
+           (let ((pair (interval-pair base)))
+             (let ((r (interval-sqr (first pair) (second pair))))
+               (make-interval (first r) (second r)))))
+          (t (simpexpt x w z)))))
+
+(setf (get 'mexpt 'operators) 'ia-expt)

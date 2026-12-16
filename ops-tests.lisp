@@ -1,6 +1,6 @@
 #|
 Goal: to develop interval arithmetic (IA) following the IEEE 1788 guidelines.
-Tests for intervalA-ops.lsp: the + - * operators, named intervals
+Tests for intervalA-ops.lisp: the + - * operators, named intervals
 (setrange), and the top-level hook that fills in named ranges.
 Part of Stewart Breier's interval package.
 Written by Claude (an AI).
@@ -12,7 +12,7 @@ Every line should say ok.
 |#
 
 (in-package :maxima)
-(load (merge-pathnames "intervalA-ops.lsp" *load-truename*))
+(load (merge-pathnames "intervalA-ops.lisp" *load-truename*))
 
 ;;; Helpers
 
@@ -175,5 +175,21 @@ only a label for whoever reads this file."
 (mcheck "switch back"     '("interval_empty_form: interval_empty$" "interval(2,1)+1;")
                                                             "interval(empty)")
 (setf $interval_empty_form '$interval_empty)
+;;; division and powers: -1 and 2
+(fresh)
+(mcheck "reciprocal"      "interval(2,4)^(-1);"             "interval(1/4,1/2)")
+(mcheck "division"        "interval(1,2)/interval(3,4);"    "interval(1/4,2/3)")
+(mcheck "number / int"    "1/interval(2,4);"                "interval(1/4,1/2)")
+(mcheck "int / number"    "interval(2,4)/2;"                "interval(1,2)")
+(mcheck "divisor has 0"   "interval(1,2)/interval(-1,1);"   "interval(minf,inf)")
+(mcheck "divisor 0 to 4"  "1/interval(0,4);"                "interval(1/4,inf)")
+(mcheck "square"          "interval(1,2)^2;"                "interval(1,4)")
+(mcheck "square mixed"    "interval(-3,2)^2;"               "interval(0,9)")
+(mcheck "square of inf"   "interval(2,inf)^2;"              "interval(4,inf)")
+(mcheck "plain x^2"       "x^2;"                            "x^2")
+(mcheck "plain 2^3"       "2^3;"                            "8")
+(mcheck "other power"     "interval(1,2)^3;"                "interval(1,2)^3")
+(mcheck "sqrt untouched"  "sqrt(4);"                        "2")
+(mcheck "divide named"    '("setrange(d,2,4)$" "6/d;")      "interval(3/2,3)")
 (fresh)
 (show-summary)

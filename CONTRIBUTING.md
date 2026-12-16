@@ -36,17 +36,17 @@ few days.
 
 You need SBCL; the Maxima parts also need Maxima.
 
-    sbcl --noinform --non-interactive --load IA-tests.lsp
+    sbcl --noinform --non-interactive --load IA-tests.lisp
 
 Every line should say `ok`.
 
-If you change the Maxima operators, also run `ops-tests.lsp` from inside
+If you change the Maxima operators, also run `ops-tests.lisp` from inside
 Maxima (the command is in the README).
 
 ## Sending a change
 
 1. Fork the repository and make a branch.
-2. Make your change, and add a `check` to `IA-tests.lsp` that covers it.
+2. Make your change, and add a `check` to `IA-tests.lisp` that covers it.
 3. Run the tests.
 4. Open a pull request saying what changed and why.
 

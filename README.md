@@ -8,9 +8,9 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 - `intervals.lsp`: the library (developed with SBCL)
 - `intervalA-maxima.lisp`: named functions for Maxima
-- `intervalA-ops.lsp`: operator support (`+`, `-` and `*` work) and named intervals
-- `IA-tests.lsp`: tests for the library
-- `ops-tests.lsp`: tests for the Maxima operators (run inside Maxima)
+- `intervalA-ops.lisp`: operator support (`+`, `-`, `*`, `/` and `^2` work) and named intervals
+- `IA-tests.lisp`: tests for the library
+- `ops-tests.lisp`: tests for the Maxima operators (run inside Maxima)
 - `itl-tests.lisp`: runs the external ITF1788 test cases
 
 ## Use
@@ -18,7 +18,7 @@ You may consider it an "On the road to. . .IEEE 1788."
 The files load each other from their own folder, so you can run these from
 anywhere; give the path to the file if you are not in the project folder.
 
-    sbcl --noinform --non-interactive --load IA-tests.lsp
+    sbcl --noinform --non-interactive --load IA-tests.lisp
 
 In Maxima:
 
@@ -27,10 +27,10 @@ In Maxima:
 
 ## Progress report
 
-Progress has been made with the operators. The current step is to check the
-references regarding operator handling. How does this approach compare with
-others? What could be better? Is there a way around going through operator
-Maxima functions?
+Progress has been made with the operators: `+`, `-`, `*`, `/` and the powers
+`-1` and `2`. Current work is on the limitations of intervals standing in for
+values in algebraic expressions (see below). How does my approach compare with
+others? What could work better?
 
 **Core library**
 
@@ -52,7 +52,7 @@ Maxima functions?
 - `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
   `interval_hull`, `interval_intersect`, `interval_sqr`, `interval_recip`
 - Conversion of Maxima's ratios and infinities
-- No changes to Maxima's source files. Loading `intervalA-ops.lsp` does change
+- No changes to Maxima's source files. Loading `intervalA-ops.lisp` does change
   how a running Maxima works; see "How it connects to Maxima" below.
 
 **Testing**
@@ -65,21 +65,25 @@ Maxima functions?
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 66 checks for the Maxima operators and named intervals, shown as command,
+- 80 checks for the Maxima operators and named intervals, shown as command,
   output and expected output. Run from this folder:
 
-      maxima --very-quiet --batch-string='load("ops-tests.lsp")$'
+      maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
 
 
 **Operator support**
 
-- `+`, `-` and `*` work on intervals, numbers and symbols:
+- `+`, `-`, `*`, `/` and the powers `-1` and `2` work on intervals, numbers
+  and symbols:
 
-      load("./intervalA-ops.lsp")$
+      load("./intervalA-ops.lisp")$
       interval(1,2) + interval(3,4);    /* interval(4,6) */
       interval(1,2) + a;                /* a + interval(1,2) */
       interval(5,7) - interval(1,2);    /* interval(3,6) */
       interval(-2,1) * interval(3,4);   /* interval(-8,4) */
+      interval(1,2) / interval(3,4);    /* interval(1/4,2/3) */
+      interval(-3,2)^2;                 /* interval(0,9) */
+      1/interval(0,4);                  /* interval(1/4,inf) */
 
 - Named intervals (experimental), so that a name cancels with itself. Give a
   name a range, then use it in ordinary expressions:
@@ -93,18 +97,43 @@ Maxima functions?
 
   The name must not have a value (`kill(x)` clears one), and setting it again
   replaces its range. There is no way yet to remove a range, other than
-  restarting Maxima. `x*x` is not handled until `^` is.
-- Not yet working: `/`, `^`, and possibly ∩ (intersection)
+  restarting Maxima. With a range set, `x*x` gives the tight square
+  (`setrange(x,-3,2)$ x*x;` is `interval(0,9)`), because Maxima turns it into
+  `x^2` first.
+- Not yet working: `interval^interval`, powers other than `-1` and `2`, and
+  possibly ∩ (intersection)
+
+**Intervals in algebraic expressions (current work)**
+
+An interval can replace a variable in a polynomial or a rational expression,
+by `subst`, `ev`, a function definition or a named range:
+
+      subst(interval(1,2), x, x^2 - 3*x + 2);        /* interval(-3,3) */
+      f(t) := t^2 + 3*t + 1$  f(interval(-3,2));     /* interval(-8,16) */
+      subst(interval(1,2), x, (x+1)/(x+2));          /* interval(1/2,1) */
+
+The limitations found so far:
+
+| Limitation | Example |
+|---|---|
+| Other powers are left unevaluated | `interval(1,2)^3`, `interval(1,2)^(-2)` |
+| An interval as an exponent is left unevaluated | `2^interval(1,2)`, `interval(1,2)^interval(1,2)` |
+| Functions are left unevaluated | `sqrt`, `abs`, `exp`, `sin` of an interval |
+| The dependency problem: each occurrence of a variable is independent, so the result can be much wider than the true range | `x^2 - 3*x + 2` on [1,2] gives `[-3,3]`; the true range is about `[-0.25,0]` |
+| Named ranges apply everywhere, including to the output of other commands | after `setrange(p,1,2)`, `solve(p^2=4)` shows `[interval(1,2) = -2, ...]` |
+| Not yet tried | `diff`, `integrate`, `limit`, lists, matrices, plotting |
 
 **How it connects to Maxima**
 
-Loading `intervalA-ops.lsp` changes the running Maxima in three places. It
+Loading `intervalA-ops.lisp` changes the running Maxima in four places. It
 does not edit Maxima's files.
 
 | Lisp definition | What it does |
 |---|---|
 | `ia-plus`, hooked on Maxima's `mplus` | `+` and `-` of intervals |
 | `ia-times`, hooked on Maxima's `mtimes` | `*` of intervals |
+| `ia-expt`, hooked on Maxima's `mexpt` | `^-1` and `^2` of an interval; since Maxima stores `a/b` as `a*b^(-1)`, this is also how `/` works |
+| `$interval` | the typed `interval(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 
 The last one is the delicate one. Maxima cancels `x - x` before the ranges are
@@ -119,7 +148,7 @@ Things to know:
   `toplevel-macsyma-eval`. Use one or the other.
 - The results shown as `%o1`, `%o2`... already hold intervals, so reuse the
   names rather than the labels.
-- Loading the file changes how Maxima simplifies `+` and `*` for that session.
+- Loading the file changes how Maxima simplifies `+`, `*` and `^` for that session.
 
 ## Floating-point handling
 
@@ -136,8 +165,10 @@ Things to know:
 - Maxima bigfloats are not yet handled.
 - `interval(nil,nil)` and bigfloat endpoints are not yet handled politely.
 - With `interval_empty_form: false`, an empty result cannot be used as input.
-- In products, each factor is treated as independent, so `X*X` can be wider
-  than the true square.
+- In a typed product, each factor is treated as independent, so
+  `interval(-3,2)*interval(-3,2)` is `interval(-6,9)`; `interval(-3,2)^2` is
+  the tight `interval(0,9)`.
+- Powers other than `-1` and `2`, and interval exponents, are left unevaluated.
 - Maxima's `orthopoly` package uses `interval(c, r)` to mean center and
   radius. Don't use these operators with `orthopoly_returns_intervals` on.
 
@@ -145,11 +176,15 @@ Things to know:
 
 ### Next up, in priority order
 
-1. [ ] Overflow: very large float results (products, quotients, squares,
-   reciprocals) should give `inf` or `minf`, not a Lisp error.
-2. [ ] `/` and `^` operators in Maxima, so that `X*X` can be as tight as the true
-   square. The division cases are in Table 1 of Marco Antoniotti's
-   "Interval Arithmetic". Possibly an ∩ (intersection) operator.
+1. [ ] Intervals as numbers that can stand in anywhere a number can, in this
+   order: whole-number powers (`X^3`, `X^(-2)`); `interval^interval` for a
+   positive base (corner values, widened more because `expt` is not correctly
+   rounded); `sqrt`, `abs`, `exp`, `log`; then the trigonometric functions.
+   Possibly an ∩ (intersection) operator.
+2. [ ] Overflow: very large float results (products, quotients, squares,
+   reciprocals) should give `inf` or `minf`, not a Lisp error. The rounding
+   functions already handle an infinite float; what is left is to mask SBCL's
+   float traps in `def-interval-op` and `interval-sqr`.
 3. [ ] `unsetrange`: a way to remove a named range (`kill(x)` does not).
 4. [ ] Decide the syntax `x: interval(1,3)` for named intervals, so that
    `x - x` gives 0 there too.
@@ -165,6 +200,7 @@ Things to know:
 ### Done
 
 - [x] `+`, `-` and `*` operators in Maxima
+- [x] `/` and `^` for the exponents `-1` and `2`: `ia-expt` hooked on `mexpt`
 - [x] Files load their partners from their own folder, so everything runs from any folder
 - [x] Library operations return empty for reversed or impossible endpoints
 - [x] Empty intervals in Maxima: a typed `interval(3,1)` or an empty result shows
@@ -209,3 +245,4 @@ MIT License; see `LICENSE`.
 Contributions are welcome, including from beginners. The comparison
 operations are open for contribution. See
 [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
+
