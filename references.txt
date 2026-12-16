@@ -1,0 +1,11 @@
+References
+
+Lisp IA paper
+https://www.scribd.com/document/788426332/2024-09-LP-E5P-Interval-Arithmetic-v3
+
+IA C program
+https://gitlab.inria.fr/mpfi/mpfi
+
+https://arxiv.org/pdf/2003.03831
+
+https://dl.acm.org/doi/epdf/10.1145/143242.143314
