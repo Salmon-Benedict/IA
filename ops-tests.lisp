@@ -7,7 +7,7 @@ Written by Claude (an AI).
 
 These run inside Maxima, because the operators need Maxima's simplifier.
 From this folder:
-  maxima --very-quiet --batch-string='load("ops-tests.lsp")$'
+  maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
 Every line should say ok.
 |#
 
@@ -175,7 +175,7 @@ only a label for whoever reads this file."
 (mcheck "switch back"     '("interval_empty_form: interval_empty$" "interval(2,1)+1;")
                                                             "interval(empty)")
 (setf $interval_empty_form '$interval_empty)
-;;; division and powers: -1 and 2
+;;; division and powers (any whole-number power)
 (fresh)
 (mcheck "reciprocal"      "interval(2,4)^(-1);"             "interval(1/4,1/2)")
 (mcheck "division"        "interval(1,2)/interval(3,4);"    "interval(1/4,2/3)")
@@ -188,7 +188,15 @@ only a label for whoever reads this file."
 (mcheck "square of inf"   "interval(2,inf)^2;"              "interval(4,inf)")
 (mcheck "plain x^2"       "x^2;"                            "x^2")
 (mcheck "plain 2^3"       "2^3;"                            "8")
-(mcheck "other power"     "interval(1,2)^3;"                "interval(1,2)^3")
+(mcheck "cube"            "interval(1,2)^3;"                "interval(1,8)")
+(mcheck "cube mixed"      "interval(-3,2)^3;"               "interval(-27,8)")
+(mcheck "fourth mixed"    "interval(-2,3)^4;"               "interval(0,81)")
+(mcheck "fourth of minf"  "interval(minf,3)^4;"             "interval(0,inf)")
+(mcheck "power -2"        "interval(1,2)^(-2);"             "interval(1/4,1)")
+(mcheck "power -2 has 0"  "interval(-1,2)^(-2);"            "interval(1/4,inf)")
+(mcheck "power 0"         "interval(-2,3)^0;"               "interval(1,1)")
+(mcheck "plain x^3"       "x^3;"                            "x^3")
+(mcheck "power x stays"   "interval(1,2)^x;"                "interval(1,2)^x")
 (mcheck "sqrt untouched"  "sqrt(4);"                        "2")
 (mcheck "divide named"    '("setrange(d,2,4)$" "6/d;")      "interval(3/2,3)")
 (fresh)

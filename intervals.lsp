@@ -5,6 +5,8 @@ Claude was used as a guide through the math, IEEE standard,
 suggested some of the code, and wrote most of the tests.
 |#
 
+(load (merge-pathnames "lisp-h.lsp" *load-truename*))
+
 (defun bad-interval-p (lo hi)
   "True if exactly one end is nil, lo is 'inf, hi is 'minf,
   or they are reversed."  
@@ -106,7 +108,11 @@ For + - * / expt"
 ((< a b) a)
 (t b)))
 
+;;; Interval Arithmetic
+
 (defun interval-sqr (n1 n2)
+;;; Vestigial. Replaced by interval-expt.
+
 (cond
 ((or (null n1) (null n2)) nil)
 ; infinity and - infinity cases
@@ -120,11 +126,65 @@ For + - * / expt"
 ((< n2 n1) (format t "Reversed endpoints.~%"))
 
 (t
-(let ((r1 (expt n1 2)) (r2 (expt n2 2)))
+(let ((r1 (expt n1 2)) (p2 (expt n2 2)))
 (if (and (minusp n1) (plusp n2))
-    (widen 0 (max r1 r2))
-  (widen (min r1 r2) (max r1 r2)))
+    (widen 0 (max r1 p2))
+  (widen (min r1 p2) (max r1 p2)))
 ))))
+
+(defun interval-expt (n1 n2 e)
+
+(cond
+((or (null n1) (null n2)) nil)
+((minusp e) (expt-minus n1 n2 e)) ;; negative e
+;; even or odd - infinity cases
+((bad-interval-p n1 n2) nil)
+((eq e 0) (list 1 1))
+;; even e
+((evenp e)
+;; infinity and - infinity cases
+(let ((p1 (if (inf-p n1) n1 (expt n1 e)))
+    (p2 (if (inf-p n2) n2 (expt n2 e))))
+(if (eq n1 'minf) (setf p1 'inf))
+(if (eq n2 'minf) (setf p2 'inf))
+
+(cond
+((and (eq n1 'minf) (eq n2 'inf)) (list 0 'inf))
+((and (eq p1 0) (eq n2 'inf)) (list p1 p2))
+((and (eq p1 0) (eq n2 'minf)) (list p1 n2))
+((and (eq p2 0) (eq n1 'minf)) (list 0 'inf))
+((and (eq p2 0) (eq n2 'inf)) (list 0'inf))
+((and (eq n1 'minf) (minusp n2)) (widen p2 'inf))
+((and (eq n2 'minf) (minusp n1)) (widen p1 'inf)) ;
+((and (eq n1 'minf) (plusp n2)) (list 0 'inf))
+
+((and (plusp n1) (eq n2 'inf)) (widen p1 'inf))
+((and (minusp n1) (eq n2 'inf)) (list 0 'inf))
+; non-infinite
+
+(t 
+(if (and (minusp n1) (plusp n2))
+    (widen 0 (max p1 p2))
+    (widen (min p1 p2) (max p1 p2)))))
+))
+;odd e
+((oddp e) 
+; infinity and - infinity cases
+(let ((p1 (if (inf-p n1) n1 (expt n1 e)))
+    (p2 (if (inf-p n2) n2 (expt n2 e))))
+
+(cond
+; non-infinite
+(t (widen p1 p2))
+(t nil)
+)))))
+
+(defun expt-minus (n1 n2 e)
+"Negative exponent handler for interval-expt."
+
+(let ((p1 (first (interval-expt n1 n2 (- e))))
+      (p2 (second (interval-expt n1 n2 (- e)))))
+  (interval-recip p1 p2)))
 
 (defun add-infinity (a b)
 

@@ -7,8 +7,9 @@ You may consider it an "On the road to. . .IEEE 1788."
 ## Files
 
 - `intervals.lsp`: the library (developed with SBCL)
+- `lisp-h.lsp`: small helper functions for the library (loaded by `intervals.lsp`)
 - `intervalA-maxima.lisp`: named functions for Maxima
-- `intervalA-ops.lisp`: operator support (`+`, `-`, `*`, `/` and `^2` work) and named intervals
+- `intervalA-ops.lisp`: operator support (`+`, `-`, `*`, `/` and whole-number powers work) and named intervals
 - `IA-tests.lisp`: tests for the library
 - `ops-tests.lisp`: tests for the Maxima operators (run inside Maxima)
 - `itl-tests.lisp`: runs the external ITF1788 test cases
@@ -27,14 +28,15 @@ In Maxima:
 
 ## Progress report
 
-Progress has been made with the operators: `+`, `-`, `*`, `/` and the powers
-`-1` and `2`. Current work is on the limitations of intervals standing in for
+Progress has been made with the operators: `+`, `-`, `*`, `/` and whole-number
+powers (`X^3`, `X^(-2)`, ...). Current work is on the limitations of intervals standing in for
 values in algebraic expressions (see below). How does my approach compare with
 others? What could work better?
 
 **Core library**
 
-- Addition, subtraction, multiplication, division, reciprocal and square
+- Addition, subtraction, multiplication, division, reciprocal, square and
+  whole-number powers (`interval-expt`, positive, zero and negative)
 - Intersection and hull
 - Unbounded intervals using `inf` and `minf`, including 0 × inf = 0
 - Division by intervals containing zero
@@ -57,7 +59,7 @@ others? What could work better?
 
 **Testing**
 
-- 146 passing checks for the library
+- 175 passing checks for the library
 - 559 cases from the [ITF1788 test suite](https://github.com/oheim/ITF1788)
   (bare `add`, `sub`, `mul`, `div`, `recip`, `sqr`, `intersection`,
   `convexHull`): all results contain the expected interval, 411 of them
@@ -65,7 +67,7 @@ others? What could work better?
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 80 checks for the Maxima operators and named intervals, shown as command,
+- 88 checks for the Maxima operators and named intervals, shown as command,
   output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -73,7 +75,7 @@ others? What could work better?
 
 **Operator support**
 
-- `+`, `-`, `*`, `/` and the powers `-1` and `2` work on intervals, numbers
+- `+`, `-`, `*`, `/` and whole-number powers work on intervals, numbers
   and symbols:
 
       load("./intervalA-ops.lisp")$
@@ -84,6 +86,9 @@ others? What could work better?
       interval(1,2) / interval(3,4);    /* interval(1/4,2/3) */
       interval(-3,2)^2;                 /* interval(0,9) */
       1/interval(0,4);                  /* interval(1/4,inf) */
+      interval(-3,2)^3;                 /* interval(-27,8) */
+      interval(-2,3)^4;                 /* interval(0,81) */
+      interval(1,2)^(-2);               /* interval(1/4,1) */
 
 - Named intervals (experimental), so that a name cancels with itself. Give a
   name a range, then use it in ordinary expressions:
@@ -100,7 +105,7 @@ others? What could work better?
   restarting Maxima. With a range set, `x*x` gives the tight square
   (`setrange(x,-3,2)$ x*x;` is `interval(0,9)`), because Maxima turns it into
   `x^2` first.
-- Not yet working: `interval^interval`, powers other than `-1` and `2`, and
+- Not yet working: `interval^interval` (and other non-integer powers), and
   possibly ∩ (intersection)
 
 **Intervals in algebraic expressions (current work)**
@@ -116,7 +121,7 @@ The limitations found so far:
 
 | Limitation | Example |
 |---|---|
-| Other powers are left unevaluated | `interval(1,2)^3`, `interval(1,2)^(-2)` |
+| Non-integer powers are left unevaluated | `interval(1,2)^(1/2)`, `interval(1,2)^x` |
 | An interval as an exponent is left unevaluated | `2^interval(1,2)`, `interval(1,2)^interval(1,2)` |
 | Functions are left unevaluated | `sqrt`, `abs`, `exp`, `sin` of an interval |
 | The dependency problem: each occurrence of a variable is independent, so the result can be much wider than the true range | `x^2 - 3*x + 2` on [1,2] gives `[-3,3]`; the true range is about `[-0.25,0]` |
@@ -132,7 +137,7 @@ does not edit Maxima's files.
 |---|---|
 | `ia-plus`, hooked on Maxima's `mplus` | `+` and `-` of intervals |
 | `ia-times`, hooked on Maxima's `mtimes` | `*` of intervals |
-| `ia-expt`, hooked on Maxima's `mexpt` | `^-1` and `^2` of an interval; since Maxima stores `a/b` as `a*b^(-1)`, this is also how `/` works |
+| `ia-expt`, hooked on Maxima's `mexpt` | whole-number powers of an interval (through `interval-expt`); `^(-1)` is the reciprocal, and since Maxima stores `a/b` as `a*b^(-1)`, this is also how `/` works |
 | `$interval` | the typed `interval(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 
@@ -168,7 +173,7 @@ Things to know:
 - In a typed product, each factor is treated as independent, so
   `interval(-3,2)*interval(-3,2)` is `interval(-6,9)`; `interval(-3,2)^2` is
   the tight `interval(0,9)`.
-- Powers other than `-1` and `2`, and interval exponents, are left unevaluated.
+- Non-integer powers and interval exponents are left unevaluated.
 - Maxima's `orthopoly` package uses `interval(c, r)` to mean center and
   radius. Don't use these operators with `orthopoly_returns_intervals` on.
 
@@ -177,7 +182,7 @@ Things to know:
 ### Next up, in priority order
 
 1. [ ] Intervals as numbers that can stand in anywhere a number can, in this
-   order: whole-number powers (`X^3`, `X^(-2)`); `interval^interval` for a
+   order: ~~whole-number powers (`X^3`, `X^(-2)`)~~ (done); `interval^interval` for a
    positive base (corner values, widened more because `expt` is not correctly
    rounded); `sqrt`, `abs`, `exp`, `log`; then the trigonometric functions.
    Possibly an ∩ (intersection) operator.
@@ -201,6 +206,9 @@ Things to know:
 
 - [x] `+`, `-` and `*` operators in Maxima
 - [x] `/` and `^` for the exponents `-1` and `2`: `ia-expt` hooked on `mexpt`
+- [x] Whole-number powers: `interval-expt` in the library, hooked into `ia-expt`.
+  Checked against exact SymPy interval arithmetic for every pair of endpoints
+  from `minf` to `inf` and exponents -3 to 4
 - [x] Files load their partners from their own folder, so everything runs from any folder
 - [x] Library operations return empty for reversed or impossible endpoints
 - [x] Empty intervals in Maxima: a typed `interval(3,1)` or an empty result shows

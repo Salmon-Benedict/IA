@@ -3,7 +3,7 @@ Goal: to develop interval arithmetic (IA) following the IEEE 1788 guidelines.
 Tests for intervals.lsp (interval arithmetic following the IEEE standard,
 by Stewart Breier).
 Run from this directory:
-  sbcl --noinform --non-interactive --load IA-tests.lsp
+  sbcl --noinform --non-interactive --load IA-tests.lisp
 |#
 
 ;(load "intervals.lsp")
@@ -210,3 +210,53 @@ Run from this directory:
 (check "intersect reversed"    (quiet (lambda () (interval-intersect 2 1 3 4)))  nil)
 (check "add still works"       (interval-add 1 2 3 4)                            '(4 6))
 (check "add unbounded works"   (interval-add 'minf 'inf 1 2)                     '(minf inf))
+
+;;; interval-expt: whole-number powers. Expected values were cross-checked
+;;; against exact SymPy Interval arithmetic for every pair of endpoints
+;;; from minf, -3 .. 3, inf and every exponent from -3 to 4.
+(defun quiet-expt (lo hi e)
+  (let ((*standard-output* (make-broadcast-stream))) (interval-expt lo hi e)))
+(check "expt [-2,3]^3"      (quiet-expt -2 3 3)        '(-8 27))
+(check "expt [-2,3]^4"      (quiet-expt -2 3 4)        '(0 81))
+(check "expt [1,2]^-2"      (quiet-expt 1 2 -2)        '(1/4 1))
+(check "expt [-2,3]^0"      (quiet-expt -2 3 0)        '(1 1))
+(check "expt [-3,-2]^3"     (quiet-expt -3 -2 3)       '(-27 -8))
+(check "expt [-3,-2]^2"     (quiet-expt -3 -2 2)       '(4 9))
+(check "expt [-3,-2]^4"     (quiet-expt -3 -2 4)       '(16 81))
+(check "expt [-5,0]^2"      (quiet-expt -5 0 2)        '(0 25))
+(check "expt [0,3]^2"       (quiet-expt 0 3 2)         '(0 9))
+(check "expt [1/2,2/3]^3"   (quiet-expt 1/2 2/3 3)     '(1/8 8/27))
+(check "expt [-1,2]^-2"     (quiet-expt -1 2 -2)       '(1/4 inf))
+(check "expt [0,0]^-2"      (quiet-expt 0 0 -2)        nil)
+(check "expt [2,inf]^-3"    (quiet-expt 2 'inf -3)     '(0 1/8))
+(check "expt [-inf,-2]^3"   (quiet-expt 'minf -2 3)    '(minf -8))
+(check "expt [-3,inf]^3"    (quiet-expt -3 'inf 3)     '(-27 inf))
+(check "expt [-inf,inf]^3"  (quiet-expt 'minf 'inf 3)  '(minf inf))
+;; even power with an infinite end: the result is never negative
+(check "expt [-inf,inf]^2"  (quiet-expt 'minf 'inf 2)  '(0 inf))
+(check "expt [-inf,inf]^4"  (quiet-expt 'minf 'inf 4)  '(0 inf))
+(check "expt [-inf,3]^4"    (quiet-expt 'minf 3 4)     '(0 inf))
+(check "expt [-inf,0]^2"    (quiet-expt 'minf 0 2)     '(0 inf))
+(check "expt [-inf,-3]^4"   (quiet-expt 'minf -3 4)    '(81 inf))
+(check "expt [-3,inf]^4"    (quiet-expt -3 'inf 4)     '(0 inf))
+(check "expt [0,inf]^2"     (quiet-expt 0 'inf 2)      '(0 inf))
+(check "expt [2,inf]^2"     (quiet-expt 2 'inf 2)      '(4 inf))
+(check "expt [2,inf]^4"     (quiet-expt 2 'inf 4)      '(16 inf))
+;; bad input gives the empty interval
+(check "expt reversed"      (quiet-expt 2 1 3)         nil)
+(check "expt reversed inf"  (quiet-expt 'inf 'inf 2)   nil)
+(check "expt empty"         (quiet-expt nil nil 2)     nil)
+;; float endpoints must contain the exact rational power
+(defun expt-contains-p (lo hi e)
+  (let* ((r (quiet-expt lo hi e))
+         (a (expt (rational lo) e)) (b (expt (rational hi) e))
+         (low (if (and (evenp e) (<= lo 0 hi)) 0 (min a b)))
+         (high (max a b)))
+    (and (<= (rational (first r)) low) (>= (rational (second r)) high))))
+(let ((state (sb-ext:seed-random-state 1788)) (bad 0))
+  (dotimes (i 2000)
+    (let* ((lo (- (random 4d0 state) 2))
+           (hi (+ lo (random 3d0 state)))
+           (e (1+ (random 12 state))))
+      (unless (expt-contains-p lo hi e) (incf bad))))
+  (check "expt float containment, 2000 random" bad 0))
