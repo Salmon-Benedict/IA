@@ -2,7 +2,9 @@
 
 The goal is to develop interval arithmetic (IA) following the IEEE 1788
 guidelines. This is a partial implementation and does not claim conformance.
-You may consider it an "On the road to. . .IEEE 1788."
+You may consider it an "On the road to. . .IEEE 1788." If exact specifications
+concern you, you should be aware that these have limitations in Lisp. This came
+up in our discussion on the Maxima email list, with citations in my references.txt.
 
 ## Files
 
