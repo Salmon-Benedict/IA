@@ -79,9 +79,21 @@ M - margin > q, no overflow"
 (t q)
 )))
 
+(defun widen-expt-by (powers)
+  "Given a list of exponents (powers), returns a widened interval covering the minimum and maximum values,
+including handling both rational and irrational numbers using appropriate rounding."
+  (let* ((rationals (remove-if-not #'rationalp powers))
+         (irrationals (remove-if #'rationalp powers))
+         (lor (if (null rationals) nil (apply #'min rationals)))
+         (hir (if (null rationals) nil (apply #'max rationals)))
+         (loi (if (null irrationals) nil (apply #'min-i (mapcar #'round-down irrationals))))
+         (hii (if (null irrationals) nil (apply #'max-i (mapcar #'round-down irrationals)))))
+    (list (min-i lor loi) (max-i hir hii))))
+;(list (min-i lor loi) (max-i hir hii))))
+
 (defun widen (lo hi)
 "Utilized instead of (list a b) -> (widen a b)
-For + - * / expt"
+For + - * /"
 (list (round-down lo) (round-up hi)))
 
 ;;; Helpers / utilities
@@ -109,6 +121,8 @@ For + - * / expt"
 (t b)))
 
 ;;; Interval Arithmetic
+
+;; Interval Exponents
 
 (defun interval-sqr (n1 n2)
 ;;; Vestigial. Replaced by interval-expt.
@@ -185,6 +199,83 @@ For + - * / expt"
 (let ((p1 (first (interval-expt n1 n2 (- e))))
       (p2 (second (interval-expt n1 n2 (- e)))))
   (interval-recip p1 p2)))
+
+(defun expt-i (x y)
+  "x^y at a corner of interval-interval, for x >= 0.
+x, y: numbers, or 'inf / 'minf. Infinite values are read as limits:
+- x = inf:  inf for y > 0 or inf, 1 for y = 0, 0 for y < 0 or minf.
+- x = 0:    0 for y > 0 or inf, 1 for y = 0, inf for y < 0 or minf.
+- y = inf:  0 if x < 1, 1 if x = 1, inf if x > 1.
+- y = minf: the reverse of y = inf.
+- Otherwise (expt x y)."
+  (cond
+    ((eq x 'inf)
+     (cond ((eq y 'inf) 'inf)
+           ((eq y 'minf) 0)
+           ((plusp y) 'inf)
+           ((zerop y) 1)
+           (t 0)))
+    ((zerop x)
+     (cond ((eq y 'inf) 0)
+           ((eq y 'minf) 'inf)
+           ((plusp y) 0)
+           ((zerop y) 1)
+           (t 'inf)))
+    ((eq y 'inf)
+     (cond ((< x 1) 0)
+           ((= x 1) 1)
+           (t 'inf)))
+    ((eq y 'minf)
+     (cond ((< x 1) 'inf)
+           ((= x 1) 1)
+           (t 0)))
+    (t (expt x y))))
+
+(def-interval-op interval-interval (a b c d)
+  "X^Y = { x^y : x in X, y in Y }
+  [lo hi] from set."
+
+  (cond ((and (integerp c) (eql c d))
+    (interval-expt a b c)) ; point exponent
+  ((and (numberp b) (minusp b)) nil) ; negative base
+  ; base crossing / clip 0
+  ((or (eq a 'minf) (minusp a))   (interval-interval 0 b c d)) 
+  ((and (eql b 0) (not (inf-p d)) (minusp d)) nil) ; {0}^negative is undefined
+  (t (let* ((powers (loop
+        for x in (list a b)
+                        append (loop for y in (list c d)
+                                     collect (expt-i x y)))))
+      (widen (reduce #'min-i powers) (reduce #'max-i powers))))))
+
+"The too-complex approach"
+#|
+(def-interval-op interval-interval (a b c d)
+  "X^Y = { x^y : x in X, y in Y }
+  [lo hi] from set."
+
+  (cond ((and (integerp c) (eql c d))
+    (interval-expt a b c)) ; point exponent
+  ((and (numberp b) (minusp b)) nil)
+  ((and (or (eq a 'minf) (minusp a))) (interval-interval 0 b c d))
+  ((and (not (inf-p a c d)) (not (minusp a)) (integerp c ) (integerp d))
+    (let ((p1 (interval-expt a b c)) (p2 (interval-expt a b d)))
+    (interval-hull (first p1) (second p1) (first p2) (second p2))))
+((inf-p d)                      ; d = inf, finite c
+  (let ((p1 (interval-expt a b c))
+        (lo (cond ((< a 1) 0) ((= a 1) 1) (t 'inf)))
+        (hi (cond ((or (eq b 'inf) (> b 1)) 'inf) ((= b 1) 1) (t 0))))
+    (list (min-i (first p1) lo) (max-i (second p1) hi))))
+((eq c 'minf)                   ; c = minf, finite d
+  (let ((p1 (interval-expt a b d))
+        (lo (cond ((or (eq b 'inf) (> b 1)) 0) ((= b 1) 1) (t 'inf)))
+        (hi (cond ((< a 1) 'inf) ((= a 1) 1) (t 0))))
+    (list (min-i (first p1) lo) (max-i (second p1) hi))))
+(t (let* ((powers (loop
+        for x in (list a b)
+                        append (loop for y in (list c d)
+                                     collect (expt x y)))))
+      (widen (reduce #'min-i powers) (reduce #'max-i powers))))))
+|#
 
 (defun add-infinity (a b)
 
@@ -264,13 +355,9 @@ numerical product i.e. (3 4) -> 12"
         nil
         (interval-mult a b (first recip) (second recip)))))
 
-
-
-
 (defun interval-hull (a b c d)
 "Returns the smaller of a c and the larger of b d;
 considering 'inf & 'minf."
-
 
 (cond
 ; guard

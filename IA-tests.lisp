@@ -212,7 +212,7 @@ Run from this directory:
 (check "add unbounded works"   (interval-add 'minf 'inf 1 2)                     '(minf inf))
 
 ;;; interval-expt: whole-number powers. Expected values were cross-checked
-;;; against exact SymPy Interval arithmetic for every pair of endpoints
+;;; against an independent exact-rational reference (computed in SymPy) for every pair of endpoints
 ;;; from minf, -3 .. 3, inf and every exponent from -3 to 4.
 (defun quiet-expt (lo hi e)
   (let ((*standard-output* (make-broadcast-stream))) (interval-expt lo hi e)))
@@ -260,3 +260,99 @@ Run from this directory:
            (e (1+ (random 12 state))))
       (unless (expt-contains-p lo hi e) (incf bad))))
   (check "expt float containment, 2000 random" bad 0))
+
+;;; interval-interval: X^Y = { x^y : x in X, y in Y }.
+;;; Negative bases are only real for whole-number exponents (IEEE 1788 pown):
+;;; a whole-number point exponent goes to interval-expt, a base entirely below 0
+;;; with any other exponent is empty, and a base crossing 0 is clipped to start at 0.
+(defun quiet-ii (a b c d)
+  (let ((*standard-output* (make-broadcast-stream))) (interval-interval a b c d)))
+
+;; point exponent
+(check "ii [-2,3]^2"          (quiet-ii -2 3 2 2)          '(0 9))
+(check "ii [-3,-2]^3"         (quiet-ii -3 -2 3 3)         '(-27 -8))
+(check "ii [2,3]^0"           (quiet-ii 2 3 0 0)           '(1 1))
+;; negative base
+(check "ii [-3,-1]^[1,2]"     (quiet-ii -3 -1 1 2)         nil)
+(check "ii [-inf,-1]^[1,2]"   (quiet-ii 'minf -1 1 2)      nil)
+;; base crossing 0 is clipped to [0, b]
+(check "ii [-2,3]^[1,2]"      (quiet-ii -2 3 1 2)          '(0 9))
+(check "ii [-inf,3]^[1,2]"    (quiet-ii 'minf 3 1 2)       '(0 9))
+(check "ii [-2,inf]^[1,2]"    (quiet-ii -2 'inf 1 2)       '(0 inf))
+;; positive base, whole-number exponents (exact)
+(check "ii [2,3]^[1,2]"       (quiet-ii 2 3 1 2)           '(2 9))
+(check "ii [1/2,2]^[1,2]"     (quiet-ii 1/2 2 1 2)         '(1/4 4))
+(check "ii [2,3]^[-2,-1]"     (quiet-ii 2 3 -2 -1)         '(1/9 1/2))
+(check "ii [2,3]^[0,2]"       (quiet-ii 2 3 0 2)           '(1 9))
+;; base reaching 0
+(check "ii [0,3]^[1,2]"       (quiet-ii 0 3 1 2)           '(0 9))
+(check "ii [0,3]^[-1,2]"      (quiet-ii 0 3 -1 2)          '(0 inf))
+(check "ii [0,3]^[-2,-1]"     (quiet-ii 0 3 -2 -1)         '(1/9 inf))
+(check "ii [0,0]^[1,2]"       (quiet-ii 0 0 1 2)           '(0 0))
+(check "ii [0,0]^[0,2]"       (quiet-ii 0 0 0 2)           '(0 1))
+(check "ii [0,0]^[-2,-1/2]"   (quiet-ii 0 0 -2 -1/2)       nil)
+(check "ii [0,0]^[-inf,-1/2]" (quiet-ii 0 0 'minf -1/2)    nil)
+(check "ii [0,0]^[-1,-1]"     (quiet-ii 0 0 -1 -1)         nil)
+;; infinite high exponent: x^inf is 0, 1 or inf as x <, =, > 1
+(check "ii [1,2]^[1,inf]"     (quiet-ii 1 2 1 'inf)        '(1 inf))
+(check "ii [2,3]^[1,inf]"     (quiet-ii 2 3 1 'inf)        '(2 inf))
+(check "ii [1/2,9/10]^[1,inf]" (quiet-ii 1/2 9/10 1 'inf)  '(0 9/10))
+(check "ii [1/2,2]^[1,inf]"   (quiet-ii 1/2 2 1 'inf)      '(0 inf))
+(check "ii [1,1]^[1,inf]"     (quiet-ii 1 1 1 'inf)        '(1 1))
+(check "ii [0,0]^[1,inf]"     (quiet-ii 0 0 1 'inf)        '(0 0))
+;; infinite low exponent: the reverse
+(check "ii [2,3]^[-inf,1]"    (quiet-ii 2 3 'minf 1)       '(0 3))
+(check "ii [1/2,9/10]^[-inf,1]" (quiet-ii 1/2 9/10 'minf 1) '(1/2 inf))
+(check "ii [1/2,2]^[-inf,1]"  (quiet-ii 1/2 2 'minf 1)     '(0 inf))
+(check "ii [1,1]^[-inf,1]"    (quiet-ii 1 1 'minf 1)       '(1 1))
+(check "ii [2,3]^[-inf,-1]"   (quiet-ii 2 3 'minf -1)      '(0 1/2))
+(check "ii [2,3]^[-inf,0]"    (quiet-ii 2 3 'minf 0)       '(0 1))
+;; both exponent ends infinite
+(check "ii [2,3]^[-inf,inf]"  (quiet-ii 2 3 'minf 'inf)    '(0 inf))
+(check "ii [1/2,2]^[-inf,inf]" (quiet-ii 1/2 2 'minf 'inf) '(0 inf))
+(check "ii [0,3]^[-inf,inf]"  (quiet-ii 0 3 'minf 'inf)    '(0 inf))
+(check "ii [-2,3]^[-inf,inf]" (quiet-ii -2 3 'minf 'inf)   '(0 inf))
+(check "ii [1,1]^[-inf,inf]"  (quiet-ii 1 1 'minf 'inf)    '(1 1))
+(check "ii [-3,-1]^[-inf,inf]" (quiet-ii -3 -1 'minf 'inf) nil)
+;; infinite base
+(check "ii [2,inf]^[1,2]"     (quiet-ii 2 'inf 1 2)        '(2 inf))
+(check "ii [2,inf]^[-2,-1]"   (quiet-ii 2 'inf -2 -1)      '(0 1/2))
+(check "ii [2,inf]^[0,2]"     (quiet-ii 2 'inf 0 2)        '(1 inf))
+(check "ii [2,inf]^[-inf,1]"  (quiet-ii 2 'inf 'minf 1)    '(0 inf))
+(check "ii [2,inf]^[1,inf]"   (quiet-ii 2 'inf 1 'inf)     '(2 inf))
+(check "ii [2,inf]^[-inf,inf]" (quiet-ii 2 'inf 'minf 'inf) '(0 inf))
+(check "ii [1,inf]^[1,inf]"   (quiet-ii 1 'inf 1 'inf)     '(1 inf))
+(check "ii [0,inf]^[1,2]"     (quiet-ii 0 'inf 1 2)        '(0 inf))
+(check "ii [0,inf]^[-1,1]"    (quiet-ii 0 'inf -1 1)       '(0 inf))
+;; bad input gives the empty interval
+(check "ii reversed base"     (quiet-ii 2 1 1 2)           nil)
+(check "ii reversed exponent" (quiet-ii 1 2 2 1)           nil)
+(check "ii empty base"        (quiet-ii nil nil 1 2)       nil)
+(check "ii empty exponent"    (quiet-ii 1 2 nil nil)       nil)
+(check "ii [inf,inf] base"    (quiet-ii 'inf 'inf 1 2)     nil)
+(check "ii [inf,inf] exponent" (quiet-ii 1 2 'inf 'inf)    nil)
+
+;; fractional exponents come back as (single-float) enclosures, so test
+;; containment exactly: lo^2 <= 2 and hi^2 >= 27 for [2,3]^[1/2,3/2].
+(let ((r (quiet-ii 2 3 1/2 3/2)))
+  (check "ii [2,3]^[1/2,3/2] contains sqrt 2"
+         (<= (* (rational (first r)) (rational (first r))) 2) t)
+  (check "ii [2,3]^[1/2,3/2] contains 3^(3/2)"
+         (>= (* (rational (second r)) (rational (second r))) 27) t))
+(let ((r (quiet-ii 2 3 1/2 'inf)))
+  (check "ii [2,3]^[1/2,inf] contains sqrt 2"
+         (<= (* (rational (first r)) (rational (first r))) 2) t)
+  (check "ii [2,3]^[1/2,inf] high end" (second r) 'inf))
+;; a base starting at 0 and a positive exponent keeps an exact 0 low end
+(check "ii [0,3]^[1/2,3/2] low end" (first (quiet-ii 0 3 1/2 3/2)) 0)
+
+;; random integer and ratio endpoints with whole-number exponents must equal
+;; the hull of the exact corners
+(let ((state (sb-ext:seed-random-state 1788)) (bad 0))
+  (dotimes (i 500)
+    (let* ((a (1+ (random 6 state))) (b (+ a (random 6 state)))
+           (c (- (random 8 state) 3)) (d (+ c (random 5 state)))
+           (corners (list (expt a c) (expt a d) (expt b c) (expt b d)))
+           (want (list (reduce #'min corners) (reduce #'max corners))))
+      (unless (equal (quiet-ii a b c d) want) (incf bad))))
+  (check "ii exact corners, 500 random" bad 0))

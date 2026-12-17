@@ -142,6 +142,9 @@ Pure Claude
 - Handles an interval raised to any integer power through interval-expt.
   A power of -1 is the reciprocal, which also gives division, since Maxima
   stores a/b as a*b^(-1).
+- Handles an interval (or a number) raised to an interval through
+  interval-interval, X^Y = {x^y}. A base below 0 has no real value for a
+  range of exponents, so that gives the empty interval.
 - Anything else goes to Maxima's own simpexpt.
 "
   (let* ((args (if z
@@ -152,6 +155,13 @@ Pure Claude
     (cond ((and (interval-p base) (integerp power))
            (let* ((pair (interval-pair base))
                   (r (interval-expt (first pair) (second pair) power)))
+             (make-interval (first r) (second r))))
+          ((and (interval-p power)
+                (or (interval-p base) (numberp (from-max base))))
+           (let* ((bp (interval-pair base))
+                  (pp (interval-pair power))
+                  (r (interval-interval (first bp) (second bp)
+                                        (first pp) (second pp))))
              (make-interval (first r) (second r))))
           (t (simpexpt x w z)))))
 
