@@ -79,17 +79,6 @@ M - margin > q, no overflow"
 (t q)
 )))
 
-(defun widen-expt-by (powers)
-  "Given a list of exponents (powers), returns a widened interval covering the minimum and maximum values,
-including handling both rational and irrational numbers using appropriate rounding."
-  (let* ((rationals (remove-if-not #'rationalp powers))
-         (irrationals (remove-if #'rationalp powers))
-         (lor (if (null rationals) nil (apply #'min rationals)))
-         (hir (if (null rationals) nil (apply #'max rationals)))
-         (loi (if (null irrationals) nil (apply #'min-i (mapcar #'round-down irrationals))))
-         (hii (if (null irrationals) nil (apply #'max-i (mapcar #'round-down irrationals)))))
-    (list (min-i lor loi) (max-i hir hii))))
-;(list (min-i lor loi) (max-i hir hii))))
 
 (defun widen (lo hi)
 "Utilized instead of (list a b) -> (widen a b)
