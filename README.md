@@ -198,6 +198,36 @@ Things to know:
   defines `pow` for a positive base, and `pown` for whole-number exponents).
 - Maxima's `orthopoly` package uses `interval(c, r)` to mean center and
   radius. Don't use these operators with `orthopoly_returns_intervals` on.
+- The float results of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and fractional
+  powers are moved outward by 4 units in the last place (8 for `tan`, 1 for
+  `sqrt`). That margin is several times the error measured for the C math
+  library on one machine (macOS, arm64); it is a safety factor, not a proof.
+- `%pi` and `%e` are replaced only where they stand next to an interval as a
+  plain term or factor, so `interval(1,2)+%pi-%pi` gives
+  `interval(4.14...,5.14...) - %pi`, and `interval(1,2)*%pi/%pi` gives
+  `interval(3.14...,6.28...)/%pi`. Both are true, but not simplified.
+- With `interval_empty_form: emptyset`, the functions and `^` do not recognise
+  `emptyset` as an interval (`sin(emptyset)` stays as typed); `+` and `*` do.
+- The library function `interval-interval` (float single-precision corners) is
+  kept for study; Maxima uses the tighter `interval-interval-tight`. Called
+  directly with float inputs, `interval-interval` does not always contain the
+  true value (71 of 2255 random cases in one check).
+
+**Known errors**
+
+Found in a review on 2026-12-17; not yet fixed.
+
+| Error | Example |
+|---|---|
+| A sum or product of three or more terms with an empty interval first gives a Lisp error | `interval(3,1)+interval(1,2)+interval(3,4)` |
+| An interval with symbolic ends gives a Lisp error in `+` and `*` | `interval(a,b)+1`; `setrange(t,0,%pi)` then `t+1` |
+| Bigfloat ends give a Lisp error in `+` and `*` | `interval(1.0b0,2.0b0)+1` |
+| A float zero end with an infinite end gives a Lisp error in an even power (library only; the Maxima `^` avoids it for interval exponents) | `(interval-expt 0.0d0 'inf 2)` |
+| `{0}^negative` with a float zero gives `(inf inf)`, which is not an interval; it should be empty | `(interval-interval 0.0d0 0.0d0 -2 -1/2)` |
+| A square can come back with a low end just below 0 | `(interval-expt 0.0d0 3.0d0 2)` gives `(-5.0d-324 9.000000000000002d0)` |
+| Mixed ratio and float inputs can miss the true value | `(interval-add 1/3 1/3 -0.3333333333333333d0 -0.3333333333333333d0)` gives `(-5.0d-324 5.0d-324)`; the true sum is about 1.85e-17 |
+| The hull of two empty intervals is `(nil nil)`, not `nil` | `(interval-hull nil nil nil nil)` |
+| Functions made with `def-interval-op` have no docstring: the macro puts the string inside its `unless` | `(documentation 'interval-add 'function)` is `nil` |
 
 ## To do
 

@@ -9,3 +9,5 @@ https://gitlab.inria.fr/mpfi/mpfi
 https://arxiv.org/pdf/2003.03831
 
 https://dl.acm.org/doi/epdf/10.1145/143242.143314
+
+https://www.arithmazium.org/classroom/lib/Kahan_A_More_Complete_Interval_Arithmetic.pdf
