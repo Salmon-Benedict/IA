@@ -68,13 +68,23 @@ else, such as interval(a,b) with symbols, is left as typed."
           (t (list '($interval simp) a b))))))
 
 (defun interval-pair (x)
-(if (interval-p x)
-      (if (equal (cdr x) '($empty)) (list nil nil) (mapcar #'from-max (cdr x)))
-      (list (from-max x) (from-max x))))
+(cond ((interval-p x)
+       (if (equal (cdr x) '($empty)) (list nil nil) (mapcar #'from-max (cdr x))))
+      ((constant-pair x))
+      (t (list (from-max x) (from-max x)))))
+
+(defvar *constant-enclosures* nil
+"Constants that may stand in as intervals once an interval is present, as
+ (maxima-symbol lo hi). Filled in by intervalA-maxima-2.lisp (%pi, %e).")
+
+(defun constant-pair (x)
+"(lo hi) enclosing the constant x, or nil if x is not a known constant."
+  (and (symbolp x) (cdr (assoc x *constant-enclosures*))))
 
 (defun operand-p (e)
-"Is it an interval or a number?"
-  (or (interval-p e) (empty-symbol-p e) (numberp (from-max e))))
+"Is it an interval, a number or a known constant?"
+  (or (interval-p e) (empty-symbol-p e) (numberp (from-max e))
+      (constant-pair e)))
 
 (defun combine-terms (ia-fn terms)
 
@@ -166,3 +176,7 @@ Pure Claude
           (t (simpexpt x w z)))))
 
 (setf (get 'mexpt 'operators) 'ia-expt)
+
+;;; More operators and functions (powers with interval exponents, sqrt, exp, log,
+;;; sin, cos, tan, abs, and the constants %pi and %e). Kept in their own file.
+(load (merge-pathnames "intervalA-maxima-2.lisp" *load-truename*))

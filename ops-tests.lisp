@@ -213,5 +213,43 @@ only a label for whoever reads this file."
 (mcheck "i^(5-i)"         "interval(2,3)^(5 - interval(0,1));" "interval(16,243)")
 (mcheck "i^x stays"       "interval(1,2)^(5 - x + interval(1,2));" "interval(1,2)^(interval(6,7)-x)")
 (mcheck "x^i stays"       "x^interval(1,2);"                 "x^interval(1,2)")
+
+;;; Functions of intervals (intervalA-maxima-2.lisp): sqrt, exp, log, abs, sin,
+;;; cos, tan, the constants %pi and %e. Exact answers are checked as text; the
+;;; others must enclose the true range, given as rationals around the true value.
+(defun dec (n) (/ n (expt 10 18)))   ; 18-digit decimal as an exact rational
+(mcheck "sqrt perfect"    "sqrt(interval(4,9));"             "interval(2,3)")
+(mcheck "sqrt crossing 0" "sqrt(interval(-4,9));"            "interval(0,3)")
+(mcheck "sqrt negative"   "sqrt(interval(-4,-1));"           "interval(empty)")
+(mcheck "cube root exact" "interval(8,27)^(1/3);"            "interval(2,3)")
+(mcheck "abs crossing 0"  "abs(interval(-3,2));"             "interval(0,3)")
+(mcheck "e^(minf,0)"      "%e^interval(minf,0);"             "interval(0,1)")
+(mcheck "exp 0"           "exp(interval(0,0));"              "interval(1,1)")
+(mcheck "log (0,1)"       "log(interval(0,1));"              "interval(minf,0)")
+(mcheck "log 1"           "log(interval(1,1));"              "interval(0,0)")
+(mcheck "cos has extremes" "cos(interval(0,4));"             "interval(-1,1)")
+(mcheck "tan pole"        "tan(interval(1,2));"              "interval(minf,inf)")
+(mcontains "sqrt(2,3)"    "sqrt(interval(2,3));"      (dec 1414213562373095049) (dec 1732050807568877293))
+(mcontains "exp(0,1)"     "exp(interval(0,1));"       1 (dec 2718281828459045235))
+(mcontains "log(1,2)"     "log(interval(1,2));"       0 (dec 693147180559945309))
+(mcontains "sin(0,1)"     "sin(interval(0,1));"       0 (dec 841470984807896506))
+(mcontains "tan(0,1)"     "tan(interval(0,1));"       0 (dec 1557407724654902230))
+(mcontains "%pi*(1,2)"    "%pi*interval(1,2);"        (dec 3141592653589793239) (dec 6283185307179586476))
+(mcontains "(1,2)^%pi"    "interval(1,2)^%pi;"        1 (dec 8824977827076287623))
+(mcontains "(2,4)^(1/2,3/2)" "interval(2,4)^interval(1/2,3/2);" (dec 1414213562373095049) 8)
+(mcontains "the example"  "interval(1,2)^(5 - interval(0,0) + %pi*interval(1,2));"
+           1 (/ 2492167476748419683424 (expt 10 18)))
+;; constants stay symbolic until they meet an interval
+(mcheck "%pi alone"       "2*%pi;"                           "2*%pi")
+(mcheck "sin %pi"         "sin(%pi);"                        "0")
+(mcheck "sin x stays"     "sin(x);"                          "sin(x)")
+(mcheck "log x stays"     "log(x);"                          "log(x)")
+(mcheck "abs x stays"     "abs(x);"                          "abs(x)")
+(mcheck "exp x stays"     "exp(x);"                          "%e^x")
+(mcheck "sqrt x stays"    "sqrt(x);"                         "sqrt(x)")
+(mcheck "sqrt 4 plain"    "sqrt(4);"                         "2")
+(mcheck "symbolic ends"   "sin(interval(a,b));"              "sin(interval(a,b))")
+(mcheck "symbolic ends ^" "interval(a,b)^interval(1,2);"     "interval(a,b)^interval(1,2)")
+(mcheck "range then fn"   '("setrange(r,1,4)$" "sqrt(r);")   "interval(1,2)")
 (fresh)
 (show-summary)
