@@ -85,6 +85,22 @@ M - margin > q, no overflow"
 For + - * /"
 (list (round-down lo) (round-up hi)))
 
+(defun bigfloat-p (n)
+
+(and (consp x) (eq (caar x) 'bigfloat)))
+
+(defun bigfloat-way-in (bf)
+;;; Converts a big float coming in from maxima.
+
+  (let ())
+(* mantissa (expt 2 (- exponent precision))))
+
+(defun bigfloat-way-out (bf)
+;;; Converts into a big float going out to maxima.
+
+
+)
+
 ;;; Helpers / utilities
 
 (defun zero-p (n)
@@ -229,14 +245,22 @@ x, y: numbers, or 'inf / 'minf. Infinite values are read as limits:
   ((and (numberp b) (minusp b)) nil) ; negative base
   ; base crossing / clip 0
   ((or (eq a 'minf) (minusp a))   (interval-interval 0 b c d)) 
-  ((and (eql b 0) (not (inf-p d)) (minusp d)) nil) ; {0}^negative is undefined
-  (t (let* ((powers (loop
+  ((and (zero-p a) (zero-p b)) ; {0}^y is 0 for y > 0; 0^0 and 0^negative undefined
+   (if (or (eq d 'inf) (plusp d)) (list 0 0) nil))
+
+  ((and (rationalp a) (rationalp b) (integerp c) (integerp d))
+     (let* ((powers (loop
         for x in (list a b)
                         append (loop for y in (list c d)
                                      collect (expt-i x y)))))
-      (widen (reduce #'min-i powers) (reduce #'max-i powers))))))
+      (widen (reduce #'min-i powers) (reduce #'max-i powers))))
+  (t ; exp(Y * log X)
+    (let ((l (interval-log a b)))
+  (when l
+    (let ((m (interval-mult c d (first l) (second l))))
+      (when m (interval-exp (first m) (second m)))))))))
 
-"The too-complex approach"
+"The complex approach, unfinished"
 #|
 (def-interval-op interval-interval (a b c d)
   "X^Y = { x^y : x in X, y in Y }
@@ -366,5 +390,7 @@ considering 'inf & 'minf."
 ((> lb ub) nil)
 (t (list lb ub))
 )))
+
+(load (merge-pathnames "intervalsC.lisp" *load-truename*))
 
 ;;; main - empty

@@ -268,6 +268,27 @@ Run from this directory:
 (defun quiet-ii (a b c d)
   (let ((*standard-output* (make-broadcast-stream))) (interval-interval a b c d)))
 
+;; Exponents that are not whole numbers, or infinite ends, go through
+;; exp(Y * log X), which gives float enclosures. Those results must contain
+;; the exact answer WANT and be within 1e-12 of it (relative): t or nil.
+(defun encloses-tightly-p (got want)
+  (flet ((near (g w) (or (eq g w)
+                         (and (numberp g) (numberp w)
+                              (<= (abs (- (rational g) w))
+                                  (* 1/1000000000000 (max 1 (abs w))))))))
+    (and got
+         (or (eq (first got) 'minf) (eq (first want) 'inf)
+             (and (numberp (first got)) (numberp (first want))
+                  (<= (rational (first got)) (first want))))
+         (or (eq (second got) 'inf) (eq (second want) 'minf)
+             (and (numberp (second got)) (numberp (second want))
+                  (>= (rational (second got)) (second want))))
+         (near (first got) (first want))
+         (near (second got) (second want)))))
+
+(defun ii-near (a b c d want)
+  (encloses-tightly-p (quiet-ii a b c d) want))
+
 ;; point exponent
 (check "ii [-2,3]^2"          (quiet-ii -2 3 2 2)          '(0 9))
 (check "ii [-3,-2]^3"         (quiet-ii -3 -2 3 3)         '(-27 -8))
@@ -289,23 +310,26 @@ Run from this directory:
 (check "ii [0,3]^[-1,2]"      (quiet-ii 0 3 -1 2)          '(0 inf))
 (check "ii [0,3]^[-2,-1]"     (quiet-ii 0 3 -2 -1)         '(1/9 inf))
 (check "ii [0,0]^[1,2]"       (quiet-ii 0 0 1 2)           '(0 0))
-(check "ii [0,0]^[0,2]"       (quiet-ii 0 0 0 2)           '(0 1))
+;; {0}^y is 0 for y > 0; 0^0 and 0^negative are undefined (IEEE pow)
+(check "ii [0,0]^[0,2]"       (quiet-ii 0 0 0 2)           '(0 0))
+(check "ii [0,0]^[-2,0]"      (quiet-ii 0 0 -2 0)          nil)
+(check "ii [0,0]^[-2,1]"      (quiet-ii 0 0 -2 1)          '(0 0))
 (check "ii [0,0]^[-2,-1/2]"   (quiet-ii 0 0 -2 -1/2)       nil)
 (check "ii [0,0]^[-inf,-1/2]" (quiet-ii 0 0 'minf -1/2)    nil)
 (check "ii [0,0]^[-1,-1]"     (quiet-ii 0 0 -1 -1)         nil)
 ;; infinite high exponent: x^inf is 0, 1 or inf as x <, =, > 1
 (check "ii [1,2]^[1,inf]"     (quiet-ii 1 2 1 'inf)        '(1 inf))
-(check "ii [2,3]^[1,inf]"     (quiet-ii 2 3 1 'inf)        '(2 inf))
-(check "ii [1/2,9/10]^[1,inf]" (quiet-ii 1/2 9/10 1 'inf)  '(0 9/10))
+(check "ii [2,3]^[1,inf]" (ii-near 2 3 1 'inf '(2 inf)) t)
+(check "ii [1/2,9/10]^[1,inf]" (ii-near 1/2 9/10 1 'inf '(0 9/10)) t)
 (check "ii [1/2,2]^[1,inf]"   (quiet-ii 1/2 2 1 'inf)      '(0 inf))
 (check "ii [1,1]^[1,inf]"     (quiet-ii 1 1 1 'inf)        '(1 1))
 (check "ii [0,0]^[1,inf]"     (quiet-ii 0 0 1 'inf)        '(0 0))
 ;; infinite low exponent: the reverse
-(check "ii [2,3]^[-inf,1]"    (quiet-ii 2 3 'minf 1)       '(0 3))
-(check "ii [1/2,9/10]^[-inf,1]" (quiet-ii 1/2 9/10 'minf 1) '(1/2 inf))
+(check "ii [2,3]^[-inf,1]" (ii-near 2 3 'minf 1 '(0 3)) t)
+(check "ii [1/2,9/10]^[-inf,1]" (ii-near 1/2 9/10 'minf 1 '(1/2 inf)) t)
 (check "ii [1/2,2]^[-inf,1]"  (quiet-ii 1/2 2 'minf 1)     '(0 inf))
 (check "ii [1,1]^[-inf,1]"    (quiet-ii 1 1 'minf 1)       '(1 1))
-(check "ii [2,3]^[-inf,-1]"   (quiet-ii 2 3 'minf -1)      '(0 1/2))
+(check "ii [2,3]^[-inf,-1]" (ii-near 2 3 'minf -1 '(0 1/2)) t)
 (check "ii [2,3]^[-inf,0]"    (quiet-ii 2 3 'minf 0)       '(0 1))
 ;; both exponent ends infinite
 (check "ii [2,3]^[-inf,inf]"  (quiet-ii 2 3 'minf 'inf)    '(0 inf))
@@ -315,11 +339,11 @@ Run from this directory:
 (check "ii [1,1]^[-inf,inf]"  (quiet-ii 1 1 'minf 'inf)    '(1 1))
 (check "ii [-3,-1]^[-inf,inf]" (quiet-ii -3 -1 'minf 'inf) nil)
 ;; infinite base
-(check "ii [2,inf]^[1,2]"     (quiet-ii 2 'inf 1 2)        '(2 inf))
-(check "ii [2,inf]^[-2,-1]"   (quiet-ii 2 'inf -2 -1)      '(0 1/2))
+(check "ii [2,inf]^[1,2]" (ii-near 2 'inf 1 2 '(2 inf)) t)
+(check "ii [2,inf]^[-2,-1]" (ii-near 2 'inf -2 -1 '(0 1/2)) t)
 (check "ii [2,inf]^[0,2]"     (quiet-ii 2 'inf 0 2)        '(1 inf))
 (check "ii [2,inf]^[-inf,1]"  (quiet-ii 2 'inf 'minf 1)    '(0 inf))
-(check "ii [2,inf]^[1,inf]"   (quiet-ii 2 'inf 1 'inf)     '(2 inf))
+(check "ii [2,inf]^[1,inf]" (ii-near 2 'inf 1 'inf '(2 inf)) t)
 (check "ii [2,inf]^[-inf,inf]" (quiet-ii 2 'inf 'minf 'inf) '(0 inf))
 (check "ii [1,inf]^[1,inf]"   (quiet-ii 1 'inf 1 'inf)     '(1 inf))
 (check "ii [0,inf]^[1,2]"     (quiet-ii 0 'inf 1 2)        '(0 inf))
