@@ -88,7 +88,7 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 149 checks for the Maxima operators and named intervals, shown as command,
+- 152 checks for the Maxima operators and named intervals, shown as command,
   output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -161,7 +161,7 @@ does not edit Maxima's files.
 | `ia-plus`, hooked on Maxima's `mplus` | `+` and `-` of intervals |
 | `ia-times`, hooked on Maxima's `mtimes` | `*` of intervals |
 | `ia-expt`, hooked on Maxima's `mexpt` | whole-number powers of an interval (through `interval-expt`); `^(-1)` is the reciprocal, and since Maxima stores `a/b` as `a*b^(-1)`, this is also how `/` works |
-| `ia-expt-2` (in `intervalA-maxima-2.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e` (`interval-interval-tight`); `sqrt` and other fractional powers of an interval; `%e^X` is `exp`; whole-number powers still go to `ia-expt` |
+| `ia-expt-2` (in `intervalA-maxima-2.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e` (the library's `interval-interval`); `sqrt` and other fractional number powers of an interval (`interval-interval-tight`, exact for perfect powers); `%e^X` is `exp`; whole-number powers still go to `ia-expt` |
 | `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, hooked on `%sin`, `%cos`, `%tan`, `%log`, `mabs` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
 | `$interval` | the typed `interval(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
@@ -224,11 +224,12 @@ Things to know:
   `interval(3.14...,6.28...)/%pi`. Both are true, but not simplified.
 - With `interval_empty_form: emptyset`, the functions and `^` do not recognise
   `emptyset` as an interval (`sin(emptyset)` stays as typed); `+` and `*` do.
-- Maxima's `^` uses `interval-interval-tight` from `intervalsC.lisp`, not the
-  library's `interval-interval`. The library's version gives float results, a
-  little wider, wherever exp(Y × log X) is used, including infinite ends
-  (`[2,3]^[1,inf]` is `(1.999999999999998 inf)`); its tests there check
-  containment, not exact values.
+- An interval exponent gives float results, a little wider than the true
+  range, wherever exp(Y × log X) is used, including infinite ends
+  (`interval(2,3)^interval(1,inf)` is `interval(1.999999999999998, inf)`); the
+  tests there check containment, not exact values. Roots and other fractional
+  number powers (`sqrt(interval(4,9))` is `interval(2,3)`) stay exact through
+  `interval-interval-tight`.
 
 **Known errors**
 

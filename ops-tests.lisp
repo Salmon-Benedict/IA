@@ -202,7 +202,12 @@ only a label for whoever reads this file."
 ;; interval exponents: X^Y = {x^y}
 (mcheck "i^i"             "interval(2,3)^interval(1,2);"     "interval(2,9)")
 (mcheck "i^i to inf"      "interval(1,2)^interval(1,inf);"   "interval(1,inf)")
-(mcheck "i^i from minf"   "interval(2,3)^interval(minf,1);"  "interval(0,3)")
+;; infinite ends go through exp(Y*log X): float ends that enclose the answer
+(mcontains "i^i from minf" "interval(2,3)^interval(minf,1);"  0 3)
+;; base [0,0]: 0^y is 0 for y > 0; 0^0 and 0^negative are undefined
+(mcheck "0^[0,1]"         "interval(0,0)^interval(0,1);"     "interval(0,0)")
+(mcheck "0^[-2,1]"        "interval(0,0)^interval(-2,1);"    "interval(0,0)")
+(mcheck "0^[-2,0]"        "interval(0,0)^interval(-2,0);"    "interval(empty)")
 (mcheck "i^i crossing 0"  "interval(-2,3)^interval(1,2);"    "interval(0,9)")
 (mcheck "i^i negative"    "interval(-3,-1)^interval(1,2);"   "interval(empty)")
 (mcheck "i^i base 0"      "interval(0,3)^interval(-1,2);"    "interval(0,inf)")

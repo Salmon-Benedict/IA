@@ -77,7 +77,8 @@ interval, or the empty interval when FN returns nil."
 - Same arguments as ia-expt: x is ((mexpt) base power); z says whether they
   are already simplified.
 - %e^interval is exp.
-- A number or interval raised to an interval (or to %pi, %e) is X^Y.
+- A number or interval raised to an interval (or to %pi, %e) is X^Y, by the
+  library's interval-interval.
 - A fractional number power of an interval is a point exponent, so 1/2 is sqrt.
 - A whole-number power of a numeric interval goes to ia-expt (exact).
 - Anything else, such as interval(1,2)^x or interval(a,b)^2, stays as typed.
@@ -93,10 +94,16 @@ interval, or the empty interval when FN returns nil."
           ((and (usable-operand-p base) (usable-operand-p power)
                 (or (interval-p base) (interval-p power))
                 (not (and (interval-p base) (integerp power))))
+           ;; An interval exponent goes to the library's interval-interval.
+           ;; A fractional number, such as 1/2 from sqrt, goes to
+           ;; interval-interval-tight, which gives exact roots: (4 9) with 1/2
+           ;; is (2 3). A point exponent never meets 0^0 (0 is a whole number).
            (let* ((bp (interval-pair base))
                   (pp (interval-pair power))
-                  (r (interval-interval-tight (first bp) (second bp)
-                                              (first pp) (second pp))))
+                  (r (funcall (if (rationalp (from-max power))
+                                  #'interval-interval-tight
+                                  #'interval-interval)
+                              (first bp) (second bp) (first pp) (second pp))))
              (make-interval (first r) (second r))))
           ;; whole-number power of a numeric interval: exact (interval-expt)
           ((and (numeric-interval-p base) (integerp power))
