@@ -85,21 +85,40 @@ M - margin > q, no overflow"
 For + - * /"
 (list (round-down lo) (round-up hi)))
 
-(defun bigfloat-p (n)
+;;; bigfloats
+
+(defun bigfloat-p (x)
 
 (and (consp x) (eq (caar x) 'bigfloat)))
 
 (defun bigfloat-way-in (bf)
 ;;; Converts a big float coming in from maxima.
 
-  (let ())
-(* mantissa (expt 2 (- exponent precision))))
+  (let ((mantissa (second bf)) (exponent (third bf))
+    (precision (third (first bf))))
+(*   mantissa (expt 2 (- exponent precision)))))
 
-(defun bigfloat-way-out (bf)
+(defun bigfloat-way-out (q  &optional (dr 'up) (precision 56))
 ;;; Converts into a big float going out to maxima.
+;;; dr defaults 'up, otherwise 'down
 
+(if (zero-p q) (return-from bigfloat-way-out
+    (list (list 'bigfloat 'simp precision) 0 0)))
 
-)
+  (let ((e
+    (- (integer-length (numerator (abs q))) (integer-length (denominator q))))
+    )
+; estimate e
+    (if (>= (abs q) (expt 2 e)) (incf e))
+    (let (( mantissa (* q (expt 2 (- precision e)))))
+; estimate mantissa
+    (if (equal dr 'up) (setf mantissa(ceiling mantissa))
+      (setf mantissa(floor mantissa)))
+; exactly 2^56; 
+  (when (= (abs mantissa) (expt 2 precision))
+     (setf mantissa (/ mantissa 2)) (incf e))
+
+  (list (list 'bigfloat 'simp precision) mantissa e))))
 
 ;;; Helpers / utilities
 

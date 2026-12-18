@@ -44,11 +44,16 @@ values in algebraic expressions (see below).
 
 - Addition, subtraction, multiplication, division, reciprocal, square and
   whole-number powers (`interval-expt`, positive, zero and negative)
-- Interval exponents, X^Y = {x^y}, as `interval-interval`: the four corner values
-  (`expt-i` reads `0`, `inf` and `minf` as limits), widened. A base entirely
-  below 0 gives the empty interval, since `x^y` is only real for whole-number
-  `y`; a base that crosses 0 is clipped to start at 0; a whole-number point
-  exponent goes to `interval-expt`, so negative bases still work there
+- Interval exponents, X^Y = {x^y}, as `interval-interval`: exact corner values
+  (`expt-i`) when all four ends are rational and both exponents whole numbers;
+  otherwise exp(Y × log X), using the enclosures of `interval-log` and
+  `interval-exp` (suggested by R. J. Fateman; X and Y each appear once, so
+  there is no dependency problem). A base entirely below 0 gives the empty
+  interval, since `x^y` is only real for whole-number `y`; a base that crosses 0
+  is clipped to start at 0; a whole-number point exponent goes to
+  `interval-expt`, so negative bases still work there. For a base of [0,0],
+  `0^y` is 0 for y > 0, while `0^0` and `0^negative` are undefined (IEEE `pow`);
+  `[0,0]^0` as a point exponent is 1 (IEEE `pown`)
 - Intersection and hull
 - Unbounded intervals using `inf` and `minf`, including 0 × inf = 0
 - Division by intervals containing zero
@@ -66,12 +71,16 @@ values in algebraic expressions (see below).
 - `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
   `interval_hull`, `interval_intersect`, `interval_sqr`, `interval_recip`
 - Conversion of Maxima's ratios and infinities
+- Bigfloats: a bigfloat end comes in as its exact value (`bigfloat-way-in`).
+  When any input was a bigfloat, the result goes out as bigfloats at the current
+  `fpprec`, the low end rounded down and the high end rounded up
+  (`bigfloat-way-out`)
 - No changes to Maxima's source files. Loading `intervalA-ops.lisp` does change
   how a running Maxima works; see "How it connects to Maxima" below.
 
 **Testing**
 
-- 234 passing checks for the library
+- 236 passing checks for the library
 - 559 cases from the [ITF1788 test suite](https://github.com/oheim/ITF1788)
   (bare `add`, `sub`, `mul`, `div`, `recip`, `sqr`, `intersection`,
   `convexHull`): all results contain the expected interval, 411 of them
@@ -79,7 +88,7 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 132 checks for the Maxima operators and named intervals, shown as command,
+- 149 checks for the Maxima operators and named intervals, shown as command,
   output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -117,8 +126,7 @@ values in algebraic expressions (see below).
   restarting Maxima. With a range set, `x*x` gives the tight square
   (`setrange(x,-3,2)$ x*x;` is `interval(0,9)`), because Maxima turns it into
   `x^2` first.
-- Not yet working: `interval^interval` (and other non-integer powers), and
-  possibly ∩ (intersection)
+- Not yet working: possibly ∩ (intersection)
 
 **Intervals in algebraic expressions (current work)**
 
@@ -179,13 +187,21 @@ Things to know:
   (a float zero by the smallest positive float).
 - Bounds are not the tightest possible, which the standard asks of the
   basic operations.
+- Bigfloat endpoints are computed exactly as rationals and rounded outward to
+  bigfloats at `fpprec` on the way out.
 
 **Known limitations**
 
 - Containment is not guaranteed when one call mixes floats and ratios.
 - Very large float results can overflow with an error.
-- Maxima bigfloats are not yet handled.
-- `interval(nil,nil)` and bigfloat endpoints are not yet handled politely.
+- `interval(nil,nil)` is not yet handled politely.
+- `sin`, `cos`, `tan`, `exp`, `log` and fractional powers are computed in double
+  precision, so with bigfloat inputs their results are correct enclosures but
+  good to only about 16 digits, whatever `fpprec` is.
+- Dividing by a plain bigfloat or float, as in `interval(1,2)/3.0b0`: Maxima
+  computes `3.0b0^(-1)` itself, rounded to nearest, before the interval code sees
+  it, so the result can miss the true value. `interval(1,2)/interval(3.0b0,3.0b0)`
+  is a correct enclosure.
 - With `interval_empty_form: false`, an empty result cannot be used as input.
 - In a typed product, each factor is treated as independent, so
   `interval(-3,2)*interval(-3,2)` is `interval(-6,9)`; `interval(-3,2)^2` is
@@ -208,22 +224,23 @@ Things to know:
   `interval(3.14...,6.28...)/%pi`. Both are true, but not simplified.
 - With `interval_empty_form: emptyset`, the functions and `^` do not recognise
   `emptyset` as an interval (`sin(emptyset)` stays as typed); `+` and `*` do.
-- The library function `interval-interval` (float single-precision corners) is
-  kept for study; Maxima uses the tighter `interval-interval-tight`. Called
-  directly with float inputs, `interval-interval` does not always contain the
-  true value (71 of 2255 random cases in one check).
+- Maxima's `^` uses `interval-interval-tight` from `intervalsC.lisp`, not the
+  library's `interval-interval`. The library's version gives float results, a
+  little wider, wherever exp(Y × log X) is used, including infinite ends
+  (`[2,3]^[1,inf]` is `(1.999999999999998 inf)`); its tests there check
+  containment, not exact values.
 
 **Known errors**
 
-Found in a review on 2026-12-17; not yet fixed.
+Found in a review on 2026-12-17; not yet fixed. Fixed since: bigfloat ends in
+`+` and `*` (bigfloats are now handled), and `{0}^negative` with a float zero
+(now empty).
 
 | Error | Example |
 |---|---|
 | A sum or product of three or more terms with an empty interval first gives a Lisp error | `interval(3,1)+interval(1,2)+interval(3,4)` |
 | An interval with symbolic ends gives a Lisp error in `+` and `*` | `interval(a,b)+1`; `setrange(t,0,%pi)` then `t+1` |
-| Bigfloat ends give a Lisp error in `+` and `*` | `interval(1.0b0,2.0b0)+1` |
 | A float zero end with an infinite end gives a Lisp error in an even power (library only; the Maxima `^` avoids it for interval exponents) | `(interval-expt 0.0d0 'inf 2)` |
-| `{0}^negative` with a float zero gives `(inf inf)`, which is not an interval; it should be empty | `(interval-interval 0.0d0 0.0d0 -2 -1/2)` |
 | A square can come back with a low end just below 0 | `(interval-expt 0.0d0 3.0d0 2)` gives `(-5.0d-324 9.000000000000002d0)` |
 | Mixed ratio and float inputs can miss the true value | `(interval-add 1/3 1/3 -0.3333333333333333d0 -0.3333333333333333d0)` gives `(-5.0d-324 5.0d-324)`; the true sum is about 1.85e-17 |
 | The hull of two empty intervals is `(nil nil)`, not `nil` | `(interval-hull nil nil nil nil)` |
@@ -248,12 +265,12 @@ Found in a review on 2026-12-17; not yet fixed.
 3. [ ] `unsetrange`: a way to remove a named range (`kill(x)` does not).
 4. [ ] Decide the syntax `x: interval(1,3)` for named intervals, so that
    `x - x` gives 0 there too.
-5. [ ] Fail politely, not with a Lisp error, on `interval(nil,nil)` and on
-   bigfloat endpoints.
+5. [ ] Fail politely, not with a Lisp error, on `interval(nil,nil)`.
 6. [ ] Small library additions: `inf`, `sup`, `mid`, `wid`, `contains`,
    `is-singleton`, `empty`, `entire`, and `interval-sum` for any number of
    intervals.
-7. [ ] Bigfloat endpoints (needs directed rounding on Maxima bigfloats).
+7. [ ] Bigfloat versions of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and
+   fractional powers, so that their results are good to `fpprec` digits.
 8. [ ] Mixed floats and ratios in one call; two-piece division; complex
     intervals (an extra, not part of IEEE 1788).
 
@@ -274,6 +291,14 @@ Found in a review on 2026-12-17; not yet fixed.
   endpoint combinations compared, the rest being reversed input, `[inf,inf]`
   ends or negative bases with a whole-number exponent) and against
   high-precision mpmath samples
+- [x] Interval exponents by exp(Y × log X) (option C, from R. J. Fateman): exact
+  corners when everything is rational with whole-number exponents, otherwise
+  exp(Y × log X). Checked against SymPy over the endpoint grid with `0^0` and
+  `0^negative` undefined (no escapes)
+- [x] Bigfloat endpoints in Maxima: `bigfloat-p`, `bigfloat-way-in` and
+  `bigfloat-way-out` in the library (outward rounding at any precision; 10,000
+  random cases at 56, 100 and 166 bits), wired into the Maxima interface, with
+  17 checks in `ops-tests.lisp`
 - [x] Files load their partners from their own folder, so everything runs from any folder
 - [x] Library operations return empty for reversed or impossible endpoints
 - [x] Empty intervals in Maxima: a typed `interval(3,1)` or an empty result shows

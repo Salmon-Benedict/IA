@@ -64,8 +64,8 @@ only a label for whoever reads this file."
   (let* ((r (let ((*standard-output* (make-broadcast-stream)))
               (run-inputs (list input))))
          (ok (and (interval-p r)
-                  (<= (rational (second r)) lo)
-                  (>= (rational (third r)) hi))))
+                  (<= (rational (from-max (second r))) lo)   ; from-max: bigfloat
+                  (>= (rational (from-max (third r))) hi))))  ; ends too
     (show-row ok (list input)
               (if (interval-p r) (mfuncall '$string r) "not an interval")
               (if (= lo hi)
@@ -251,5 +251,27 @@ only a label for whoever reads this file."
 (mcheck "symbolic ends"   "sin(interval(a,b));"              "sin(interval(a,b))")
 (mcheck "symbolic ends ^" "interval(a,b)^interval(1,2);"     "interval(a,b)^interval(1,2)")
 (mcheck "range then fn"   '("setrange(r,1,4)$" "sqrt(r);")   "interval(1,2)")
+;; bigfloats: exact on the way in; results that had a bigfloat input come
+;; out as bigfloats at fpprec, low end rounded down and high end rounded up
+(mcheck "bf typed"        "interval(1.0b0,2.0b0);"           "interval(1.0b0,2.0b0)")
+(mcheck "bf + number"     "interval(1,2)+1.5b0;"             "interval(2.5b0,3.5b0)")
+(mcheck "bf * int"        "interval(1.5b0,2)*interval(1,2);" "interval(1.5b0,4.0b0)")
+(mcheck "bf ^2"           "interval(1.0b0,2.0b0)^2;"         "interval(1.0b0,4.0b0)")
+(mcheck "bf sqrt"         "sqrt(interval(1.0b0,4.0b0));"     "interval(1.0b0,2.0b0)")
+(mcheck "bf with inf"     "interval(-1.0b0,inf)+interval(1,2);" "interval(0.0b0,inf)")
+(mcheck "bf reversed"     "interval(2.0b0,1.0b0);"           "interval(empty)")
+(mcheck "bf with symbol"  "x+interval(1.0b0,2.0b0)+1;"       "x+interval(2.0b0,3.0b0)")
+;; string() inside the block: printed after it, fpprec would be 16 again
+(mcheck "bf fpprec 5"     "block([fpprec:5],string(interval(1,2)/interval(3.0b0,3.0b0)));"
+                          "\"interval(3.3333b-1,6.6667b-1)\"")
+(mcheck "bf fpprec 30"    "block([fpprec:30],string(interval(1,2)/interval(3.0b0,3.0b0)));"
+                          "\"interval(3.33333333333333333333333333333b-1,6.66666666666666666666666666667b-1)\"")
+(mcheck "plain bf"        "1.5b0+2;"                         "3.5b0")
+(mcontains "bf 1/3"       "interval(1,2)/interval(3.0b0,3.0b0);" 1/3 2/3)
+(mcontains "bf 1/3 at 30" "block([fpprec:30],interval(1,2)/interval(3.0b0,3.0b0));" 1/3 2/3)
+(mcontains "bf 1/3 at 5"  "block([fpprec:5],interval(1,2)/interval(3.0b0,3.0b0));" 1/3 2/3)
+(mcontains "bf sin"       "sin(interval(1.0b0,2.0b0));"     (dec 841470984807896506) 1)
+(mcontains "bf exp"       "exp(interval(0.0b0,1.0b0));"     1 (dec 2718281828459045235))
+(mcontains "bf ^ interval" "interval(2.0b0,3.0b0)^interval(1/2,1);" (dec 1414213562373095048) 3)
 (fresh)
 (show-summary)

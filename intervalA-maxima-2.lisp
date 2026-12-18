@@ -51,6 +51,7 @@ interval, or the empty interval when FN returns nil."
      (unless (get ',op 'ia-original-operators)
        (setf (get ',op 'ia-original-operators) (get ',op 'operators)))
      (defun ,name (x w z)
+       (with-bigfloat-ends
        (let* ((args (if z
                         (cdr x)
                         (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
@@ -60,7 +61,7 @@ interval, or the empty interval when FN returns nil."
                ;; interval(a,b) with symbols: leave it as typed
                ((and args (null (rest args)) (interval-p arg))
                 (list '(,op simp) arg))
-               (t (funcall (get ',op 'ia-original-operators) x w z)))))
+               (t (funcall (get ',op 'ia-original-operators) x w z))))))
      (setf (get ',op 'operators) ',name)))
 
 (def-ia-function ia-sin %sin interval-sin)
@@ -81,6 +82,7 @@ interval, or the empty interval when FN returns nil."
 - A whole-number power of a numeric interval goes to ia-expt (exact).
 - Anything else, such as interval(1,2)^x or interval(a,b)^2, stays as typed.
 "
+  (with-bigfloat-ends
   (let* ((args (if z
                    (cdr x)
                    (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
@@ -99,6 +101,6 @@ interval, or the empty interval when FN returns nil."
           ;; whole-number power of a numeric interval: exact (interval-expt)
           ((and (numeric-interval-p base) (integerp power))
            (ia-expt x w z))
-          (t (simpexpt x w z)))))
+          (t (simpexpt x w z))))))
 
 (setf (get 'mexpt 'operators) 'ia-expt-2)

@@ -25,12 +25,27 @@ Claude wrote the converters and macros that migrate the CLisp code.
         ((null $interval_empty_form) nil)      ; Maxima false is Lisp nil
         (t (list '($interval simp) '$empty))))  ; default, and any bad value
 
+;;; Bigfloats. A bigfloat end comes in as its exact rational value
+;;; (bigfloat-way-in). If any input of an operation was a bigfloat, the result
+;;; goes back out as bigfloats at Maxima's current precision (fpprec, in bits),
+;;; the low end rounded down and the high end rounded up (bigfloat-way-out).
+;;; *bigfloat-ends* is :off outside an operation, nil inside one until a
+;;; bigfloat is seen, and t after.
+(defvar *bigfloat-ends* :off)
+
+(defmacro with-bigfloat-ends (&body body)
+  "Run BODY as one operation: bigfloats seen in it make its results bigfloats."
+  `(let ((*bigfloat-ends* nil)) ,@body))
+
 ;;; Converting operands between Maxima and the library
 (defun from-max (x)
   (cond ((eq x '$inf) 'inf)
         ((or (eq x '$empty) (eq x '$emptyset)) nil)
         ((eq x '$minf) 'minf)
         ((and (consp x) (eq (caar x) 'rat)) (/ (second x) (third x)))
+        ((bigfloat-p x)
+         (unless (eq *bigfloat-ends* :off) (setf *bigfloat-ends* t))
+         (bigfloat-way-in x))
         (t x)))
 
 (defun to-max (q)
@@ -39,19 +54,29 @@ Claude wrote the converters and macros that migrate the CLisp code.
         ((typep q 'ratio) (list '(rat simp) (numerator q) (denominator q)))
         (t q)))
 
+(defun end-to-max (q dir)
+  "One end of a result for Maxima. DIR is down for a low end, up for a high
+end; it matters only when the result is given as a bigfloat."
+  (if (and (eq *bigfloat-ends* t) (realp q))
+      (bigfloat-way-out (rational q) dir fpprec)
+      (to-max q)))
+
 (defun to-mlist (interval)
   (if (null interval)
       (empty-max)
-      (cons '(mlist) (mapcar #'to-max interval))))
+      (list '(mlist) (end-to-max (first interval) 'down)
+            (end-to-max (second interval) 'up))))
 
 (defmacro def-wrapper (name fn)
   `(defun ,name (x y)
-     (to-mlist (,fn (from-max (second x)) (from-max (third x))
-                    (from-max (second y)) (from-max (third y))))))
+     (with-bigfloat-ends
+       (to-mlist (,fn (from-max (second x)) (from-max (third x))
+                      (from-max (second y)) (from-max (third y)))))))
 
 (defmacro def-wrapper-unary (name fn)
   `(defun ,name (x)
-     (to-mlist (,fn (from-max (second x)) (from-max (third x))))))
+     (with-bigfloat-ends
+       (to-mlist (,fn (from-max (second x)) (from-max (third x)))))))
 
 (def-wrapper $interval_add interval-add)
 (def-wrapper $interval_sub interval-sub)

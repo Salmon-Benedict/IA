@@ -15,11 +15,12 @@ Starter skeleton written by Claude (an AI).
 "Side effect: the new item stays in the list.
 Returns: '$done"
 
+  (with-bigfloat-ends
   (let ((result (nums-to-interval (from-max lo) (from-max hi))))
   (cond ((null result) nil)
   (t (push (list '(mequal simp) v 
     (make-interval (first result) (second result))) *ranges*)
-     '$done))))
+     '$done)))))
 
 (defun $ival (e)
  "e: an expression that may contain intervals as variables
@@ -53,19 +54,20 @@ Returns: '$done"
 "Both ends nil is the empty interval, shown as $interval_empty_form says."
 (if (and (null a) (null b))
     (empty-max)
-    (list '($interval simp) (to-max a) (to-max b))))
+    (list '($interval simp) (end-to-max a 'down) (end-to-max b 'up))))
 
 (defun $interval (a &optional (b nil b-given))
 "Typed interval(a,b). Numbers and inf/minf are checked: a reversed or
 impossible pair gives the empty interval, with a message. Anything
 else, such as interval(a,b) with symbols, is left as typed."
+(with-bigfloat-ends
 (let ((lo (from-max a)) (hi (from-max b)))
   (flet ((end-p (v) (or (numberp v) (member v '(inf minf)))))
     (cond ((not b-given) (list '($interval simp) a))   ; interval(empty)
           ((and (end-p lo) (end-p hi))
            (let ((result (nums-to-interval lo hi)))
              (if result (make-interval lo hi) (empty-max))))
-          (t (list '($interval simp) a b))))))
+          (t (list '($interval simp) a b)))))))
 
 (defun interval-pair (x)
 (cond ((interval-p x)
@@ -114,6 +116,7 @@ else, such as interval(a,b) with symbols, is left as typed."
 Pure Claude
 "
 
+  (with-bigfloat-ends
   (let ((args (if z
                   (cdr x)
                   (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
@@ -122,7 +125,7 @@ Pure Claude
         (let ((terms (opera (cons (car x) args))))
           (if (rest terms)
               (simplus (cons (car x) terms) 1 t)   ; variables left over
-              (first terms))))))                   ; just the interval
+              (first terms)))))))                  ; just the interval
 
 
 (defun ia-times (x w z)
@@ -133,6 +136,7 @@ Pure Claude
 - The last line is the hook: it tells Maxima to use ia-times for *.
 Pure Claude
 "
+  (with-bigfloat-ends
   (let ((args (if z
                   (cdr x)
                   (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
@@ -141,7 +145,7 @@ Pure Claude
         (let ((terms (opera (cons (car x) args))))
           (if (rest terms)
               (simptimes (cons (car x) terms) 1 t)   ; variables left over
-              (first terms))))))                   ; just the interval
+              (first terms)))))))                  ; just the interval
 
 (setf (get 'mplus 'operators) 'ia-plus)
 (setf (get 'mtimes 'operators) 'ia-times)
@@ -157,6 +161,7 @@ Pure Claude
   range of exponents, so that gives the empty interval.
 - Anything else goes to Maxima's own simpexpt.
 "
+  (with-bigfloat-ends
   (let* ((args (if z
                    (cdr x)
                    (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
@@ -173,7 +178,7 @@ Pure Claude
                   (r (interval-interval (first bp) (second bp)
                                         (first pp) (second pp))))
              (make-interval (first r) (second r))))
-          (t (simpexpt x w z)))))
+          (t (simpexpt x w z))))))
 
 (setf (get 'mexpt 'operators) 'ia-expt)
 
