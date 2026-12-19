@@ -2,9 +2,7 @@
 
 My goal with IA is to develop it in Lisp, following the IEEE 1788
 guidelines. This is a partial implementation and does not claim conformance.
-You may consider it an "On the road to. . .IEEE 1788." If exact specifications
-concern you, you should be aware that these have limitations in Lisp. This came
-up in the discussion on the Maxima email list, with citations in my references.txt.
+You may consider it an "On the road to. . .IEEE 1788."
 
 ## Files
 
@@ -477,15 +475,10 @@ and has not been checked against the standard's text.
 
 ## Credits and license
 
-By Stewart Breier, developed with guidance from Claude (an AI), which
+Started by Stewart Breier, who developed it with guidance from Claude (an AI), which
 suggested some of the code, wrote most of the tests, the external test runner
 and much of the Maxima interface code.
 
+Later developments, switched to asking Claude to program, with Breier guiding it.
+
 MIT License; see `LICENSE`.
-
-## Contributing
-
-Contributions are welcome, including from beginners. The comparison
-operations are open for contribution. See
-[CONTRIBUTING.md](CONTRIBUTING.md) to get started.
-
