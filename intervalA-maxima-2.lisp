@@ -28,7 +28,7 @@ The numerical work is in intervalsC.lisp.
 
 (defun numeric-interval-p (x)
 "An interval whose ends are all numbers, inf or minf, or the empty interval.
-Intervals with symbols in them, such as interval(a,b), are left alone."
+Intervals with symbols in them, such as ia(a,b), are left alone."
   (and (interval-p x)
        (or (equal (cdr x) '($empty))
            (every (lambda (e) (let ((v (from-max e)))
@@ -38,7 +38,7 @@ Intervals with symbols in them, such as interval(a,b), are left alone."
 (defun as-interval (x)
 "emptyset (while interval_empty_form is emptyset) as the empty interval;
 anything else unchanged."
-  (if (empty-symbol-p x) (list '($interval simp) '$empty) x))
+  (if (empty-symbol-p x) (list '($ia simp) '$empty) x))
 
 (defun usable-operand-p (x)
 "A numeric interval, a number, or a known constant."
@@ -68,7 +68,7 @@ interval, or the empty interval when FN returns nil."
               (arg (first args)))
          (cond ((and args (null (rest args)) (numeric-interval-p arg))
                 (apply-interval-fn #',fn arg))
-               ;; interval(a,b) with symbols: leave it as typed
+               ;; ia(a,b) with symbols: leave it as typed
                ((and args (null (rest args)) (interval-p arg))
                 (list '(,op simp) arg))
                (t (funcall (get ',op 'ia-original-operators) x w z))))))
@@ -129,9 +129,9 @@ interval, or the empty interval when FN returns nil."
 - A number or interval raised to an interval (or to %pi, %e) is X^Y, by
   interval-pow (IEEE 1788 pow, tight).
 - A fractional number power of an interval is a point exponent, so 1/2 is
-  sqrt; exact roots stay exact (sqrt(interval(4,9)) is interval(2,3)).
+  sqrt; exact roots stay exact (sqrt(ia(4,9)) is ia(2,3)).
 - A whole-number power of a numeric interval goes to ia-expt (exact).
-- Anything else, such as interval(1,2)^x or interval(a,b)^2, stays as typed.
+- Anything else, such as ia(1,2)^x or ia(a,b)^2, stays as typed.
 "
   (with-bigfloat-ends
   (let* ((args (lists-as-intervals
@@ -141,7 +141,7 @@ interval, or the empty interval when FN returns nil."
                             (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
          (base (first args))
          (power (second args)))
-    ;; interval(n,n) with n a whole number is the exponent n: pown
+    ;; ia(n,n) with n a whole number is the exponent n: pown
     (when (and (numeric-interval-p power) (not (equal (cdr power) '($empty)))
                (interval-p base))
       (let ((pp (interval-pair power)))
@@ -168,7 +168,7 @@ interval, or the empty interval when FN returns nil."
 ;;; ------------------------------------------------------------------
 ;;; The other IEEE 1788 operations, as named functions
 ;;; ------------------------------------------------------------------
-;;; Arguments: an interval is interval(a,b) (or a number, or %pi / %e); n is
+;;; Arguments: an interval is ia(a,b) (or a number, or %pi / %e); n is
 ;;; an integer.  Results: an interval; a number (und where 1788 gives NaN,
 ;;; such as the midpoint of the empty interval); true / false; or a symbol
 ;;; (interval_overlap).
@@ -260,7 +260,7 @@ list), v (value) or vv (two values, as a list)."
 (def-named $interval_pow_rev1 interval-pow-rev1 (i i i) i)
 (def-named $interval_pow_rev2 interval-pow-rev2 (i i i) i)
 
-(defun $interval_pown_rev (c n &optional (x (list '($interval simp) '$minf '$inf)))
+(defun $interval_pown_rev (c n &optional (x (list '($ia simp) '$minf '$inf)))
   "x in X with x^n in C, called as interval_pown_rev(C, n) or (C, n, X)."
   (with-bigfloat-ends
     (let* ((cp (interval-pair c)) (xp (interval-pair x))

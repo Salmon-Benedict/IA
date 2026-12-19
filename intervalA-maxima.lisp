@@ -15,7 +15,7 @@ Claude wrote the converters and macros that migrate the CLisp code.
 
 
 ;;; How an empty interval is shown. The user sets it in Maxima:
-;;;   interval_empty_form: interval_empty;  (default: interval(empty))
+;;;   interval_empty_form: interval_empty;  (default: ia(empty))
 ;;;   interval_empty_form: emptyset;
 ;;;   interval_empty_form: false;
 (defvar $interval_empty_form '$interval_empty
@@ -25,7 +25,7 @@ Claude wrote the converters and macros that migrate the CLisp code.
   "The Maxima expression for the empty interval, per $interval_empty_form."
   (cond ((eq $interval_empty_form '$emptyset) '$emptyset)
         ((null $interval_empty_form) nil)      ; Maxima false is Lisp nil
-        (t (list '($interval simp) '$empty))))  ; default, and any bad value
+        (t (list '($ia simp) '$empty))))  ; default, and any bad value
 
 ;;; Bigfloats. A bigfloat end comes in as its exact rational value
 ;;; (bigfloat-way-in). If any input of an operation was a bigfloat, the result
@@ -80,10 +80,10 @@ end; it matters only when the result is given as a bigfloat."
       (to-max q)))
 
 (defun to-interval (interval)
-  "The library's (lo hi) as Maxima's interval(lo,hi), or the empty interval."
+  "The library's (lo hi) as Maxima's ia(lo,hi), or the empty interval."
   (if (null interval)
       (empty-max)
-      (list '($interval simp) (end-to-max (first interval) 'down)
+      (list '($ia simp) (end-to-max (first interval) 'down)
             (end-to-max (second interval) 'up))))
 
 (defmacro def-wrapper (name fn)

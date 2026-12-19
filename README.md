@@ -10,6 +10,10 @@ You may consider it an "On the road to. . .IEEE 1788."
 of Maxima's own functions fail (reported by Barton). With this version,
 `run_testsuite()` gives the same result with or without the package.
 
+- **Intervals are now written `ia(1,3)`, not `interval(1,3)`**, because Maxima's
+  `orthopoly` package uses the name `interval` for something else. Change
+  `interval(` to `ia(` in your files: the old form is no longer calculated, and
+  gives no error message. Names such as `interval_add` are the same as before.
 - `[a,b]` counts as an interval next to `+ - * / ^`, but only in arithmetic you
   type; `interval_lists: false` turns it off.
 - `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
@@ -18,8 +22,6 @@ of Maxima's own functions fail (reported by Barton). With this version,
   `interval_sup` to get the ends.
 - `∩` comes after `+ - * / ^`, so `A + B ∩ C` is `(A + B) ∩ C`. `∪` is new.
 - `-inf` is accepted as an end, and means `minf`.
-- Still open: 8 of the share tests fail, all in `orthopoly`, which also uses
-  the name `interval`.
 
 ## Files
 
@@ -46,7 +48,7 @@ anywhere; give the path to the file if you are not in the project folder.
 In Maxima:
 
     load("./intervalA-maxima.lisp")$
-    interval_sub([1,2], [1,2]);    /* interval(-1, 1) */
+    interval_sub([1,2], [1,2]);    /* ia(-1, 1) */
 
 ## .lsp / .lisp Convention
 
@@ -90,7 +92,7 @@ values in algebraic expressions (see below).
 - `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
   `interval_hull`, `interval_intersect`, `interval_sqr`, `interval_recip`
   (tight, from `intervalsC.lisp`). Each returns an interval, such as
-  `interval(4,6)`, so results can be used in further calculations
+  `ia(4,6)`, so results can be used in further calculations
 - The other IEEE 1788 operations as named functions:
   - numbers: `interval_inf`, `_sup`, `_mid`, `_rad`, `_midrad`, `_wid`,
     `_mag`, `_mig` (`und` where 1788 gives NaN, as for the empty interval)
@@ -111,9 +113,9 @@ values in algebraic expressions (see below).
     `interval_to_exact(X)` and `interval_from_exact(s)`; interchange octets:
     `interval_encode(X)`, `interval_decode(list)`
 - 1788 exceptions show as a message, and the operation still returns its
-  result: `interval(3,1)` prints
+  result: `ia(3,1)` prints
   `interval: UndefinedOperation in numsToInterval: ends 3, 1` and gives
-  `interval(empty)`
+  `ia(empty)`
 - Conversion of Maxima's ratios and infinities
 - Bigfloats: a bigfloat end comes in as its exact value (`bigfloat-way-in`).
   When any input was a bigfloat, the result goes out as bigfloats at the current
@@ -154,44 +156,44 @@ values in algebraic expressions (see below).
   intervals, numbers and symbols:
 
       load("./intervalA-ops.lisp")$
-      interval(1,2) + interval(3,4);    /* interval(4,6) */
-      interval(1,2) + a;                /* a + interval(1,2) */
-      interval(5,7) - interval(1,2);    /* interval(3,6) */
-      interval(-2,1) * interval(3,4);   /* interval(-8,4) */
-      interval(1,2) / interval(3,4);    /* interval(1/4,2/3) */
-      interval(-3,2)^2;                 /* interval(0,9) */
-      1/interval(0,4);                  /* interval(1/4,inf) */
-      interval(-3,2)^3;                 /* interval(-27,8) */
-      interval(-2,3)^4;                 /* interval(0,81) */
-      interval(1,2)^(-2);               /* interval(1/4,1) */
+      ia(1,2) + ia(3,4);    /* ia(4,6) */
+      ia(1,2) + a;                /* a + ia(1,2) */
+      ia(5,7) - ia(1,2);    /* ia(3,6) */
+      ia(-2,1) * ia(3,4);   /* ia(-8,4) */
+      ia(1,2) / ia(3,4);    /* ia(1/4,2/3) */
+      ia(-3,2)^2;                 /* ia(0,9) */
+      1/ia(0,4);                  /* ia(1/4,inf) */
+      ia(-3,2)^3;                 /* ia(-27,8) */
+      ia(-2,3)^4;                 /* ia(0,81) */
+      ia(1,2)^(-2);               /* ia(1/4,1) */
 
 - Named intervals (experimental), so that a name cancels with itself. Assign
   an interval with `:`, as for any Maxima variable, or use `setrange`; the two
   do the same thing. Then use the name in ordinary expressions:
 
-      x: interval(1, 3)$      /* or setrange(x, 1, 3)$ */
-      y: interval(5, 6)$
+      x: ia(1, 3)$      /* or setrange(x, 1, 3)$ */
+      y: ia(5, 6)$
       x - x;          /* 0 */
-      x + y;          /* interval(6,9) */
-      x - y;          /* interval(-5,-2) */
-      2*x - x;        /* interval(1,3) */
+      x + y;          /* ia(6,9) */
+      x - y;          /* ia(-5,-2) */
+      2*x - x;        /* ia(1,3) */
 
   Assigning again replaces the range: `x: x + 1` gives `x` the range
   [2,4], and `x: 5` makes `x` an ordinary variable again. `kill(x)` or
   `unsetrange(x)` removes the range. An assignment whose value is an
   expression keeps the names in it: after `s: x + y`, `s - x` is `y`, so
-  `interval(5,6)`. Only a variable assigned at top level gets a range;
+  `ia(5,6)`. Only a variable assigned at top level gets a range;
   function parameters, `block` locals and subscripted variables (`a[1]`)
   hold the interval as an ordinary value, so there `w - w` is
-  `interval(-2,2)`. A named range is not listed in `values`. With a range set, `x*x` gives the tight square
-  (`setrange(x,-3,2)$ x*x;` is `interval(0,9)`), because Maxima turns it into
+  `ia(-2,2)`. A named range is not listed in `values`. With a range set, `x*x` gives the tight square
+  (`setrange(x,-3,2)$ x*x;` is `ia(0,9)`), because Maxima turns it into
   `x^2` first.
-- `∩` (intersection) as an operator: `interval(1,3) ∩ interval(2,4)` is
-  `interval(2,3)`; with symbols, `x ∩ y` stays as typed.
+- `∩` (intersection) as an operator: `ia(1,3) ∩ ia(2,4)` is
+  `ia(2,3)`; with symbols, `x ∩ y` stays as typed.
 - `∪` (union) as an operator, the same as `interval_hull`:
-  `interval(2,4) ∪ interval(3,5)` is `interval(2,5)`. When the two do not meet,
-  the result also covers the gap: `interval(1,2) ∪ interval(3,4)` is
-  `interval(1,4)`.
+  `ia(2,4) ∪ ia(3,5)` is `ia(2,5)`. When the two do not meet,
+  the result also covers the gap: `ia(1,2) ∪ ia(3,4)` is
+  `ia(1,4)`.
 - Order of operations: the same as for numbers, `^`, then `*` and `/`, then `+`
   and `-` (`-X^2` is `-(X^2)`, and `A - B - C` is `(A - B) - C`). `∩` comes
   after all of these, then `∪`, then comparisons such as `=`. So `A + B ∩ C`
@@ -199,17 +201,17 @@ values in algebraic expressions (see below).
   `A ∪ (B ∩ C)`. Use parentheses for any other grouping.
 - `[a,b]` as an interval: loading `intervalA-ops.lisp` sets and prints
   `interval_lists: true`. Then `+ - * / ^` (and `∩`, `∪`) read a list of two
-  numbers as an interval: `[minf,2]*[3,5]` is `interval(minf,10)`. A list on its
+  numbers as an interval: `[minf,2]*[3,5]` is `ia(minf,10)`. A list on its
   own, a list of any other length, and a list combined with a symbol
   (`x*[1,2]`) stay ordinary Maxima lists. This applies only to
   arithmetic you type, including variables that hold a list. A line that calls
   another function, such as `mean([1,2])` or your own `f([1,2],[3,4])`, gets
-  Maxima's ordinary lists, so inside functions write `interval(a,b)`.
+  Maxima's ordinary lists, so inside functions write `ia(a,b)`.
   `interval_lists: false` turns it off everywhere.
 - `minf` is minus infinity. `-inf` is also accepted as an end and becomes
-  `minf`: `interval(-inf,2)` is `interval(minf,2)`.
-- `%pi` and `%e` can be ends: `interval(%pi,4)` is
-  `interval(3.141592653589793,4)`, the low end being the double just below
+  `minf`: `ia(-inf,2)` is `ia(minf,2)`.
+- `%pi` and `%e` can be ends: `ia(%pi,4)` is
+  `ia(3.141592653589793,4)`, the low end being the double just below
   pi. The same goes for `setrange`.
 
 **Intervals in algebraic expressions (current work)**
@@ -217,22 +219,22 @@ values in algebraic expressions (see below).
 An interval can replace a variable in a polynomial or a rational expression,
 by `subst`, `ev`, a function definition or a named range:
 
-      subst(interval(1,2), x, x^2 - 3*x + 2);        /* interval(-3,3) */
-      f(t) := t^2 + 3*t + 1$  f(interval(-3,2));     /* interval(-8,16) */
-      subst(interval(1,2), x, (x+1)/(x+2));          /* interval(1/2,1) */
-      interval(2,3)^interval(1,2);                   /* interval(2,9) */
-      interval(2,3)^(5 - interval(0,1));             /* interval(16,243) */
+      subst(ia(1,2), x, x^2 - 3*x + 2);        /* ia(-3,3) */
+      f(t) := t^2 + 3*t + 1$  f(ia(-3,2));     /* ia(-8,16) */
+      subst(ia(1,2), x, (x+1)/(x+2));          /* ia(1/2,1) */
+      ia(2,3)^ia(1,2);                   /* ia(2,9) */
+      ia(2,3)^(5 - ia(0,1));             /* ia(16,243) */
 
 The limitations found so far:
 
 | Limitation | Example |
 |---|---|
-| An expression with a symbol that has no range is left unevaluated | `interval(1,2)^x`, and `interval(1,2)^(5 - x + interval(1,2))` becomes `interval(1,2)^(interval(6,7)-x)` |
-| `%pi` and `%e` stand in as two doubles that enclose them, so results are slightly wider than the true range | `sin(%pi*interval(0,1))` gives `interval(-1.2e-15,1)` |
-| `tan` of an interval that may contain a pole is the whole line, not two pieces | `tan(interval(1,2))` gives `interval(minf,inf)` |
+| An expression with a symbol that has no range is left unevaluated | `ia(1,2)^x`, and `ia(1,2)^(5 - x + ia(1,2))` becomes `ia(1,2)^(ia(6,7)-x)` |
+| `%pi` and `%e` stand in as two doubles that enclose them, so results are slightly wider than the true range | `sin(%pi*ia(0,1))` gives `ia(-1.2e-15,1)` |
+| `tan` of an interval that may contain a pole is the whole line, not two pieces | `tan(ia(1,2))` gives `ia(minf,inf)` |
 | Functions outside IEEE 1788 are left unevaluated | `gamma`, `erf`, `sec` of an interval |
 | The dependency problem: each occurrence of a variable is independent, so the result can be much wider than the true range | `x^2 - 3*x + 2` on [1,2] gives `[-3,3]`; the true range is about `[-0.25,0]` |
-| Named ranges apply everywhere, including to the output of other commands | after `setrange(p,1,2)`, `solve(p^2=4)` shows `[interval(1,2) = -2, ...]` |
+| Named ranges apply everywhere, including to the output of other commands | after `setrange(p,1,2)`, `solve(p^2=4)` shows `[ia(1,2) = -2, ...]` |
 | Not yet tried | `diff`, `integrate`, `limit`, lists, matrices, plotting |
 
 **How it connects to Maxima**
@@ -245,10 +247,10 @@ does not edit Maxima's files.
 | `ia-plus`, hooked on Maxima's `mplus` | `+` and `-` of intervals (`interval-add-tight`) |
 | `ia-times`, hooked on Maxima's `mtimes` | `*` of intervals (`interval-mult-tight`) |
 | `ia-expt`, hooked on Maxima's `mexpt` | whole-number powers of an interval (IEEE 1788 `pown`, `interval-pown`); `^(-1)` is the reciprocal, and since Maxima stores `a/b` as `a*b^(-1)`, this is also how `/` works |
-| `ia-expt-2` (in `intervalA-maxima-2.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `interval(n,n)`, still go to `ia-expt` |
+| `ia-expt-2` (in `intervalA-maxima-2.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `ia(n,n)`, still go to `ia-expt` |
 | `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, `ia-asin`, `ia-acos`, `ia-atan`, `ia-sinh`, `ia-cosh`, `ia-tanh`, `ia-asinh`, `ia-acosh`, `ia-atanh`, `ia-floor`, `ia-ceiling`, `ia-signum`, hooked on `%sin`, `%cos`, ..., `$floor`, `$ceiling`, `%signum` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
 | `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
-| `$interval` | the typed `interval(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair |
+| `$ia` | the typed `ia(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 
 The last one is the delicate one. Maxima cancels `x - x` before the ranges are
@@ -410,40 +412,39 @@ checked against the text of the standard.
 
 **Known limitations**
 
-- Dividing by a plain bigfloat or float, as in `interval(1,2)/3.0b0`: Maxima
+- Dividing by a plain bigfloat or float, as in `ia(1,2)/3.0b0`: Maxima
   computes `3.0b0^(-1)` itself, rounded to nearest, before the interval code sees
-  it, so the result can miss the true value. `interval(1,2)/interval(3.0b0,3.0b0)`
+  it, so the result can miss the true value. `ia(1,2)/ia(3.0b0,3.0b0)`
   is a correct enclosure.
 - With `interval_empty_form: false`, an empty result cannot be used as input.
 - In a typed product, each factor is treated as independent, so
-  `interval(-3,2)*interval(-3,2)` is `interval(-6,9)`; `interval(-3,2)^2` is
-  the tight `interval(0,9)`.
+  `ia(-3,2)*ia(-3,2)` is `ia(-6,9)`; `ia(-3,2)^2` is
+  the tight `ia(0,9)`.
 - `sqrt` and fractional powers of an interval below 0: a wholly negative base is
   the empty interval, and an interval that crosses 0 is clipped to start at 0.
   Odd roots of negative numbers (the cube root of -8) are not evaluated that way.
 - `X^Y` with a base entirely below 0 is the empty interval, and a base that
   crosses 0 is clipped to start at 0 (the convention for real powers: IEEE 1788
   defines `pow` for a positive base, and `pown` for whole-number exponents).
-- Known issue: Maxima's `orthopoly` package uses `interval(c, r)` to mean
-  center and radius. Don't use these operators with
-  `orthopoly_returns_intervals` on.
+- Maxima's `orthopoly` package uses `interval(c, r)` to mean center and radius.
+  Intervals here are written `ia(a,b)`, so the two can be used together. (Until
+  2026-12-19 they were also called `interval`, and the two clashed.)
 - Maxima's own testsuite (Maxima 5.50.0, SBCL): with `intervalA-ops.lisp`
-  loaded, `run_testsuite()` gives the same result as without it. The share
-  tests, `run_testsuite(share_tests=only)`, have 8 failures out of 5,038, all in
-  `orthopoly`, because of the shared name `interval` (reported by Barton).
+  loaded, `run_testsuite()` and the share tests,
+  `run_testsuite(share_tests=only)`, give the same results as without it.
 - The float results of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and fractional
   powers are the tightest doubles (see "IEEE 1788 functions"), but they are
   doubles, so with bigfloat inputs they are good to about 16 digits.
 - `%pi` and `%e` are replaced only where they stand next to an interval as a
-  plain term or factor, so `interval(1,2)+%pi-%pi` gives
-  `interval(4.14...,5.14...) - %pi`, and `interval(1,2)*%pi/%pi` gives
-  `interval(3.14...,6.28...)/%pi`. Both are true, but not simplified.
+  plain term or factor, so `ia(1,2)+%pi-%pi` gives
+  `ia(4.14...,5.14...) - %pi`, and `ia(1,2)*%pi/%pi` gives
+  `ia(3.14...,6.28...)/%pi`. Both are true, but not simplified.
 
 **Known errors**
 
 None known. The errors found in the review of 2026-12-17 are fixed: bigfloat
 ends in `+` and `*`, `{0}^negative` with a float zero, an empty interval first
-in a sum or product of three terms, and `interval(a,b)+1` (in Maxima); and, in
+in a sum or product of three terms, and `ia(a,b)+1` (in Maxima); and, in
 the migration of the core library (2026-12-18), a float zero end with an
 infinite end in an even power, a square below 0, mixed ratio and float inputs
 missing the true value, the hull of two empty intervals (now `nil`), and the
@@ -498,11 +499,11 @@ exponent took 45 seconds).
 2. [x] Overflow in the core library: very large float results give `inf` or
    `minf` (since the migration, 2026-12-18).
 3. [x] `unsetrange`: a way to remove a named range (`kill(x)` does not).
-4. [x] `x: interval(1,3)` gives `x` a named range, as `setrange` does, so
+4. [x] `x: ia(1,3)` gives `x` a named range, as `setrange` does, so
    `x - x` is 0 (2026-12-18).
-5. [x] Fail politely, not with a Lisp error, on odd input: `interval()` and
-   `interval(1,2,3)` give a Maxima error message, an end of `true` or `false`
-   gives the empty interval with a message, and `interval(nil,nil)` (symbols)
+5. [x] Fail politely, not with a Lisp error, on odd input: `ia()` and
+   `ia(1,2,3)` give a Maxima error message, an end of `true` or `false`
+   gives the empty interval with a message, and `ia(nil,nil)` (symbols)
    stays as typed.
 6. [x] Small library additions: `interval-inf`, `-sup`, `-mid`, `-wid`,
    `-member-p` (contains), `-singleton-p`, `-empty-p`, `-entire-p`, in
@@ -542,8 +543,8 @@ exponent took 45 seconds).
   17 checks in `ops-tests.lisp`
 - [x] Files load their partners from their own folder, so everything runs from any folder
 - [x] Library operations return empty for reversed or impossible endpoints
-- [x] Empty intervals in Maxima: a typed `interval(3,1)` or an empty result shows
-  as `interval(empty)`. The switch `interval_empty_form` changes this to
+- [x] Empty intervals in Maxima: a typed `ia(3,1)` or an empty result shows
+  as `ia(empty)`. The switch `interval_empty_form` changes this to
   `emptyset` or `false`. (`false` is output only: it cannot be typed back in.
   `emptyset` is read as an operand only while that form is selected.)
 - [x] `numsToInterval` constructor (used by `setrange` in Maxima)

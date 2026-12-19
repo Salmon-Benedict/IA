@@ -1,6 +1,6 @@
 #|
 Goal: to develop interval arithmetic (IA) following the IEEE 1788 guidelines.
-Operator support for interval arithmetic in Maxima: + - * / on interval(a,b).
+Operator support for interval arithmetic in Maxima: + - * / on ia(a,b).
 Part of Stewart Breier's interval package.
 Starter skeleton written by Claude (an AI).
 |#
@@ -38,7 +38,7 @@ Returns: '$done"
   (setf *ranges* (remove v *ranges* :key #'second))
   '$done)
 
-;;; x: interval(1,3) gives x a named range, as setrange does, so that x - x
+;;; x: ia(1,3) gives x a named range, as setrange does, so that x - x
 ;;; is 0.  This wraps Maxima's assignment operator ":" (the special form
 ;;; msetq; its original is kept and called for everything else).  Function
 ;;; parameters and block([x: ...]) locals are bound by Maxima without ":", so
@@ -115,7 +115,7 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
 
 (defparameter *list-arithmetic-ops*
   '(mplus mtimes mminus mquotient mexpt mlist msetq mparen mprogn
-    |$∩| |$∪| $interval $print $string $float $bfloat
+    |$∩| |$∪| $ia $print $string $float $bfloat
     $sqrt %sqrt $exp %exp $abs mabs $log %log $sin %sin $cos %cos $tan %tan
     $max $min)
   "The operators and functions that typed interval arithmetic may contain.")
@@ -142,37 +142,37 @@ arithmetic of their own, so a line that calls one is left alone."
 
 (defun interval-p (x)
 "Interval? t / nil.  x can be any Lisp value, such as a plain list."
-(and (consp x) (consp (car x)) (eq (caar x) '$interval)))
+(and (consp x) (consp (car x)) (eq (caar x) '$ia)))
 
 (defun make-interval (a b)
 "Both ends nil is the empty interval, shown as $interval_empty_form says."
 (if (and (null a) (null b))
     (empty-max)
-    (list '($interval simp) (end-to-max a 'down) (end-to-max b 'up))))
+    (list '($ia simp) (end-to-max a 'down) (end-to-max b 'up))))
 
-(defun $interval (&rest args)
-"Typed interval(a,b). Numbers, inf/minf and %pi/%e are checked: a reversed or
+(defun $ia (&rest args)
+"Typed ia(a,b). Numbers, inf/minf and %pi/%e are checked: a reversed or
 impossible pair, or an end that is true or false, gives the empty interval,
 with a message (1788 UndefinedOperation). %pi and %e ends become the double
-just outside them. Anything else, such as interval(a,b) with symbols, is left
-as typed. interval(x) with one argument is kept as typed (interval(empty) is
+just outside them. Anything else, such as ia(a,b) with symbols, is left
+as typed. ia(x) with one argument is kept as typed (ia(empty) is
 the empty interval); no arguments, or more than two, is an error."
 (when (or (null args) (cddr args))
-  (merror "interval: expected interval(a, b), but got ~M arguments" (length args)))
+  (merror "ia: expected ia(a, b), but got ~M arguments" (length args)))
 (with-bigfloat-ends
 (let* ((a (first args)) (b (second args))
        (lo (end-value a 'down)) (hi (end-value b 'up)))
   (flet ((end-p (v) (or (numberp v) (member v '(inf minf))))
          (boolean-p (v) (member v '(t nil))))
-    (cond ((null (rest args)) (list '($interval simp) a))   ; interval(empty)
+    (cond ((null (rest args)) (list '($ia simp) a))   ; ia(empty)
           ((or (boolean-p a) (boolean-p b))
-           (signal 'undefined-operation :operation "interval"
+           (signal 'undefined-operation :operation "ia"
                    :detail "an end is true or false, not a number")
            (empty-max))
           ((and (end-p lo) (end-p hi))
            (let ((result (interval-from-nums lo hi)))
              (if result (make-interval lo hi) (empty-max))))
-          (t (list '($interval simp) a b)))))))
+          (t (list '($ia simp) a b)))))))
 
 (defun interval-pair (x)
 (cond ((interval-p x)
@@ -190,7 +190,7 @@ the empty interval); no arguments, or more than two, is an error."
 
 (defun numeric-ends-p (x)
 "An interval whose ends are numbers, inf or minf (or the empty interval), not
-symbols as in interval(a,b)."
+symbols as in ia(a,b)."
   (and (interval-p x)
        (or (equal (cdr x) '($empty))
            (every (lambda (e) (let ((v (from-max e)))
@@ -203,13 +203,13 @@ symbols as in interval(a,b)."
       (constant-pair e)))
 
 ;;; Lists as intervals: while interval_lists is true, [a,b] next to + - * / ^
-;;; (and ∩, ∪) means interval(a,b).  Only a list of exactly two numeric ends
+;;; (and ∩, ∪) means ia(a,b).  Only a list of exactly two numeric ends
 ;;; counts, and only when everything it is combined with is a number, a
 ;;; constant, an interval or another such list; otherwise Maxima's own list
 ;;; arithmetic applies, as in x*[1,2] or [1,2,3]*2.  It applies only to input
 ;;; the user types (see typed-arithmetic-p), never inside a Maxima function.
 (defvar $interval_lists t
-  "If true, + - * / ^ treat the list [a,b] as interval(a,b).")
+  "If true, + - * / ^ treat the list [a,b] as ia(a,b).")
 (setf $interval_lists t)                ; every load turns it on
 
 (defun list-pair-p (x)
@@ -221,14 +221,14 @@ symbols as in interval(a,b)."
               (cdr x))))
 
 (defun list-to-interval (x)
-  "[a,b] as interval(a,b); reversed or impossible ends give the empty
+  "[a,b] as ia(a,b); reversed or impossible ends give the empty
 interval, with a message."
   (let ((r (interval-from-nums (end-value (second x) 'down)
                                (end-value (third x) 'up))))
     (if r
-        (list '($interval simp) (end-to-max (first r) 'down)
+        (list '($ia simp) (end-to-max (first r) 'down)
               (end-to-max (second r) 'up))
-        (list '($interval simp) '$empty))))
+        (list '($ia simp) '$empty))))
 
 (defun lists-as-intervals (args)
   "ARGS, with each [a,b] made an interval if interval_lists allows it here."
@@ -321,8 +321,8 @@ Pure Claude
                    (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
          (base (first args))
          (power (second args)))
-    ;; interval(n,n) with n a whole number is the exponent n (as before,
-    ;; so negative bases still work: interval(-3,-2)^interval(3,3))
+    ;; ia(n,n) with n a whole number is the exponent n (as before,
+    ;; so negative bases still work: ia(-3,-2)^ia(3,3))
     (when (and (interval-p power) (not (equal (cdr power) '($empty))))
       (let ((pp (interval-pair power)))
         (when (and (integerp (first pp)) (eql (first pp) (second pp)))
