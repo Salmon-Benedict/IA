@@ -1,6 +1,6 @@
 # IA: interval arithmetic in Common Lisp, with a Maxima interface
 
-My goal with IA is to develop interval arithmetic (IA) following the IEEE 1788
+My goal with IA is to develop it in Lisp, following the IEEE 1788
 guidelines. This is a partial implementation and does not claim conformance.
 You may consider it an "On the road to. . .IEEE 1788." If exact specifications
 concern you, you should be aware that these have limitations in Lisp. This came
@@ -13,10 +13,11 @@ up in the discussion on the Maxima email list, with citations in my references.t
 - `intervalA-maxima.lisp`: named functions for Maxima
 - `intervalA-ops.lisp`: operator support (`+`, `-`, `*`, `/` and whole-number powers work) and named intervals
 - `intervalA-maxima-2.lisp`: interval exponents, `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`, `tan` and the constants `%pi`, `%e` in Maxima (loaded by `intervalA-ops.lisp`)
-- `intervalsC.lisp`: the library functions behind them: tight enclosures for fractional powers, `interval-sqrt`, `-abs`, `-exp`, `-log`, `-sin`, `-cos`, `-tan`, and enclosures of pi and e (loaded by `intervalA-maxima-2.lisp`)
+- `intervalsC.lisp`: the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below); it also supplies the Maxima functions above (loaded by `intervalA-maxima-2.lisp`)
 - `IA-tests.lisp`: tests for the library
 - `ops-tests.lisp`: tests for the Maxima operators (run inside Maxima)
-- `itl-tests.lisp`: runs the external ITF1788 test cases
+- `itl-tests.lisp`: runs the external ITF1788 test cases on the library's operations
+- `itl-1788.lisp`: runs the whole ITF1788 suite on `intervalsC.lisp`
 
 ## Use
 
@@ -93,6 +94,8 @@ values in algebraic expressions (see below).
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
 
+- The whole ITF1788 suite on `intervalsC.lisp`: see "IEEE 1788 functions"
+  below.
 
 **Operator support**
 
@@ -180,6 +183,97 @@ Things to know:
   names rather than the labels.
 - Loading the file changes how Maxima simplifies `+`, `*` and `^` for that session.
 
+## IEEE 1788 functions (`intervalsC.lisp`)
+
+`intervalsC.lisp` has an implementation of the operations of IEEE 1788 for
+binary64 (double) endpoints, written by Claude. It keeps to the library's
+conventions: an interval is passed as two arguments `lo hi` and comes back as a
+list `(lo hi)`, the empty interval is `nil`, and `inf` / `minf` stand for the
+infinities. If every input is an integer or ratio, results that are exact stay
+exact (`(interval-sqrt 4 9)` is `(2 3)`); otherwise the ends are doubles.
+
+**How the results are made tight.** Each function is computed on exact
+rationals: a series with a proven bound on what is left over, giving a bracket
+`[l, h]` that holds the true value at `p` bits. If `l` and `h` round to the
+same double, that double is the answer; if not, the work is repeated at twice
+the precision (64, 128, ... up to 4096 bits). This is Ziv's strategy. The
+result is the correctly rounded value at each end, rounded outward, so the
+interval is the tightest one in doubles. Nothing is taken on trust from the C
+math library.
+
+**What it has**
+
+- Arithmetic: `interval-add-tight`, `-sub-tight`, `-mult-tight`,
+  `-div-tight`, `-recip-tight`, `-sqr-tight`, `interval-fma`, `interval-neg`,
+  `-pos`. These are separate from the library's `interval-add` and the rest,
+  which are left as they are.
+- Powers and roots: `interval-sqrt`, `-rsqrt`, `-pown`, `-pow`, `-rootn`,
+  `-hypot`, and the tight `X^Y` (`interval-interval-tight`).
+- Exponentials and logarithms: `interval-exp`, `-exp2`, `-exp10`, `-expm1`,
+  `-log`, `-log2`, `-log10`, `-logp1`.
+- Trigonometric: `interval-sin`, `-cos`, `-tan`, `-asin`, `-acos`, `-atan`,
+  `-atan2`; hyperbolic: `interval-sinh`, `-cosh`, `-tanh`, `-asinh`, `-acosh`,
+  `-atanh`.
+- Rounding and others: `interval-floor`, `-ceil`, `-trunc`,
+  `-round-ties-to-even`, `-round-ties-to-away`, `-sign`, `-abs`, `-min`,
+  `-max`.
+- Reverse operations (the `x` in `X` with `f(x)` in `C`): `interval-abs-rev`,
+  `-sqr-rev`, `-pown-rev`, `-sin-rev`, `-cos-rev`, `-tan-rev`, `-cosh-rev`,
+  `-mul-rev`, `-mul-rev-to-pair` (two-output division), `-pow-rev1`,
+  `-pow-rev2`.
+- Cancellation: `interval-cancel-minus`, `-cancel-plus`.
+- Numeric functions: `interval-inf`, `-sup`, `-mid`, `-rad`, `-mid-rad`,
+  `-wid`, `-mag`, `-mig`.
+- Comparisons: `interval-empty-p`, `-entire-p`, `-equal-p`, `-subset-p`,
+  `-less-p`, `-precedes-p`, `-interior-p`, `-strict-less-p`,
+  `-strict-precedes-p`, `-disjoint-p`, `-common-p`, `-singleton-p`,
+  `-member-p`, and `interval-overlap` (the 13 cases such as `:overlaps`,
+  `:contains`).
+- Exact sums and dot products, rounded to nearest: `interval-sum`, `-sum-abs`,
+  `-sum-sqr`, `-dot`.
+- Constructors: `interval-from-nums` and `text-to-interval`, which reads the
+  1788 text forms: `"[1.2345]"` (rounded outward), `"[1,+infinity]"`,
+  `"[-1/10, 1/10]"`, `"[0x1.8p3, 4]"`, `"[empty]"`, `"[entire]"`, `"[,]"`, and
+  the uncertain form `"3.56?1"` (3.56 plus or minus 0.01; `?u`, `?d` and `??`
+  too).
+- Decorations: a decorated interval is the list `(lo hi dec)`, `dec` one of
+  `com`, `dac`, `def`, `trv`, or `ill` for NaI (not an interval). `new-dec`,
+  `set-dec`, `interval-part`, `decoration-part`, `nai-p`,
+  `d-interval-from-nums` and `d-text-to-interval`, and a decorated version of
+  each operation, named with a `d-` in front (`d-interval-sqrt`,
+  `d-interval-div`, ...).
+
+**Testing.** `itl-1788.lisp` runs all 19 files of the
+[ITF1788 test suite](https://github.com/oheim/ITF1788) (about 9,500 cases):
+
+    sbcl --script itl-1788.lisp /path/to/ITF1788/
+
+Results: 9120 exact, 18 narrower than the expected answer, 0 wider, 0 wrong,
+0 Lisp errors. The 18 narrower ones (9 cases, each in a bare and a decorated
+version, in `cosRevBin`, `sinRevBin`, `tanRevBin`, `pownRev` and `powRev2`)
+were checked at high precision with mpmath: they contain the true answer and
+are the tightest doubles, where the suite's expected answer is a little looser.
+406 cases are skipped: 403 are for functions that are not in IEEE 1788 (`sec`,
+`csc`, `cot`, `acot`, `sech`, `csch`, `coth`, `acoth`), and 3 are one malformed
+test and two comment lines. The function values were also checked against mpmath at 450 digits for
+about 8,000 points, including `sin` near 1e300 and results in the subnormal
+range: all were the correctly rounded doubles.
+
+**Not done**
+
+- Exceptions: where 1788 asks for a signal (such as `UndefinedOperation`), the
+  functions return the empty interval or NaI without one.
+- Only binary64. There are no other formats, no mixed-format operations, and no
+  interchange encoding; `text-to-interval` reads text but there is no
+  interval-to-text.
+- The Maxima interface does not use most of these functions yet; `asin`,
+  `atan`, the hyperbolic functions, decorations and the rest are reachable
+  only from Lisp.
+- Speed: a function value takes about 5 ms, since each is computed with
+  exact rationals.
+- No claim of conformance: this has been tested against ITF1788, not checked
+  against the text of the standard.
+
 ## Floating-point handling
 
 - Integer and ratio endpoints are computed exactly.
@@ -195,9 +289,9 @@ Things to know:
 - Containment is not guaranteed when one call mixes floats and ratios.
 - Very large float results can overflow with an error.
 - `interval(nil,nil)` is not yet handled politely.
-- `sin`, `cos`, `tan`, `exp`, `log` and fractional powers are computed in double
-  precision, so with bigfloat inputs their results are correct enclosures but
-  good to only about 16 digits, whatever `fpprec` is.
+- `sin`, `cos`, `tan`, `exp`, `log` and fractional powers give double results,
+  so with bigfloat inputs their results are correct enclosures but good to only
+  about 16 digits, whatever `fpprec` is.
 - Dividing by a plain bigfloat or float, as in `interval(1,2)/3.0b0`: Maxima
   computes `3.0b0^(-1)` itself, rounded to nearest, before the interval code sees
   it, so the result can miss the true value. `interval(1,2)/interval(3.0b0,3.0b0)`
@@ -215,9 +309,8 @@ Things to know:
 - Maxima's `orthopoly` package uses `interval(c, r)` to mean center and
   radius. Don't use these operators with `orthopoly_returns_intervals` on.
 - The float results of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and fractional
-  powers are moved outward by 4 units in the last place (8 for `tan`, 1 for
-  `sqrt`). That margin is several times the error measured for the C math
-  library on one machine (macOS, arm64); it is a safety factor, not a proof.
+  powers are the tightest doubles (see "IEEE 1788 functions"), but they are
+  doubles, so with bigfloat inputs they are good to about 16 digits.
 - `%pi` and `%e` are replaced only where they stand next to an interval as a
   plain term or factor, so `interval(1,2)+%pi-%pi` gives
   `interval(4.14...,5.14...) - %pi`, and `interval(1,2)*%pi/%pi` gives
@@ -255,9 +348,10 @@ Found in a review on 2026-12-17; not yet fixed. Fixed since: bigfloat ends in
    order: ~~whole-number powers (`X^3`, `X^(-2)`)~~ (done); ~~`interval^interval`~~
    (done, with double-precision bracketing and exact results for perfect
    powers); ~~enclosures for `%pi`, `%e`~~ (done); ~~`sqrt`, `abs`, `exp`, `log`~~
-   (done); ~~`sin`, `cos`, `tan`~~ (done). Still to do: `asin`, `acos`, `atan`,
-   the hyperbolic functions, and a review of the new `intervalsC.lisp` code
-   (written by Claude; checked against mpmath, not yet read line by line).
+   (done); ~~`sin`, `cos`, `tan`~~ (done). Still to do in Maxima: `asin`, `acos`,
+   `atan`, the hyperbolic functions (the library functions are now in
+   `intervalsC.lisp`), and a review of the `intervalsC.lisp` code (written by
+   Claude; checked against mpmath and ITF1788, not yet read line by line).
    Possibly an ∩ (intersection) operator.
 2. [ ] Overflow: very large float results (products, quotients, squares,
    reciprocals) should give `inf` or `minf`, not a Lisp error. The rounding
@@ -269,7 +363,8 @@ Found in a review on 2026-12-17; not yet fixed. Fixed since: bigfloat ends in
 5. [ ] Fail politely, not with a Lisp error, on `interval(nil,nil)`.
 6. [ ] Small library additions: `inf`, `sup`, `mid`, `wid`, `contains`,
    `is-singleton`, `empty`, `entire`, and `interval-sum` for any number of
-   intervals.
+   intervals. (`intervalsC.lisp` now has 1788 versions of most of these:
+   `interval-inf`, `-mid`, `-member-p`, ...)
 7. [ ] Bigfloat versions of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and
    fractional powers, so that their results are good to `fpprec` digits.
 8. [ ] Mixed floats and ratios in one call; two-piece division; complex
@@ -311,21 +406,26 @@ Found in a review on 2026-12-17; not yet fixed. Fixed since: bigfloat ends in
 
 ### Longer term: IEEE 1788
 
-- [ ] Constants and other constructors: empty, entire, textToInterval, setDec
-- [ ] Validation and exceptions: invalid endpoints, NaI, warnings
-- [ ] Negation, fused multiply-add
-- [ ] Elementary functions: square root, powers, exponentials, logarithms,
+Ticked items are in `intervalsC.lisp` (see "IEEE 1788 functions"), passing
+ITF1788; they are not yet in the core library or in Maxima.
+
+- [x] Constants and other constructors: empty, entire, textToInterval, setDec
+- [ ] Validation and exceptions: invalid endpoints and NaI are done; signals
+      and warnings are not
+- [x] Negation, fused multiply-add
+- [x] Elementary functions: square root, powers, exponentials, logarithms,
       trigonometric and hyperbolic functions, rounding, absolute value, min, max
-- [ ] Reverse operations, including two-output division
-- [ ] Cancellative operations
-- [ ] Numeric functions: inf, sup, mid, wid, rad, mag, mig
-- [ ] Comparisons: isEmpty, isEntire, equal, subset, less, precedes,
+- [x] Reverse operations, including two-output division
+- [x] Cancellative operations
+- [x] Numeric functions: inf, sup, mid, wid, rad, mag, mig
+- [x] Comparisons: isEmpty, isEntire, equal, subset, less, precedes,
       interior, strictLess, strictPrecedes, disjoint
-- [ ] Decorations
-- [ ] Recommended extras: overlap, rootn, expm1, logp1, hypot, rSqrt,
+- [x] Decorations
+- [x] Recommended extras: overlap, rootn, expm1, logp1, hypot, rSqrt,
       isCommonInterval, isSingleton, isMember
-- [ ] Exact sums and dot products
-- [ ] Text and interchange formats
+- [x] Exact sums and dot products
+- [ ] Text and interchange formats: text input is done; text output and
+      interchange formats are not
 - [ ] Conformance documentation
 
 The list of remaining items is based on a third-party summary of IEEE 1788
