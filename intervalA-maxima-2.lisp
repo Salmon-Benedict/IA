@@ -312,9 +312,11 @@ the form m?r."
 ;; X ∩ Y (intersection) and X ∪ Y (hull) of two intervals (or numbers), as
 ;; infix operators.  Anything else, such as x ∩ y with symbols, is left as
 ;; typed.  When X and Y do not meet, X ∪ Y also covers the gap between them.
-;; Both bind equally and group from the left: A ∪ B ∩ C is (A ∪ B) ∩ C.
-(meval '(($infix) "∩"))
-(meval '(($infix) "∪"))
+;; Binding powers: looser than + and - (100), tighter than = and < (80), and
+;; ∩ before ∪.  So A + B ∩ C is (A + B) ∩ C, and A ∪ B ∩ C is A ∪ (B ∩ C).
+;; (Maxima's default for infix is 180, tighter than even ^.)
+(meval '(($infix) "∩" 95 95))
+(meval '(($infix) "∪" 90 90))
 
 ;; Simplifiers, not functions, so that they also act after named ranges are
 ;; substituted (as + and * do).

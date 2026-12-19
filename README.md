@@ -123,7 +123,7 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 271 checks for the Maxima operators, functions and named intervals, shown as
+- 279 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -174,8 +174,12 @@ values in algebraic expressions (see below).
 - `∪` (union) as an operator, the same as `interval_hull`:
   `interval(2,4) ∪ interval(3,5)` is `interval(2,5)`. When the two do not meet,
   the result also covers the gap: `interval(1,2) ∪ interval(3,4)` is
-  `interval(1,4)`. `∩` and `∪` bind equally, from the left, so use parentheses
-  when mixing them.
+  `interval(1,4)`.
+- Order of operations: the same as for numbers, `^`, then `*` and `/`, then `+`
+  and `-` (`-X^2` is `-(X^2)`, and `A - B - C` is `(A - B) - C`). `∩` comes
+  after all of these, then `∪`, then comparisons such as `=`. So `A + B ∩ C`
+  is `(A + B) ∩ C`, `X^2 ∩ B` is `(X^2) ∩ B`, and `A ∪ B ∩ C` is
+  `A ∪ (B ∩ C)`. Use parentheses for any other grouping.
 - `%pi` and `%e` can be ends: `interval(%pi,4)` is
   `interval(3.141592653589793,4)`, the low end being the double just below
   pi. The same goes for `setrange`.
