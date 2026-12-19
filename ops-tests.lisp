@@ -376,5 +376,26 @@ only a label for whoever reads this file."
 (mcheck "intersect symbols" "x ∩ y;"                         "x ∩ y")
 (mcheck "pow tight inf"   "interval(2,3)^interval(1,inf);"   "interval(2,inf)")
 
+;;; x: interval(1,3) is a named range, like setrange (2026-12-18)
+(mcheck "assign shows"      '("ax: interval(1,3)$" "ax;")      "interval(1,3)")
+(mcheck "assign x - x"      "ax - ax;"                          "0")
+(mcheck "assign 2x - x"     "2*ax - ax;"                        "interval(1,3)")
+(mcheck "assign sum"        '("ay: interval(5,6)$" "ax + ay;")  "interval(6,9)")
+(mcheck "assign keeps dependency" '("as: ax + ay$" "as - ax;")  "interval(5,6)")
+(mcheck "assign from itself" '("ax: ax + 1$" "ax;")             "interval(2,4)")
+(mcheck "assign self x - x" "ax - ax;"                          "0")
+(mcheck "assign number"     '("ax: 5$" "ax + 1;")               "6")
+(mcheck "assign replaces value" '("az: 7$" "az: interval(0,1)$" "az;") "interval(0,1)")
+(mcheck "assign no value left" "member(az, values);"            "false")
+(mcheck "kill removes range" '("ax: interval(1,3)$" "kill(ax)$" "ax + 1;") "ax+1")
+(mcheck "unsetrange removes" '("ax: interval(1,3)$" "unsetrange(ax)$" "ax + 1;") "ax+1")
+(mcheck "function parameter is a value"
+        '("af(t) := t - t$" "af(interval(1,3));")               "interval(-2,2)")
+(mcheck "block local is a value"
+        "block([w], w: interval(1,3), w - w);"                  "interval(-2,2)")
+(mcheck "subscripted is a value" '("aa[1]: interval(1,2)$" "aa[1] + 1;") "interval(2,3)")
+(mcheck "assign symbolic ends" '("aq: interval(a,b)$" "aq;")    "interval(a,b)")
+(mcheck "kill all ranges"   '("ax: interval(1,3)$" "kill(all)$" "load(\"intervalA-ops.lisp\")$" "ax + 1;") "ax+1")
+
 (fresh)
 (show-summary)

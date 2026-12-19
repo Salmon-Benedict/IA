@@ -27,7 +27,8 @@ Returns: '$done"
   (with-bigfloat-ends
   (let ((result (interval-from-nums (end-value lo 'down) (end-value hi 'up))))
   (cond ((null result) nil)
-  (t (push (list '(mequal simp) v 
+  (t (setf *ranges* (remove v *ranges* :key #'second))   ; replace an old range
+     (push (list '(mequal simp) v 
     (make-interval (first result) (second result))) *ranges*)
      '$done)))))
 
@@ -36,6 +37,61 @@ Returns: '$done"
 Returns: '$done"
   (setf *ranges* (remove v *ranges* :key #'second))
   '$done)
+
+;;; x: interval(1,3) gives x a named range, as setrange does, so that x - x
+;;; is 0.  This wraps Maxima's assignment operator ":" (the special form
+;;; msetq; its original is kept and called for everything else).  Function
+;;; parameters and block([x: ...]) locals are bound by Maxima without ":", so
+;;; they stay ordinary values; so does ":" on a variable that is local to the
+;;; block it is in.
+
+(defvar *orig-msetq* (get 'msetq 'mfexpr*)
+  "Maxima's own special form for \":\", saved once.")
+
+(defun numeric-interval-value-p (v)
+  "An interval with numeric ends, or the empty interval."
+  (and (interval-p v)
+       (or (equal (cdr v) '($empty))
+           (every (lambda (e) (let ((u (from-max e)))
+                                (or (numberp u) (member u '(inf minf)))))
+                  (cdr v)))))
+
+(defun ia-msetq (l)
+  "x: value.  A value that is a numeric interval becomes the named range of
+x.  So does x: x+1 when x has a range (the new range is the old one plus 1).
+Anything else is an ordinary assignment, and removes any range of x, so
+s: x+y stores the expression x+y and keeps its dependency on x and y."
+  (let ((var (cadr l)))
+    (if (or (not (symbolp var))
+            (and (boundp 'bindlist) (member var (symbol-value 'bindlist))))
+        (funcall *orig-msetq* l)                         ; x[i]: ..., or a local
+        (let* ((val (meval (caddr l)))
+               (val (if (and (find var *ranges* :key #'second)
+                             (not ($freeof var val)))
+                        ($ival val)                      ; x: x+1
+                        val)))
+          (setf *ranges* (remove var *ranges* :key #'second))
+          (cond ((numeric-interval-value-p val)
+                 (when (boundp var) (meval (list '($remvalue) var)))  ; old value goes
+                 (push (list '(mequal simp) var val) *ranges*)
+                 val)
+                (t (funcall *orig-msetq* (list (car l) var (list '(mquote) val)))))))))
+
+(unless (eq *orig-msetq* #'ia-msetq)
+  (setf (get 'msetq 'mfexpr*) #'ia-msetq))
+
+;;; kill(x) also removes the named range of x; kill(all) removes them all.
+(defvar *orig-kill* (get '$kill 'mfexpr*)
+  "Maxima's own special form for kill, saved once.")
+
+(defun ia-kill (l)
+  (dolist (a (cdr l))
+    (cond ((eq a '$all) (setf *ranges* nil))
+          ((symbolp a) (setf *ranges* (remove a *ranges* :key #'second)))))
+  (funcall *orig-kill* l))
+
+(unless (eq *orig-kill* #'ia-kill)
+  (setf (get '$kill 'mfexpr*) #'ia-kill))
 
 (defun $ival (e)
  "e: an expression that may contain intervals as variables

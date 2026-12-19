@@ -111,7 +111,7 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 211 checks for the Maxima operators, functions and named intervals, shown as
+- 249 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -137,18 +137,25 @@ values in algebraic expressions (see below).
       interval(-2,3)^4;                 /* interval(0,81) */
       interval(1,2)^(-2);               /* interval(1/4,1) */
 
-- Named intervals (experimental), so that a name cancels with itself. Give a
-  name a range, then use it in ordinary expressions:
+- Named intervals (experimental), so that a name cancels with itself. Assign
+  an interval with `:`, as for any Maxima variable, or use `setrange`; the two
+  do the same thing. Then use the name in ordinary expressions:
 
-      setrange(x, 1, 3)$
-      setrange(y, 5, 6)$
+      x: interval(1, 3)$      /* or setrange(x, 1, 3)$ */
+      y: interval(5, 6)$
       x - x;          /* 0 */
       x + y;          /* interval(6,9) */
       x - y;          /* interval(-5,-2) */
       2*x - x;        /* interval(1,3) */
 
-  The name must not have a value (`kill(x)` clears one), and setting it again
-  replaces its range. `unsetrange(x)` removes the range. With a range set, `x*x` gives the tight square
+  Assigning again replaces the range: `x: x + 1` gives `x` the range
+  [2,4], and `x: 5` makes `x` an ordinary variable again. `kill(x)` or
+  `unsetrange(x)` removes the range. An assignment whose value is an
+  expression keeps the names in it: after `s: x + y`, `s - x` is `y`, so
+  `interval(5,6)`. Only a variable assigned at top level gets a range;
+  function parameters, `block` locals and subscripted variables (`a[1]`)
+  hold the interval as an ordinary value, so there `w - w` is
+  `interval(-2,2)`. A named range is not listed in `values`. With a range set, `x*x` gives the tight square
   (`setrange(x,-3,2)$ x*x;` is `interval(0,9)`), because Maxima turns it into
   `x^2` first.
 - `∩` (intersection) as an operator: `interval(1,3) ∩ interval(2,4)` is
@@ -369,8 +376,9 @@ checked against the text of the standard.
 - `X^Y` with a base entirely below 0 is the empty interval, and a base that
   crosses 0 is clipped to start at 0 (the convention for real powers: IEEE 1788
   defines `pow` for a positive base, and `pown` for whole-number exponents).
-- Maxima's `orthopoly` package uses `interval(c, r)` to mean center and
-  radius. Don't use these operators with `orthopoly_returns_intervals` on.
+- Known issue: Maxima's `orthopoly` package uses `interval(c, r)` to mean
+  center and radius. Don't use these operators with
+  `orthopoly_returns_intervals` on.
 - The float results of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and fractional
   powers are the tightest doubles (see "IEEE 1788 functions"), but they are
   doubles, so with bigfloat inputs they are good to about 16 digits.
@@ -405,8 +413,8 @@ missing docstrings of `def-interval-op` functions. Each has a check in
 2. [x] Overflow in the core library: very large float results give `inf` or
    `minf` (since the migration, 2026-12-18).
 3. [x] `unsetrange`: a way to remove a named range (`kill(x)` does not).
-4. [ ] Decide the syntax `x: interval(1,3)` for named intervals, so that
-   `x - x` gives 0 there too.
+4. [x] `x: interval(1,3)` gives `x` a named range, as `setrange` does, so
+   `x - x` is 0 (2026-12-18).
 5. [x] Fail politely, not with a Lisp error, on odd input: `interval()` and
    `interval(1,2,3)` give a Maxima error message, an end of `true` or `false`
    gives the empty interval with a message, and `interval(nil,nil)` (symbols)
