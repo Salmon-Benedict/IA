@@ -105,7 +105,7 @@ The same as the 1788 interval-from-nums (section 5)."
 ;;; Bigfloats (Maxima's form: ((bigfloat simp precision) mantissa exponent))
 
 (defun bigfloat-p (x)
-  (and (consp x) (eq (caar x) 'bigfloat)))
+  (and (consp x) (consp (car x)) (eq (caar x) 'bigfloat)))
 
 (defun bigfloat-way-in (bf)
   "The exact rational value of a bigfloat coming in from Maxima."

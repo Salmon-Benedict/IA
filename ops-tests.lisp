@@ -434,6 +434,19 @@ only a label for whoever reads this file."
 (mcheck "list and symbol" "x*[1,2];"                         "[x,2*x]")
 (mcheck "lists off"       '("interval_lists: false$" "[1,2]*[3,4];") "[3,8]")
 (mcheck "lists on again"  '("interval_lists: true$" "[1,2]*[3,4];")  "interval(3,8)")
+;;; found by Maxima's own testsuite (Barton's report, 2026-12-19): the
+;;; package must not disturb Maxima's functions
+(mcheck "list variable"   '("lv: [1,2]$" "lv*lv;")           "interval(1,4)")
+(mcheck "list assigned"   "lw: [1,2]*[3,4];"                 "interval(3,8)")
+(mcheck "list in sin"     "sin([0,0]+[0,0]);"                "interval(0,0)")
+(mcheck "cf of lists"     "cf([1,3]*[1,3]);"                 "[1,1,3,2]")
+(mcheck "mean of two"     '("load(descriptive)$" "mean([1,2]);") "3/2")
+(mcheck "list in function" '("lf(a,b) := a*b$" "lf([1,2],[3,4]);") "[3,8]")
+(mcheck "matrix + list"   "matrix([1,2],[3,4])+[1,2];"       "matrix([2,3],[5,6])")
+;; a value that is a plain Lisp list, as Maxima keeps in some of its variables
+(let ((got (ignore-errors (list (interval-p '(%log %sin)) (from-max '(%log %sin))))))
+  (show-row (equal got '(nil (%log %sin))) '("(interval-p '(%log %sin))") got
+            '(nil (%log %sin))))
 (mcheck "pow tight inf"   "interval(2,3)^interval(1,inf);"   "interval(2,inf)")
 
 ;;; x: interval(1,3) is a named range, like setrange (2026-12-18)

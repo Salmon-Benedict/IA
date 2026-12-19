@@ -110,16 +110,39 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
  calling one of Maxima's internal functions!
  Claude!"
 
+(defvar *lists-now* nil
+  "True while evaluating typed input in which [a,b] may mean an interval.")
+
+(defparameter *list-arithmetic-ops*
+  '(mplus mtimes mminus mquotient mexpt mlist msetq mparen mprogn
+    |$∩| |$∪| $interval $print $string $float $bfloat
+    $sqrt %sqrt $exp %exp $abs mabs $log %log $sin %sin $cos %cos $tan %tan
+    $max $min)
+  "The operators and functions that typed interval arithmetic may contain.")
+
+(defun typed-arithmetic-p (x)
+  "Is the input X only arithmetic, with no call to any other function?  Then
+interval_lists applies to it.  Maxima's own functions and packages do list
+arithmetic of their own, so a line that calls one is left alone."
+  (or (atom x)
+      (and (consp (car x))
+           (or (member (caar x) *list-arithmetic-ops*)
+               (let ((name (string (caar x))))
+                 (and (> (length name) 10)
+                      (string-equal "$interval_" name :end2 10))))
+           (every #'typed-arithmetic-p (cdr x)))))
+
 (defun toplevel-macsyma-eval (x)
-  ($ival (funcall *orig-toplevel* x)))
+  (let ((*lists-now* (typed-arithmetic-p x)))
+    ($ival (funcall *orig-toplevel* x))))
 
 (defun empty-symbol-p (x)
 "True for emptyset, but only while interval_empty_form is emptyset."
 (and (eq x '$emptyset) (eq $interval_empty_form '$emptyset)))
 
 (defun interval-p (x)
-"Interval? t / nil"
-(and (consp x) (eq (caar x) '$interval)))
+"Interval? t / nil.  x can be any Lisp value, such as a plain list."
+(and (consp x) (consp (car x)) (eq (caar x) '$interval)))
 
 (defun make-interval (a b)
 "Both ends nil is the empty interval, shown as $interval_empty_form says."
@@ -183,7 +206,8 @@ symbols as in interval(a,b)."
 ;;; (and ∩, ∪) means interval(a,b).  Only a list of exactly two numeric ends
 ;;; counts, and only when everything it is combined with is a number, a
 ;;; constant, an interval or another such list; otherwise Maxima's own list
-;;; arithmetic applies, as in x*[1,2] or [1,2,3]*2.
+;;; arithmetic applies, as in x*[1,2] or [1,2,3]*2.  It applies only to input
+;;; the user types (see typed-arithmetic-p), never inside a Maxima function.
 (defvar $interval_lists t
   "If true, + - * / ^ treat the list [a,b] as interval(a,b).")
 (setf $interval_lists t)                ; every load turns it on
@@ -208,7 +232,7 @@ interval, with a message."
 
 (defun lists-as-intervals (args)
   "ARGS, with each [a,b] made an interval if interval_lists allows it here."
-  (if (and $interval_lists (rest args) (some #'list-pair-p args)
+  (if (and $interval_lists *lists-now* (rest args) (some #'list-pair-p args)
            (every (lambda (a) (or (list-pair-p a) (operand-p a))) args))
       (mapcar (lambda (a) (if (list-pair-p a) (list-to-interval a) a)) args)
       args))

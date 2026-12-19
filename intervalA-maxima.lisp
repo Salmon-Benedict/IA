@@ -60,7 +60,7 @@ result."
         ((or (eq x '$empty) (eq x '$emptyset)) nil)
         ((eq x '$minf) 'minf)
         ((negated-infinity x))
-        ((and (consp x) (eq (caar x) 'rat)) (/ (second x) (third x)))
+        ((and (consp x) (consp (car x)) (eq (caar x) 'rat)) (/ (second x) (third x)))
         ((bigfloat-p x)
          (unless (eq *bigfloat-ends* :off) (setf *bigfloat-ends* t))
          (bigfloat-way-in x))

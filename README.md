@@ -4,6 +4,23 @@ My goal with IA is to develop it in Lisp, following the IEEE 1788
 guidelines. This is a partial implementation and does not claim conformance.
 You may consider it an "On the road to. . .IEEE 1788."
 
+## Updates: please read if you use the Maxima files
+
+**2026-12-19. Please update, then restart Maxima.** Earlier versions made some
+of Maxima's own functions fail (reported by Barton). With this version,
+`run_testsuite()` gives the same result with or without the package.
+
+- `[a,b]` counts as an interval next to `+ - * / ^`, but only in arithmetic you
+  type; `interval_lists: false` turns it off.
+- `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
+  `interval_hull`, `interval_intersect`, `interval_sqr` and `interval_recip`
+  return an interval, not the list `[lo,hi]`. Use `interval_inf` and
+  `interval_sup` to get the ends.
+- `∩` comes after `+ - * / ^`, so `A + B ∩ C` is `(A + B) ∩ C`. `∪` is new.
+- `-inf` is accepted as an end, and means `minf`.
+- Still open: 8 of the share tests fail, all in `orthopoly`, which also uses
+  the name `interval`.
+
 ## Files
 
 - `intervalsC.lisp`: the library. Its section 0 is the core library from `intervals.lsp` and `lisp-h.lsp`, migrated and corrected on 2026-12-18; the rest is the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below). Everything else loads it.
@@ -123,7 +140,7 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 305 checks for the Maxima operators, functions and named intervals, shown as
+- 313 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -184,10 +201,11 @@ values in algebraic expressions (see below).
   `interval_lists: true`. Then `+ - * / ^` (and `∩`, `∪`) read a list of two
   numbers as an interval: `[minf,2]*[3,5]` is `interval(minf,10)`. A list on its
   own, a list of any other length, and a list combined with a symbol
-  (`x*[1,2]`) stay ordinary Maxima lists. Known problem: Maxima functions that
-  do arithmetic on two-item lists can fail while this is on, such as `mean`,
-  `var` and `cov` (package `descriptive`), `mnewton`, and a matrix plus a list.
-  `interval_lists: false` gives Maxima's own list arithmetic back.
+  (`x*[1,2]`) stay ordinary Maxima lists. This applies only to
+  arithmetic you type, including variables that hold a list. A line that calls
+  another function, such as `mean([1,2])` or your own `f([1,2],[3,4])`, gets
+  Maxima's ordinary lists, so inside functions write `interval(a,b)`.
+  `interval_lists: false` turns it off everywhere.
 - `minf` is minus infinity. `-inf` is also accepted as an end and becomes
   `minf`: `interval(-inf,2)` is `interval(minf,2)`.
 - `%pi` and `%e` can be ends: `interval(%pi,4)` is
@@ -409,6 +427,10 @@ checked against the text of the standard.
 - Known issue: Maxima's `orthopoly` package uses `interval(c, r)` to mean
   center and radius. Don't use these operators with
   `orthopoly_returns_intervals` on.
+- Maxima's own testsuite (Maxima 5.50.0, SBCL): with `intervalA-ops.lisp`
+  loaded, `run_testsuite()` gives the same result as without it. The share
+  tests, `run_testsuite(share_tests=only)`, have 8 failures out of 5,038, all in
+  `orthopoly`, because of the shared name `interval` (reported by Barton).
 - The float results of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and fractional
   powers are the tightest doubles (see "IEEE 1788 functions"), but they are
   doubles, so with bigfloat inputs they are good to about 16 digits.
