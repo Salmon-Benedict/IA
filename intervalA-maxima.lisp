@@ -69,22 +69,23 @@ end; it matters only when the result is given as a bigfloat."
       (bigfloat-way-out (rational q) dir fpprec)
       (to-max q)))
 
-(defun to-mlist (interval)
+(defun to-interval (interval)
+  "The library's (lo hi) as Maxima's interval(lo,hi), or the empty interval."
   (if (null interval)
       (empty-max)
-      (list '(mlist) (end-to-max (first interval) 'down)
+      (list '($interval simp) (end-to-max (first interval) 'down)
             (end-to-max (second interval) 'up))))
 
 (defmacro def-wrapper (name fn)
   `(defun ,name (x y)
      (with-bigfloat-ends
-       (to-mlist (,fn (from-max (second x)) (from-max (third x))
-                      (from-max (second y)) (from-max (third y)))))))
+       (to-interval (,fn (from-max (second x)) (from-max (third x))
+                         (from-max (second y)) (from-max (third y)))))))
 
 (defmacro def-wrapper-unary (name fn)
   `(defun ,name (x)
      (with-bigfloat-ends
-       (to-mlist (,fn (from-max (second x)) (from-max (third x)))))))
+       (to-interval (,fn (from-max (second x)) (from-max (third x)))))))
 
 ;; The arithmetic uses the tight (IEEE 1788) versions in intervalsC.lisp.
 (def-wrapper $interval_add interval-add-tight)

@@ -29,7 +29,7 @@ anywhere; give the path to the file if you are not in the project folder.
 In Maxima:
 
     load("./intervalA-maxima.lisp")$
-    interval_sub([1,2], [1,2]);    /* [-1, 1] */
+    interval_sub([1,2], [1,2]);    /* interval(-1, 1) */
 
 ## .lsp / .lisp Convention
 
@@ -72,7 +72,8 @@ values in algebraic expressions (see below).
 
 - `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
   `interval_hull`, `interval_intersect`, `interval_sqr`, `interval_recip`
-  (tight, from `intervalsC.lisp`)
+  (tight, from `intervalsC.lisp`). Each returns an interval, such as
+  `interval(4,6)`, so results can be used in further calculations
 - The other IEEE 1788 operations as named functions:
   - numbers: `interval_inf`, `_sup`, `_mid`, `_rad`, `_midrad`, `_wid`,
     `_mag`, `_mig` (`und` where 1788 gives NaN, as for the empty interval)
@@ -122,7 +123,7 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 249 checks for the Maxima operators, functions and named intervals, shown as
+- 271 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -170,6 +171,11 @@ values in algebraic expressions (see below).
   `x^2` first.
 - `∩` (intersection) as an operator: `interval(1,3) ∩ interval(2,4)` is
   `interval(2,3)`; with symbols, `x ∩ y` stays as typed.
+- `∪` (union) as an operator, the same as `interval_hull`:
+  `interval(2,4) ∪ interval(3,5)` is `interval(2,5)`. When the two do not meet,
+  the result also covers the gap: `interval(1,2) ∪ interval(3,4)` is
+  `interval(1,4)`. `∩` and `∪` bind equally, from the left, so use parentheses
+  when mixing them.
 - `%pi` and `%e` can be ends: `interval(%pi,4)` is
   `interval(3.141592653589793,4)`, the low end being the double just below
   pi. The same goes for `setrange`.

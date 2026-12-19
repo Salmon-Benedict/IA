@@ -309,14 +309,17 @@ the form m?r."
     (let ((r (interval-decode (rest octets))))
       (make-interval (first r) (second r)))))
 
-;; X ∩ Y: the intersection of two intervals (or numbers) as an infix
-;; operator.  Anything else, such as x ∩ y with symbols, is left as typed.
+;; X ∩ Y (intersection) and X ∪ Y (hull) of two intervals (or numbers), as
+;; infix operators.  Anything else, such as x ∩ y with symbols, is left as
+;; typed.  When X and Y do not meet, X ∪ Y also covers the gap between them.
+;; Both bind equally and group from the left: A ∪ B ∩ C is (A ∪ B) ∩ C.
 (meval '(($infix) "∩"))
+(meval '(($infix) "∪"))
 
-;; A simplifier, not a function, so that it also acts after named ranges are
+;; Simplifiers, not functions, so that they also act after named ranges are
 ;; substituted (as + and * do).
-(defun ia-intersect (x w z)
-  (declare (ignore w))
+(defun ia-set-op (fn x z)
+  "Simplify X, an ∩ or ∪ expression, with the library function FN."
   (let* ((args (mapcar #'as-interval
                        (if z (cdr x) (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
          (a (first args)) (b (second args)))
@@ -324,8 +327,17 @@ the form m?r."
              (or (interval-p a) (interval-p b)))
         (with-bigfloat-ends
           (let* ((p (interval-pair a)) (q (interval-pair b))
-                 (r (interval-intersect (first p) (second p) (first q) (second q))))
+                 (r (funcall fn (first p) (second p) (first q) (second q))))
             (make-interval (first r) (second r))))
-        (cons '(|$∩| simp) args))))
+        (cons (list (caar x) 'simp) args))))
+
+(defun ia-intersect (x w z)
+  (declare (ignore w))
+  (ia-set-op #'interval-intersect x z))
+
+(defun ia-union (x w z)
+  (declare (ignore w))
+  (ia-set-op #'interval-hull x z))
 
 (setf (get '|$∩| 'operators) 'ia-intersect)
+(setf (get '|$∪| 'operators) 'ia-union)
