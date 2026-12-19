@@ -46,10 +46,20 @@ result."
        ,@body)))
 
 ;;; Converting operands between Maxima and the library
+(defun negated-infinity (x)
+  "minf for -inf, inf for -minf, else nil. Maxima keeps -inf as the product
+-1 * inf, which is not the symbol minf."
+  (when (and (consp x) (consp (car x)) (eq (caar x) 'mtimes)
+             (eql (second x) -1) (null (cdddr x)))
+    (case (third x)
+      ($inf 'minf)
+      ($minf 'inf))))
+
 (defun from-max (x)
   (cond ((eq x '$inf) 'inf)
         ((or (eq x '$empty) (eq x '$emptyset)) nil)
         ((eq x '$minf) 'minf)
+        ((negated-infinity x))
         ((and (consp x) (eq (caar x) 'rat)) (/ (second x) (third x)))
         ((bigfloat-p x)
          (unless (eq *bigfloat-ends* :off) (setf *bigfloat-ends* t))

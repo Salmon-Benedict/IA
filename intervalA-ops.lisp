@@ -179,6 +179,40 @@ symbols as in interval(a,b)."
   (or (numeric-ends-p e) (empty-symbol-p e) (numberp (from-max e))
       (constant-pair e)))
 
+;;; Lists as intervals: while interval_lists is true, [a,b] next to + - * / ^
+;;; (and ∩, ∪) means interval(a,b).  Only a list of exactly two numeric ends
+;;; counts, and only when everything it is combined with is a number, a
+;;; constant, an interval or another such list; otherwise Maxima's own list
+;;; arithmetic applies, as in x*[1,2] or [1,2,3]*2.
+(defvar $interval_lists t
+  "If true, + - * / ^ treat the list [a,b] as interval(a,b).")
+(setf $interval_lists t)                ; every load turns it on
+
+(defun list-pair-p (x)
+  "A Maxima list of two ends, each a number, inf, minf or a known constant."
+  (and (consp x) (consp (car x)) (eq (caar x) 'mlist)
+       (= (length (cdr x)) 2)
+       (every (lambda (e) (let ((v (end-value e 'down)))
+                            (or (numberp v) (member v '(inf minf)))))
+              (cdr x))))
+
+(defun list-to-interval (x)
+  "[a,b] as interval(a,b); reversed or impossible ends give the empty
+interval, with a message."
+  (let ((r (interval-from-nums (end-value (second x) 'down)
+                               (end-value (third x) 'up))))
+    (if r
+        (list '($interval simp) (end-to-max (first r) 'down)
+              (end-to-max (second r) 'up))
+        (list '($interval simp) '$empty))))
+
+(defun lists-as-intervals (args)
+  "ARGS, with each [a,b] made an interval if interval_lists allows it here."
+  (if (and $interval_lists (rest args) (some #'list-pair-p args)
+           (every (lambda (a) (or (list-pair-p a) (operand-p a))) args))
+      (mapcar (lambda (a) (if (list-pair-p a) (list-to-interval a) a)) args)
+      args))
+
 (defun combine-terms (ia-fn terms)
 
   (let ((vars (remove-if #'operand-p terms))
@@ -210,9 +244,10 @@ Pure Claude
 "
 
   (with-bigfloat-ends
-  (let ((args (if z
-                  (cdr x)
-                  (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+  (let ((args (lists-as-intervals
+               (if z
+                   (cdr x)
+                   (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
     (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simplus x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
@@ -230,9 +265,10 @@ Pure Claude
 Pure Claude
 "
   (with-bigfloat-ends
-  (let ((args (if z
-                  (cdr x)
-                  (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+  (let ((args (lists-as-intervals
+               (if z
+                   (cdr x)
+                   (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
     (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simptimes x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
@@ -285,3 +321,5 @@ Pure Claude
 ;;; More operators and functions (powers with interval exponents, sqrt, exp, log,
 ;;; sin, cos, tan, abs, and the constants %pi and %e). Kept in their own file.
 (load (merge-pathnames "intervalA-maxima-2.lisp" *load-truename*))
+
+(format t "~&interval_lists: true~%")

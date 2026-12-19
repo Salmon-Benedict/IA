@@ -123,7 +123,7 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 279 checks for the Maxima operators, functions and named intervals, shown as
+- 305 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -180,6 +180,16 @@ values in algebraic expressions (see below).
   after all of these, then `∪`, then comparisons such as `=`. So `A + B ∩ C`
   is `(A + B) ∩ C`, `X^2 ∩ B` is `(X^2) ∩ B`, and `A ∪ B ∩ C` is
   `A ∪ (B ∩ C)`. Use parentheses for any other grouping.
+- `[a,b]` as an interval: loading `intervalA-ops.lisp` sets and prints
+  `interval_lists: true`. Then `+ - * / ^` (and `∩`, `∪`) read a list of two
+  numbers as an interval: `[minf,2]*[3,5]` is `interval(minf,10)`. A list on its
+  own, a list of any other length, and a list combined with a symbol
+  (`x*[1,2]`) stay ordinary Maxima lists. Known problem: Maxima functions that
+  do arithmetic on two-item lists can fail while this is on, such as `mean`,
+  `var` and `cov` (package `descriptive`), `mnewton`, and a matrix plus a list.
+  `interval_lists: false` gives Maxima's own list arithmetic back.
+- `minf` is minus infinity. `-inf` is also accepted as an end and becomes
+  `minf`: `interval(-inf,2)` is `interval(minf,2)`.
 - `%pi` and `%e` can be ends: `interval(%pi,4)` is
   `interval(3.141592653589793,4)`, the low end being the double just below
   pi. The same goes for `setrange`.

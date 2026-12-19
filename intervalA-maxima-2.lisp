@@ -134,10 +134,11 @@ interval, or the empty interval when FN returns nil."
 - Anything else, such as interval(1,2)^x or interval(a,b)^2, stays as typed.
 "
   (with-bigfloat-ends
-  (let* ((args (mapcar #'as-interval
-                       (if z
-                           (cdr x)
-                           (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+  (let* ((args (lists-as-intervals
+                (mapcar #'as-interval
+                        (if z
+                            (cdr x)
+                            (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
          (base (first args))
          (power (second args)))
     ;; interval(n,n) with n a whole number is the exponent n: pown
@@ -322,8 +323,9 @@ the form m?r."
 ;; substituted (as + and * do).
 (defun ia-set-op (fn x z)
   "Simplify X, an ∩ or ∪ expression, with the library function FN."
-  (let* ((args (mapcar #'as-interval
-                       (if z (cdr x) (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+  (let* ((args (lists-as-intervals
+                (mapcar #'as-interval
+                        (if z (cdr x) (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
          (a (first args)) (b (second args)))
     (if (and (= (length args) 2) (usable-operand-p a) (usable-operand-p b)
              (or (interval-p a) (interval-p b)))
