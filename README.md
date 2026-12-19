@@ -22,6 +22,9 @@ of Maxima's own functions fail (reported by Barton). With this version,
   `interval_sup` to get the ends.
 - `∩` comes after `+ - * / ^`, so `A + B ∩ C` is `(A + B) ∩ C`. `∪` is new.
 - `-inf` is accepted as an end, and means `minf`.
+- Ends must be real numbers, `inf` or `minf`. `ia(%i,2)` is an error, and so is
+  a named function such as `interval_mid` on `ia(p,q)`. With the operators,
+  `ia(p,q)^2` stays as typed, so that `p` and `q` can be given values later.
 
 ## Files
 
@@ -142,7 +145,7 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 313 checks for the Maxima operators, functions and named intervals, shown as
+- 332 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -204,7 +207,8 @@ values in algebraic expressions (see below).
   numbers as an interval: `[minf,2]*[3,5]` is `ia(minf,10)`. A list on its
   own, a list of any other length, and a list combined with a symbol
   (`x*[1,2]`) stay ordinary Maxima lists. This applies only to
-  arithmetic you type, including variables that hold a list. A line that calls
+  arithmetic you type, including variables that hold a list. `[x,y]` works once
+  `x` and `y` both have values; until then it is an ordinary list. A line that calls
   another function, such as `mean([1,2])` or your own `f([1,2],[3,4])`, gets
   Maxima's ordinary lists, so inside functions write `ia(a,b)`.
   `interval_lists: false` turns it off everywhere.

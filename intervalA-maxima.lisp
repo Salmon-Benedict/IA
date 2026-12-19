@@ -86,16 +86,39 @@ end; it matters only when the result is given as a bigfloat."
       (list '($ia simp) (end-to-max (first interval) 'down)
             (end-to-max (second interval) 'up))))
 
+;;; The named functions need real numbers.  Anything else is an error with a
+;;; message, not a Lisp error from inside the library.
+(defun end-number-p (e)
+  "Is the Maxima value E a real number, inf or minf?"
+  (let ((v (from-max e))) (or (realp v) (and (member v '(inf minf)) t))))
+
+(defun check-ends (name x)
+  "Error unless X is ia(a,b) or [a,b] with numeric ends, or empty."
+  (unless (or (eq x '$emptyset)
+              (and (consp x) (consp (car x)) (member (caar x) '($ia mlist))
+                   (or (equal (cdr x) '($empty))
+                       (and (= (length (cdr x)) 2)
+                            (every #'end-number-p (cdr x))))))
+    (merror "~M: expected an interval whose ends are real numbers, inf or minf; found ~M"
+            name x)))
+
+(defun wrapper-end (x n)
+  "End N (1 or 2) of X for the library; nil if X is empty."
+  (if (or (atom x) (equal (cdr x) '($empty))) nil (from-max (nth n x))))
+
 (defmacro def-wrapper (name fn)
   `(defun ,name (x y)
+     (check-ends ',name x)
+     (check-ends ',name y)
      (with-bigfloat-ends
-       (to-interval (,fn (from-max (second x)) (from-max (third x))
-                         (from-max (second y)) (from-max (third y)))))))
+       (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2)
+                         (wrapper-end y 1) (wrapper-end y 2))))))
 
 (defmacro def-wrapper-unary (name fn)
   `(defun ,name (x)
+     (check-ends ',name x)
      (with-bigfloat-ends
-       (to-interval (,fn (from-max (second x)) (from-max (third x)))))))
+       (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2))))))
 
 ;; The arithmetic uses the tight (IEEE 1788) versions in intervalsC.lisp.
 (def-wrapper $interval_add interval-add-tight)

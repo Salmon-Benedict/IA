@@ -31,9 +31,7 @@ The numerical work is in intervalsC.lisp.
 Intervals with symbols in them, such as ia(a,b), are left alone."
   (and (interval-p x)
        (or (equal (cdr x) '($empty))
-           (every (lambda (e) (let ((v (from-max e)))
-                                (or (numberp v) (member v '(inf minf)))))
-                  (cdr x)))))
+           (and (= (length (cdr x)) 2) (every #'end-number-p (cdr x))))))
 
 (defun as-interval (x)
 "emptyset (while interval_empty_form is emptyset) as the empty interval;
@@ -179,6 +177,19 @@ interval, or the empty interval when FN returns nil."
     (i (interval-pair (as-interval x)))
     ((n k) (list (from-max x)))))
 
+(defun check-arg (name x kind)
+  "Error unless X suits KIND: i an interval, a number or a constant, n a real
+number, k an integer."
+  (ecase kind
+    (i (unless (or (empty-symbol-p x) (numeric-interval-p x)
+                   (end-number-p x) (constant-pair x))
+         (merror "~M: expected an interval whose ends are real numbers, inf or minf; found ~M"
+                 name x)))
+    (n (unless (end-number-p x)
+         (merror "~M: expected a real number; found ~M" name x)))
+    (k (unless (integerp x)
+         (merror "~M: expected an integer; found ~M" name x)))))
+
 (defun ia-value (v)
   "A library value for Maxima: numbers, inf / minf, und for NaN, true /
 false, and keywords (from interval-overlap) as symbols."
@@ -196,6 +207,8 @@ the argument kinds (i, n, k); RESULT is i (interval), ii (two intervals, as a
 list), v (value) or vv (two values, as a list)."
   (let ((vars (loop for nil in kinds collect (gensym))))
     `(defun ,mname ,vars
+       ,@(loop for v in vars for k in kinds
+               collect `(check-arg ',mname ,v ',k))
        (with-bigfloat-ends
          (let ((r (apply #',fn (append ,@(loop for v in vars for k in kinds
                                                collect `(ia-arg ,v ',k))))))
@@ -262,6 +275,9 @@ list), v (value) or vv (two values, as a list)."
 
 (defun $interval_pown_rev (c n &optional (x (list '($ia simp) '$minf '$inf)))
   "x in X with x^n in C, called as interval_pown_rev(C, n) or (C, n, X)."
+  (check-arg '$interval_pown_rev c 'i)
+  (check-arg '$interval_pown_rev n 'k)
+  (check-arg '$interval_pown_rev x 'i)
   (with-bigfloat-ends
     (let* ((cp (interval-pair c)) (xp (interval-pair x))
            (r (interval-pown-rev (first cp) (second cp) n (first xp) (second xp))))
@@ -281,6 +297,7 @@ message."
   "Decimal text for the interval X that, read back by interval_from_text,
 contains X: interval_to_text(X), (X, digits), or (X, digits, uncertain) for
 the form m?r."
+  (check-arg '$interval_to_text x 'i)
   (with-bigfloat-ends
     (let ((p (interval-pair x)))
       (interval-to-text (first p) (second p) :digits digits
@@ -288,6 +305,7 @@ the form m?r."
 
 (defun $interval_to_exact (x)
   "Text that interval_from_exact reads back as exactly X."
+  (check-arg '$interval_to_exact x 'i)
   (with-bigfloat-ends
     (let ((p (interval-pair x)))
       (interval-to-exact (first p) (second p)))))
@@ -300,6 +318,7 @@ the form m?r."
 
 (defun $interval_encode (x)
   "The 16 interchange octets of X (IEEE 754 binary64 low end, then high end)."
+  (check-arg '$interval_encode x 'i)
   (with-bigfloat-ends
     (let ((p (interval-pair x)))
       (cons '(mlist) (interval-encode (first p) (second p))))))

@@ -150,6 +150,14 @@ arithmetic of their own, so a line that calls one is left alone."
     (empty-max)
     (list '($ia simp) (end-to-max a 'down) (end-to-max b 'up))))
 
+(defun never-real-p (x)
+  "Can X never be a real number: text, a list or matrix, or a constant with an
+imaginary part?  A symbol such as p may still become a number."
+  (or (stringp x)
+      (and (consp x) (consp (car x)) (member (caar x) '(mlist $matrix)) t)
+      (and (not (numberp x)) (not ($freeof '$%i x)) ($constantp x)
+           (not (eql 0 ($imagpart x))))))
+
 (defun $ia (&rest args)
 "Typed ia(a,b). Numbers, inf/minf and %pi/%e are checked: a reversed or
 impossible pair, or an end that is true or false, gives the empty interval,
@@ -159,6 +167,9 @@ as typed. ia(x) with one argument is kept as typed (ia(empty) is
 the empty interval); no arguments, or more than two, is an error."
 (when (or (null args) (cddr args))
   (merror "ia: expected ia(a, b), but got ~M arguments" (length args)))
+(dolist (e args)
+  (when (never-real-p e)
+    (merror "ia: the ends must be real numbers, inf or minf; found ~M" e)))
 (with-bigfloat-ends
 (let* ((a (first args)) (b (second args))
        (lo (end-value a 'down)) (hi (end-value b 'up)))
@@ -193,9 +204,7 @@ the empty interval); no arguments, or more than two, is an error."
 symbols as in ia(a,b)."
   (and (interval-p x)
        (or (equal (cdr x) '($empty))
-           (every (lambda (e) (let ((v (from-max e)))
-                                (or (numberp v) (member v '(inf minf)))))
-                  (cdr x)))))
+           (and (= (length (cdr x)) 2) (every #'end-number-p (cdr x))))))
 
 (defun operand-p (e)
 "Is it a numeric interval, a number or a known constant?"
@@ -327,12 +336,12 @@ Pure Claude
       (let ((pp (interval-pair power)))
         (when (and (integerp (first pp)) (eql (first pp) (second pp)))
           (setf power (first pp)))))
-    (cond ((and (interval-p base) (integerp power))
+    (cond ((and (numeric-ends-p base) (integerp power))
            (let* ((pair (interval-pair base))
                   (r (interval-pown (first pair) (second pair) power)))
              (make-interval (first r) (second r))))
-          ((and (interval-p power)
-                (or (interval-p base) (numberp (from-max base))))
+          ((and (numeric-ends-p power)
+                (or (numeric-ends-p base) (numberp (from-max base))))
            (let* ((bp (interval-pair base))
                   (pp (interval-pair power))
                   (r (interval-pow (first bp) (second bp)

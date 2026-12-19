@@ -447,6 +447,41 @@ only a label for whoever reads this file."
 (let ((got (ignore-errors (list (interval-p '(%log %sin)) (from-max '(%log %sin))))))
   (show-row (equal got '(nil (%log %sin))) '("(interval-p '(%log %sin))") got
             '(nil (%log %sin))))
+;;; ends that are not numbers (Barton's report of interval(p,q)^2, 2026-12-19):
+;;; operators leave symbols as typed; named functions, and ends that can never
+;;; be real, are an error with a message
+(defun ccheck (input want)
+  "INPUT must stop with a Maxima error whose message contains WANT.  $error is
+cleared first, so that a Lisp error, which sets no message, does not pass."
+  (setf $error nil)
+  (let* ((expr (mfuncall '$parse_string input))
+         (result (let ((*standard-output* (make-broadcast-stream)))
+                   (meval (list '($errcatch) expr))))
+         (message (and (stringp (second $error)) (second $error)))
+         (ok (and (null (cdr result)) message (search want message))))
+    (show-row ok (list input) (if ok (format nil "error: ~A" want) message)
+              (format nil "error: ~A" want))))
+(fresh)
+(mcheck "symbols ^2"      "ia(p,q)^2;"                       "ia(p,q)^2")
+(mcheck "symbols ^ia"     "ia(p,q)^ia(2,2);"                 "ia(p,q)^2")
+(mcheck "one end ^2"      "ia(5)^2;"                         "ia(5)^2")
+(mcheck "symbols then numbers" "subst([p=1,q=2], ia(p,q)^2);" "ia(1,4)")
+(ccheck "interval_mid(ia(p,q))"          "real numbers")
+(ccheck "interval_add(ia(p,q),ia(1,2))"  "real numbers")
+(ccheck "interval_add(ia(1,2),5)"        "real numbers")
+(ccheck "interval_sqr(ia(p,q))"          "real numbers")
+(ccheck "interval_member(p,ia(1,2))"     "real number")
+(ccheck "interval_pown(ia(1,2),1/2)"     "integer")
+(ccheck "interval_to_text(ia(p,q))"      "real numbers")
+(ccheck "ia(%i,2)"                       "real numbers")
+(ccheck "ia(1,2+3*%i)"                   "real numbers")
+(ccheck "ia([1,2],3)"                    "real numbers")
+;;; [x,y] is an interval once x and y have values, and a list before that
+(mcheck "list unset"      '("kill(va,vb)$" "[va,vb]*[3,4];")      "[3*va,4*vb]")
+(mcheck "list half set"   '("va: 1$" "[va,vb]*[3,4];")            "[3,4*vb]")
+(mcheck "list set"        '("vb: 2$" "[va,vb]*[3,4];")            "ia(3,8)")
+(mcheck "ia set"          "ia(va,vb)*ia(3,4);"                    "ia(3,8)")
+(mcheck "list unset again" '("kill(va,vb)$" "[va,vb]*[3,4];")     "[3*va,4*vb]")
 (mcheck "pow tight inf"   "ia(2,3)^ia(1,inf);"   "ia(2,inf)")
 
 ;;; x: ia(1,3) is a named range, like setrange (2026-12-18)
