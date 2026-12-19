@@ -11,16 +11,31 @@ Starter skeleton written by Claude (an AI).
 
 (defvar *ranges* nil)
 
+(defun end-value (x dir)
+"One end typed by the user, for the library: a number, inf / minf, or for %pi
+and %e the double on the outside of their enclosure (DIR down for a low end,
+up for a high end)."
+  (let ((c (constant-pair x)))
+    (if c
+        (if (eq dir 'down) (first c) (second c))
+        (from-max x))))
+
 (defun $setrange (v lo hi)
 "Side effect: the new item stays in the list.
 Returns: '$done"
 
   (with-bigfloat-ends
-  (let ((result (interval-from-nums (from-max lo) (from-max hi))))
+  (let ((result (interval-from-nums (end-value lo 'down) (end-value hi 'up))))
   (cond ((null result) nil)
   (t (push (list '(mequal simp) v 
     (make-interval (first result) (second result))) *ranges*)
      '$done)))))
+
+(defun $unsetrange (v)
+"Remove the named range of v, so that v is an ordinary symbol again.
+Returns: '$done"
+  (setf *ranges* (remove v *ranges* :key #'second))
+  '$done)
 
 (defun $ival (e)
  "e: an expression that may contain intervals as variables
@@ -56,15 +71,25 @@ Returns: '$done"
     (empty-max)
     (list '($interval simp) (end-to-max a 'down) (end-to-max b 'up))))
 
-(defun $interval (a &optional (b nil b-given))
-"Typed interval(a,b). Numbers and inf/minf are checked: a reversed or
-impossible pair gives the empty interval, with a message (1788
-UndefinedOperation). Anything else, such as interval(a,b) with symbols, is
-left as typed."
+(defun $interval (&rest args)
+"Typed interval(a,b). Numbers, inf/minf and %pi/%e are checked: a reversed or
+impossible pair, or an end that is true or false, gives the empty interval,
+with a message (1788 UndefinedOperation). %pi and %e ends become the double
+just outside them. Anything else, such as interval(a,b) with symbols, is left
+as typed. interval(x) with one argument is kept as typed (interval(empty) is
+the empty interval); no arguments, or more than two, is an error."
+(when (or (null args) (cddr args))
+  (merror "interval: expected interval(a, b), but got ~M arguments" (length args)))
 (with-bigfloat-ends
-(let ((lo (from-max a)) (hi (from-max b)))
-  (flet ((end-p (v) (or (numberp v) (member v '(inf minf)))))
-    (cond ((not b-given) (list '($interval simp) a))   ; interval(empty)
+(let* ((a (first args)) (b (second args))
+       (lo (end-value a 'down)) (hi (end-value b 'up)))
+  (flet ((end-p (v) (or (numberp v) (member v '(inf minf))))
+         (boolean-p (v) (member v '(t nil))))
+    (cond ((null (rest args)) (list '($interval simp) a))   ; interval(empty)
+          ((or (boolean-p a) (boolean-p b))
+           (signal 'undefined-operation :operation "interval"
+                   :detail "an end is true or false, not a number")
+           (empty-max))
           ((and (end-p lo) (end-p hi))
            (let ((result (interval-from-nums lo hi)))
              (if result (make-interval lo hi) (empty-max))))

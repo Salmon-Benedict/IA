@@ -1934,14 +1934,14 @@ minf, lo <= hi."
 signalling UndefinedOperation."
   (if (valid-ends-p lo hi)
       (list lo hi)
-      (raise-interval-exception 'undefined-operation "numsToInterval" (format nil "ends ~a, ~a" lo hi))))
+      (raise-interval-exception 'undefined-operation "numsToInterval" (format nil "ends ~(~a~), ~(~a~)" lo hi))))
 
 (defun d-interval-from-nums (lo hi)
   "1788 numsToInterval, decorated: com / dac, or NaI for invalid ends,
 signalling UndefinedOperation."
   (if (valid-ends-p lo hi)
       (new-dec lo hi)
-      (progn (raise-interval-exception 'undefined-operation "numsToInterval" (format nil "ends ~a, ~a" lo hi))
+      (progn (raise-interval-exception 'undefined-operation "numsToInterval" (format nil "ends ~(~a~), ~(~a~)" lo hi))
              (nai))))
 
 ;;; Decorated operations

@@ -35,6 +35,11 @@ Intervals with symbols in them, such as interval(a,b), are left alone."
                                 (or (numberp v) (member v '(inf minf)))))
                   (cdr x)))))
 
+(defun as-interval (x)
+"emptyset (while interval_empty_form is emptyset) as the empty interval;
+anything else unchanged."
+  (if (empty-symbol-p x) (list '($interval simp) '$empty) x))
+
 (defun usable-operand-p (x)
 "A numeric interval, a number, or a known constant."
   (or (numeric-interval-p x) (numberp (from-max x)) (constant-pair x)))
@@ -56,9 +61,10 @@ interval, or the empty interval when FN returns nil."
        (setf (get ',op 'ia-original-operators) (get ',op 'operators)))
      (defun ,name (x w z)
        (with-bigfloat-ends
-       (let* ((args (if z
-                        (cdr x)
-                        (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
+       (let* ((args (mapcar #'as-interval
+                            (if z
+                                (cdr x)
+                                (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
               (arg (first args)))
          (cond ((and args (null (rest args)) (numeric-interval-p arg))
                 (apply-interval-fn #',fn arg))
@@ -96,9 +102,10 @@ interval, or the empty interval when FN returns nil."
        (setf (get ',op 'ia-original-operators) (get ',op 'operators)))
      (defun ,name (x w z)
        (with-bigfloat-ends
-       (let ((args (if z
-                       (cdr x)
-                       (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+       (let ((args (mapcar #'as-interval
+                           (if z
+                               (cdr x)
+                               (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
          (if (and args (some #'interval-p args) (every #'usable-operand-p args)
                   ,(if arity `(= (length args) ,arity) t))
              (let ((r (reduce (lambda (p q) (funcall #',fn (first p) (second p)
@@ -127,9 +134,10 @@ interval, or the empty interval when FN returns nil."
 - Anything else, such as interval(1,2)^x or interval(a,b)^2, stays as typed.
 "
   (with-bigfloat-ends
-  (let* ((args (if z
-                   (cdr x)
-                   (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
+  (let* ((args (mapcar #'as-interval
+                       (if z
+                           (cdr x)
+                           (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
          (base (first args))
          (power (second args)))
     ;; interval(n,n) with n a whole number is the exponent n: pown
@@ -151,7 +159,7 @@ interval, or the empty interval when FN returns nil."
              (make-interval (first r) (second r))))
           ;; whole-number power of a numeric interval: interval-pown
           ((and (numeric-interval-p base) (integerp power))
-           (ia-expt x w z))
+           (ia-expt (list (car x) base power) w t))
           (t (simpexpt x w z))))))
 
 (setf (get 'mexpt 'operators) 'ia-expt-2)
@@ -167,7 +175,7 @@ interval, or the empty interval when FN returns nil."
 (defun ia-arg (x kind)
   "One argument for a library call, as a list of Lisp values."
   (ecase kind
-    (i (interval-pair x))
+    (i (interval-pair (as-interval x)))
     ((n k) (list (from-max x)))))
 
 (defun ia-value (v)
@@ -300,3 +308,24 @@ the form m?r."
   (with-bigfloat-ends
     (let ((r (interval-decode (rest octets))))
       (make-interval (first r) (second r)))))
+
+;; X ∩ Y: the intersection of two intervals (or numbers) as an infix
+;; operator.  Anything else, such as x ∩ y with symbols, is left as typed.
+(meval '(($infix) "∩"))
+
+;; A simplifier, not a function, so that it also acts after named ranges are
+;; substituted (as + and * do).
+(defun ia-intersect (x w z)
+  (declare (ignore w))
+  (let* ((args (mapcar #'as-interval
+                       (if z (cdr x) (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+         (a (first args)) (b (second args)))
+    (if (and (= (length args) 2) (usable-operand-p a) (usable-operand-p b)
+             (or (interval-p a) (interval-p b)))
+        (with-bigfloat-ends
+          (let* ((p (interval-pair a)) (q (interval-pair b))
+                 (r (interval-intersect (first p) (second p) (first q) (second q))))
+            (make-interval (first r) (second r))))
+        (cons '(|$∩| simp) args))))
+
+(setf (get '|$∩| 'operators) 'ia-intersect)
