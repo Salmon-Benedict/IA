@@ -17,7 +17,7 @@ You may consider it an "On the road to. . .IEEE 1788."
 - `itl-1788.lisp`: runs the whole ITF1788 suite on `intervalsC.lisp`
 - `json-1788.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
 - `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
-- `intervalsC-tests.lisp`: tests for `intervalsC.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding)
+- `intervalsC-tests.lisp`: tests for `intervalsC.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
 
 ## Use
 
@@ -127,8 +127,7 @@ values in algebraic expressions (see below).
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
 
-- The whole ITF1788 suite on `intervalsC.lisp`, and 30 checks of its text and
-  encoding functions (`sbcl --script intervalsC-tests.lisp`): see "IEEE 1788
+- The whole ITF1788 suite on `intervalsC.lisp`, and 64 further checks (`sbcl --script intervalsC-tests.lisp`): see "IEEE 1788
   functions" below.
 
 **Operator support**
@@ -409,6 +408,39 @@ missing the true value, the hull of two empty intervals (now `nil`), and the
 missing docstrings of `def-interval-op` functions. Each has a check in
 `IA-tests.lisp` or `ops-tests.lisp`.
 
+A line-by-line review of `intervalsC.lisp` (2026-12-18) found and fixed more,
+each with a check in `intervalsC-tests.lisp`. The serious ones:
+
+- `interval-sin-rev` and `interval-cos-rev` could miss solutions for very
+  large x (seen from about 10^26 up), giving the empty interval.
+- `interval-pow-rev1` could do the same for exact ends far below the smallest
+  double.
+- `exact-to-interval` rounded the high end down for a hexadecimal number with
+  more digits than a double holds, and accepted reversed ends.
+- `interval-decode` accepted NaN, reversed ends and unknown decorations.
+- `interval-tan` gave a Lisp error for an exact end within about 10^-27 of a
+  pole.
+
+The others were results one double too wide (some exact powers and square
+roots), 0 counted as a solution where it is only approached (`pownRev`,
+`mulRev`), invalid text accepted, and slowness (`powRev1` with a point
+exponent took 45 seconds).
+
+**What remains** (after the review of 2026-12-18)
+
+- A second reader: Claude wrote most of `intervalsC.lisp` and also reviewed it.
+- The interchange encoding is not checked against the text of IEEE 1788
+  (clause 14): the decoration byte values, and how NaI is encoded, are from
+  memory.
+- The numeric and comparison functions (`interval-mid`, `interval-subset-p`,
+  ...) do not check for reversed ends.
+- Reverse trigonometric operations are slow for extreme x: `interval-tan-rev`
+  near 10^300 takes about 15 seconds.
+- For an exact argument far smaller than any double, such as exp(10^-2000), an
+  end can be one double too wide (it still contains the true value).
+- A float infinity is understood only by `interval-from-nums`; use `inf` and
+  `minf` elsewhere.
+
 ## To do
 
 ### Next up, in priority order
@@ -418,9 +450,9 @@ missing docstrings of `def-interval-op` functions. Each has a check in
    (done, with double-precision bracketing and exact results for perfect
    powers); ~~enclosures for `%pi`, `%e`~~ (done); ~~`sqrt`, `abs`, `exp`, `log`~~
    (done); ~~`sin`, `cos`, `tan`~~ (done); ~~`asin`, `acos`, `atan`, the
-   hyperbolic functions~~ (done). Still to do: a review of the
-   `intervalsC.lisp` code (written by Claude; checked against mpmath and
-   ITF1788, not yet read line by line). ~~∩ (intersection) operator~~ (done).
+   hyperbolic functions~~ (done). The `intervalsC.lisp` code
+   (written by Claude) is checked against mpmath, MPFR and ITF1788, and was
+   read line by line by Claude on 2026-12-18; nobody else has reviewed it yet. ~~∩ (intersection) operator~~ (done).
 2. [x] Overflow in the core library: very large float results give `inf` or
    `minf` (since the migration, 2026-12-18).
 3. [x] `unsetrange`: a way to remove a named range (`kill(x)` does not).
