@@ -6,8 +6,7 @@ Run from this directory:
   sbcl --noinform --non-interactive --load IA-tests.lisp
 |#
 
-;(load "intervals.lsp")
-(load (merge-pathnames "intervals.lsp" *load-truename*))
+(load (merge-pathnames "intervalsC.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
 
 (defun check (name got want)
   (format t "~A: ~A ~A~%" name (if (equal got want) "ok  " "FAIL") got))
@@ -86,19 +85,17 @@ Run from this directory:
 (check "hull [minf,0],[1,2]"   (interval-hull 'minf 0 1 2)          '(minf 2))
 (check "hull [1,inf],[0,2]"    (interval-hull 1 'inf 0 2)           '(0 inf))
 
-;;; rounding: the helpers
-(check "down 0.1d0"    (< (round-down 0.1d0) 0.1d0)  t)
-(check "up 0.1d0"      (> (round-up 0.1d0) 0.1d0)    t)
-(check "down -2d0"     (< (round-down -2d0) -2d0)    t)
-(check "up -2d0"       (> (round-up -2d0) -2d0)      t)
-(check "down single"   (< (round-down 0.1) 0.1)      t)
-(check "up single"     (> (round-up 0.1) 0.1)        t)
-(check "down 0d0"      (< (round-down 0d0) 0d0)      t)
-(check "up 0d0"        (> (round-up 0d0) 0d0)        t)
-(check "down exact"    (round-down 1/3)              1/3)
-(check "up exact"      (round-up 0)                  0)
-(check "down minf"     (round-down 'minf)            'minf)
-(check "up inf"        (round-up 'inf)               'inf)
+;;; rounding (since the migration to intervalsC.lisp, 2026-12-18): ends are
+;;; computed exactly and rounded outward once, to the nearest doubles
+(check "exact double sum"  (interval-add 0.5d0 0.5d0 0.25d0 0.25d0) '(0.75d0 0.75d0))
+(check "ratios stay exact" (interval-add 1/3 1/3 1/3 1/3)           '(2/3 2/3))
+(check "inexact sum: neighbouring doubles"
+       (let* ((r (interval-add 0.1d0 0.1d0 0.2d0 0.2d0))
+              (x (+ (rational 0.1d0) (rational 0.2d0))))
+         (list (= (rational (first r)) (rational (rat-double x 'down)))
+               (= (rational (second r)) (rational (rat-double x 'up)))))
+       '(t t))
+(check "single floats give doubles" (interval-add 0.5 0.5 0.25 0.25) '(0.75d0 0.75d0))
 
 ;;; rounding: results must contain the exact answer
 (check "add contains"
@@ -116,25 +113,27 @@ Run from this directory:
 (check "recip [0.0,2d0] upper"  (second (interval-recip 0d0 2d0))       'inf)
 (check "recip [-2d0,0.0] lower" (first (interval-recip -2d0 0d0))       'minf)
 (check "recip [0.0,0.0]"        (interval-recip 0d0 0d0)                nil)
-(check "mult 0.0*inf"           (second (interval-mult 0d0 0d0 1 'inf)) 0)
+(check "mult 0.0*inf"           (second (interval-mult 0d0 0d0 1 'inf)) 0d0) ; float in, double out
 
-;;; tiny floats must still be widened
-(check "down 1d-320"   (< (round-down 1d-320) 1d-320)    t)
-(check "up 1d-320"     (> (round-up 1d-320) 1d-320)      t)
-(check "down -1d-320"  (< (round-down -1d-320) -1d-320)  t)
-(check "up tiny single" (> (round-up 1.0e-44) 1.0e-44)   t)
-
-;;; tightness: a margin that is too wide still contains, so test its size
-(check "margin 1d0 small"  (< (widen-by 1d0) 1d-15)      t)
-(check "margin 1.0 small"  (< (widen-by 1.0) 1.0e-6)     t)
-(check "add 1d0 1d0 tight"
-       (let ((r (interval-add 1d0 1d0 1d0 1d0)))
-         (< (- (second r) (first r)) 1d-14))
+;;; tiny (subnormal) floats are rounded outward too
+(check "subnormal product contains"
+       (let ((r (interval-mult 1d-320 1d-320 0.3d0 0.3d0))
+             (x (* (rational 1d-320) (rational 0.3d0))))
+         (and (<= (rational (first r)) x) (<= x (rational (second r)))))
        t)
+(check "subnormal product stays >= 0"
+       (>= (first (interval-mult 1d-320 1d-320 0.3d0 0.3d0)) 0) t)
+
+;;; tightness: an exact float answer is not widened at all
+(check "add 1d0 1d0 tight" (interval-add 1d0 1d0 1d0 1d0) '(2d0 2d0))
 
 ;;; overflow at the largest double
-(check "up max"        (round-up most-positive-double-float)         'inf)
-(check "down -max"     (round-down (- most-positive-double-float))   'minf)
+(check "mult past max"
+       (interval-mult most-positive-double-float most-positive-double-float 2d0 2d0)
+       (list most-positive-double-float 'inf))
+(check "mult past -max"
+       (first (interval-mult (- most-positive-double-float) 1d0 2d0 2d0))
+       'minf)
 (check "add past max"
        (second (interval-add 1d0 most-positive-double-float 3d0 4d0))
        'inf)
@@ -150,7 +149,7 @@ Run from this directory:
 ;;; hull with empty, and the half-empty guard
 (check "hull empty first"  (interval-hull nil nil 1 2)     '(1 2))
 (check "hull empty second" (interval-hull 1 2 nil nil)     '(1 2))
-(check "hull both empty"   (interval-hull nil nil nil nil) '(nil nil))
+(check "hull both empty"   (interval-hull nil nil nil nil) nil)   ; was (nil nil)
 (check "hull half empty"   (interval-hull 1 nil 3 4)   nil)
 (check "hull reversed"     (interval-hull 2 1 5 6)     nil)
 (check "hull bad second"   (interval-hull 1 2 6 5)     nil)
@@ -172,13 +171,21 @@ Run from this directory:
 (check "bad half empty lo" (bad-interval-p nil 5)        t)
 (check "bad half empty hi" (bad-interval-p 5 nil)        t)
 
-;;; overflow at the largest single float
-(check "up max single"
-       (handler-case (round-up most-positive-single-float) (error () :overflow))
-       'inf)
-(check "down -max single"
-       (handler-case (round-down (- most-positive-single-float)) (error () :overflow))
-       'minf)
+;;; the largest single float: results are doubles, so no overflow
+(check "max single doubled"
+       (interval-mult most-positive-single-float most-positive-single-float 2.0 2.0)
+       (let ((x (* 2 (rational most-positive-single-float)))) (list (cl:float x 1d0) (cl:float x 1d0))))
+
+;;; the known errors from the 2026-12-17 review, fixed by the migration
+(check "float 0 with inf, even power" (interval-expt 0.0d0 'inf 2) '(0d0 inf))
+(check "square of [0.0,3.0] not below 0" (interval-expt 0.0d0 3.0d0 2) '(0d0 9d0))
+(check "mixed ratio and float contains the true sum"
+       (let ((r (interval-add 1/3 1/3 -0.3333333333333333d0 -0.3333333333333333d0))
+             (x (+ 1/3 (rational -0.3333333333333333d0))))
+         (and (<= (rational (first r)) x) (<= x (rational (second r))) (plusp (first r))))
+       t)
+(check "def-interval-op keeps the docstring"
+       (stringp (documentation 'interval-add 'function)) t)
 
 ;;; constructor: nums-to-interval
 (defun quiet-make (lo hi)          ; hide the warning text during checks

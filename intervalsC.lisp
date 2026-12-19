@@ -1,21 +1,24 @@
-;;;; intervalsC.lisp -- IEEE 1788 interval functions for the interval library.
-;;;; Written by Claude (an AI).
+;;;; intervalsC.lisp -- the interval library: Stewart Breier's core library
+;;;; (section 0, migrated from intervals.lsp and corrected) and the IEEE 1788
+;;;; interval functions.  Sections 1 to 6 written by Claude (an AI).
 ;;;;
 ;;;; Contents, in order:
+;;;;   0. the core library: constructors, + - * /, powers, hull, intersection,
+;;;;      bigfloat conversion (from intervals.lsp and lisp-h.lsp)
 ;;;;   1. rigorous evaluation at a point: exp, log, sin, cos, tan, atan, pi,
 ;;;;      and the functions built on them, rounded to the nearest doubles
 ;;;;   2. enclosures of the constants pi and e
 ;;;;   3. tight X^Y: integer-root, expt-i-tight, interval-interval-tight,
 ;;;;      interval-expt-frac
 ;;;;   4. the IEEE 1788 interval functions (see the list at section 4)
+;;;;   5. decorations, exceptions, numsToInterval and textToInterval
+;;;;   6. formats: interval to text, exact text, interchange encoding
 ;;;;
-;;;; Load with  (load "intervalsC.lisp")  or  sbcl --script intervalsC.lisp.
-;;;; It loads lisp-h.lsp and intervals.lsp from its own folder, unless the
-;;;; library is already loaded (inside Maxima, intervalA-maxima-2.lisp loads
-;;;; this file after the library).  Maxima's package has its own float, exp,
-;;;; tan and gcd, so those are written cl:float, cl:gcd, and so on.
+;;;; Load with  (load "intervalsC.lisp").  It needs no other file.  Inside
+;;;; Maxima, intervalA-maxima.lisp loads it.  Maxima's package has its own
+;;;; float, exp, tan and gcd, so those are written cl:float, cl:gcd, and so on.
 ;;;;
-;;;; Conventions (same as intervals.lsp)
+;;;; Conventions (from intervals.lsp)
 ;;;;   An interval goes in as two arguments, lo hi, and comes back as the list
 ;;;;   (lo hi).  The empty interval is nil.  Endpoints may be integers, ratios,
 ;;;;   floats, or the symbols inf / minf.  Exact rational endpoints stay exact
@@ -35,10 +38,273 @@
 ;;;; is the whole line if a pole is inside, and the rule that an infinite end
 ;;;; gives [-1,1] for sin/cos.
 
-;; Skip these when the library is already loaded (inside Maxima it is).
-(unless (fboundp 'interval-expt)
-  (load (merge-pathnames "lisp-h.lsp" *load-truename*))
-  (load (merge-pathnames "intervals.lsp" *load-truename*)))
+;;; ------------------------------------------------------------------
+;;; 0. The core library
+;;; ------------------------------------------------------------------
+;;; Migrated on 2026-12-18 from Stewart Breier's intervals.lsp and lisp-h.lsp:
+;;; his design, names and most of his code, corrected here.  Those two files
+;;; stay in the repository as he wrote them, but the program now loads this
+;;; file instead.  The corrections:
+;;; - Rounding.  Ends are computed exactly (a float is the rational it
+;;;   equals) and rounded outward once, to the nearest double on the outside
+;;;   (round-pair, section 4).  This replaces widen, round-up, round-down and
+;;;   widen-by, which moved a float result out by |x| * 2 eps after the float
+;;;   operation.  That could miss the true value when floats and ratios were
+;;;   mixed, pushed a square of [0.0, 3.0] below 0, and gave a Lisp error past
+;;;   the largest double.  Results are now the tightest doubles, and a float
+;;;   result too large for a double is inf.
+;;; - interval-expt is the 1788 pown (interval-pown, section 4), which also
+;;;   covers what expt-minus did; this fixes the Lisp error for a float zero
+;;;   end with an infinite end.
+;;; - interval-interval keeps its rules, and uses the tight interval-pow for
+;;;   the exp(Y log X) case.
+;;; - interval-hull of two empty intervals is nil (it was (nil nil)).
+;;; - def-interval-op keeps a docstring.
+;;; - nums-to-interval signals UndefinedOperation (section 5) in place of
+;;;   printing a message.
+
+(defun inf-p (&rest n)
+  "Returns T if any argument in n is 'inf or 'minf.
+n: the values to check."
+  (if (some (lambda (x) (or (eq x 'inf) (eq x 'minf))) n)
+      t
+      nil))
+
+(defun zero-p (n)
+  "Replaces zerop, because zerop and equal error on 'inf 'minf."
+  (and (numberp n) (zerop n)))
+
+(defun bad-interval-p (lo hi)
+  "True if exactly one end is nil, lo is 'inf, hi is 'minf,
+  or they are reversed."
+  (cond ((not (eq (null lo) (null hi))) t)
+        ((or (eq lo 'inf) (eq hi 'minf)) t)
+        ((and (numberp lo) (numberp hi) (> lo hi)) t)
+        (t nil)))
+
+(defmacro def-interval-op (name args &body body)
+  "Like defun, but returns nil if any argument is nil, or any pair of
+arguments (lo hi) is not an interval.  A docstring, if the body starts with
+one, is kept as the function's docstring."
+  (let* ((doc (and (stringp (first body)) (rest body) (first body)))
+         (body (if doc (rest body) body)))
+    `(defun ,name ,args
+       ,@(when doc (list doc))
+       (unless (or (some #'null (list ,@args))
+                   (loop for (lo hi) on (list ,@args) by #'cddr
+                         thereis (bad-interval-p lo hi)))
+         ,@body))))
+
+;;; Constructors
+
+(defun nums-to-interval (lo hi)
+  "(lo hi), or nil (empty) for invalid ends, signalling UndefinedOperation.
+The same as the 1788 interval-from-nums (section 5)."
+  (interval-from-nums lo hi))
+
+;;; Bigfloats (Maxima's form: ((bigfloat simp precision) mantissa exponent))
+
+(defun bigfloat-p (x)
+  (and (consp x) (eq (caar x) 'bigfloat)))
+
+(defun bigfloat-way-in (bf)
+  "The exact rational value of a bigfloat coming in from Maxima."
+  (let ((mantissa (second bf)) (exponent (third bf))
+        (precision (third (first bf))))
+    (* mantissa (expt 2 (- exponent precision)))))
+
+(defun bigfloat-way-out (q &optional (dr 'up) (precision 56))
+  "The bigfloat for the rational Q going out to Maxima, rounded up (DR 'up,
+the default) or down, with PRECISION bits."
+  (if (zero-p q) (return-from bigfloat-way-out
+                   (list (list 'bigfloat 'simp precision) 0 0)))
+  (let ((e (- (integer-length (numerator (abs q))) (integer-length (denominator q)))))
+    ;; estimate e
+    (if (>= (abs q) (expt 2 e)) (incf e))
+    (let ((mantissa (* q (expt 2 (- precision e)))))
+      ;; estimate mantissa
+      (if (equal dr 'up) (setf mantissa (ceiling mantissa))
+          (setf mantissa (floor mantissa)))
+      ;; exactly 2^precision
+      (when (= (abs mantissa) (expt 2 precision))
+        (setf mantissa (/ mantissa 2)) (incf e))
+      (list (list 'bigfloat 'simp precision) mantissa e))))
+
+;;; Handling +/- infinity for min/max
+
+(defun max-i (a b)
+  (cond ((eq a 'minf) b)
+        ((eq b 'minf) a)
+        ((member 'inf (list a b)) 'inf)
+        ((> a b) a)
+        (t b)))
+
+(defun min-i (a b)
+  (cond ((eq a 'inf) b)
+        ((eq b 'inf) a)
+        ((member 'minf (list a b)) 'minf)
+        ((< a b) a)
+        (t b)))
+
+;;; Interval exponents
+
+(defun interval-expt (n1 n2 e)
+  "[n1,n2]^e for an integer e: the 1788 pown (interval-pown, section 4).
+e = 0 gives [1,1]; a negative e is the reciprocal of the positive power."
+  (interval-pown n1 n2 e))
+
+(def-interval-op interval-sqr (n1 n2)
+  "[n1,n2]^2, tight."
+  (interval-expt n1 n2 2))
+
+(defun expt-i (x y)
+  "x^y at a corner of interval-interval, for x >= 0.
+x, y: numbers, or 'inf / 'minf. Infinite values are read as limits:
+- x = inf:  inf for y > 0 or inf, 1 for y = 0, 0 for y < 0 or minf.
+- x = 0:    0 for y > 0 or inf, 1 for y = 0, inf for y < 0 or minf.
+- y = inf:  0 if x < 1, 1 if x = 1, inf if x > 1.
+- y = minf: the reverse of y = inf.
+- Otherwise (expt x y)."
+  (cond
+    ((eq x 'inf)
+     (cond ((eq y 'inf) 'inf)
+           ((eq y 'minf) 0)
+           ((plusp y) 'inf)
+           ((zerop y) 1)
+           (t 0)))
+    ((zerop x)
+     (cond ((eq y 'inf) 0)
+           ((eq y 'minf) 'inf)
+           ((plusp y) 0)
+           ((zerop y) 1)
+           (t 'inf)))
+    ((eq y 'inf)
+     (cond ((< x 1) 0)
+           ((= x 1) 1)
+           (t 'inf)))
+    ((eq y 'minf)
+     (cond ((< x 1) 'inf)
+           ((= x 1) 1)
+           (t 0)))
+    (t (expt x y))))
+
+(def-interval-op interval-interval (a b c d)
+  "X^Y = { x^y : x in X, y in Y }, [lo hi] from the set.
+A whole-number point exponent is pown (so a negative base works there); a
+base below 0 is otherwise empty, and one crossing 0 is clipped to start at 0;
+{0}^y is 0 for y > 0, and 0^0, 0^negative are undefined."
+  (cond ((and (integerp c) (eql c d))
+         (interval-expt a b c))                 ; point exponent
+        ((and (numberp b) (minusp b)) nil)      ; negative base
+        ;; base crossing / clip 0
+        ((or (eq a 'minf) (minusp a)) (interval-interval 0 b c d))
+        ((and (zero-p a) (zero-p b))
+         (if (or (eq d 'inf) (plusp d)) (list 0 0) nil))
+        ((and (rationalp a) (rationalp b) (integerp c) (integerp d))
+         (let ((powers (loop for x in (list a b)
+                             append (loop for y in (list c d)
+                                          collect (expt-i x y)))))
+           (list (reduce #'min-i powers) (reduce #'max-i powers))))
+        (t (interval-pow a b c d))))            ; tight (section 4)
+
+;;; Interval arithmetic: + - * /
+
+(defun add-infinity (a b)
+  (cond ((member 'minf (list a b)) 'minf)
+        ((member 'inf (list a b)) 'inf)
+        (t (+ a b))))
+
+(def-interval-op interval-add (a b c d)
+  "[a,b] + [c,d], computed exactly, then rounded outward once (tightest)."
+  (round-pair (add-infinity (ex a) (ex c)) (add-infinity (ex b) (ex d))
+              (fl-p a b c d)))
+
+(defun flip-sign (a)
+  (cond ((eq a 'inf) 'minf)
+        ((eq a 'minf) 'inf)
+        (t (- a))))
+
+(def-interval-op interval-sub (a b c d)
+  "[a,b] - [c,d] = [a,b] + [-d,-c]."
+  (interval-add a b (flip-sign d) (flip-sign c)))
+
+(defun sign-of (x)
+  (cond ((eq x 'inf) 1)
+        ((eq x 'minf) -1)
+        ((minusp x) -1)
+        (t 1)))
+
+(defun mult-infinity (a b)
+  "If at least one member of (a b) is 'inf or 'minf, returns
+a product: 0, 'inf, or 'minf. Otherwise, it returns the
+numerical product i.e. (3 4) -> 12"
+  (cond
+    ((or (null a) (null b)) nil)
+    ((or (zero-p a) (zero-p b)) 0)
+    ((or (member a '(inf minf)) (member b '(inf minf)))
+     (if (= (sign-of a) (sign-of b)) 'inf 'minf))
+    (t (* a b))))
+
+(def-interval-op interval-mult (a b c d)
+  "[a,b] * [c,d]: the min and max of a*c, a*d, b*c and b*d (0 * inf = 0),
+computed exactly, then rounded outward once (tightest)."
+  (let* ((fl (fl-p a b c d))
+         (a (ex a)) (b (ex b)) (c (ex c)) (d (ex d))
+         (r1 (mult-infinity a c))
+         (r2 (mult-infinity a d))
+         (r3 (mult-infinity b c))
+         (r4 (mult-infinity b d))
+         (list-i (list r1 r2 r3 r4))       ; min / max won't work on 'inf & 'minf
+         (list-r (remove 'inf (remove 'minf list-i))))
+    (cond ((and (member 'inf list-i) (member 'minf list-i))
+           (list 'minf 'inf))
+          ((member 'inf list-i) (round-pair (apply #'min list-r) 'inf fl))
+          ((member 'minf list-i) (round-pair 'minf (apply #'max list-r) fl))
+          (t (round-pair (apply #'min list-r) (apply #'max list-r) fl)))))
+
+(defun inf-recip (q)
+  "Returns the reciprocal of q, 0 if +- infinity."
+  (if (member q '(inf minf)) 0 (/ 1 q)))
+
+(def-interval-op interval-recip (c d)
+  "1/[c,d] as one interval: [minf,inf] if 0 is inside, nil for [0,0];
+exact, then rounded outward once."
+  (let ((fl (fl-p c d)) (c (ex c)) (d (ex d)))
+    (cond
+      ((and (zero-p c) (zero-p d)) nil)
+      ((zero-p c) (round-pair (inf-recip d) 'inf fl))
+      ((zero-p d) (round-pair 'minf (inf-recip c) fl))
+      ((and (= (sign-of c) -1) (= (sign-of d) 1)) (list 'minf 'inf)) ; 0 inside
+      (t (round-pair (inf-recip d) (inf-recip c) fl)))))             ; 0 outside
+
+(def-interval-op interval-div (a b c d)
+  "[a,b] / [c,d] = [a,b] * 1/[c,d], with both steps exact and one outward
+rounding at the end (so the result is the tightest)."
+  (let ((recip (interval-recip (ex c) (ex d))))
+    (if (null recip)
+        nil
+        (let ((m (interval-mult (ex a) (ex b) (first recip) (second recip))))
+          (round-pair (first m) (second m) (fl-p a b c d))))))
+
+(defun interval-hull (a b c d)
+  "Returns the smaller of a c and the larger of b d;
+considering 'inf & 'minf.  Empty with empty is empty (nil)."
+  (cond
+    ((bad-interval-p a b) nil)
+    ((bad-interval-p c d) nil)
+    ((and (null a) (null c)) nil)
+    ((null a) (list c d))
+    ((null c) (list a b))
+    (t (list (min-i a c) (max-i b d)))))
+
+(def-interval-op interval-intersect (a b c d)
+  (let ((lb (max-i a c)) (ub (min-i b d)))
+    (cond ((eq lb 'inf) nil)
+          ((eq ub 'minf) nil)
+          ((eq lb 'minf) (list lb ub))
+          ((eq ub 'inf) (list lb ub))
+          ((> lb ub) nil)
+          (t (list lb ub)))))
 
 ;;; ------------------------------------------------------------------
 ;;; 1. Rigorous evaluation at a point, rounded outward to doubles
@@ -1151,26 +1417,25 @@ extremes at corners (a corner at the origin is left out)."
 (def-interval-op interval-max (a b c d)
   (list (xmax a c) (xmax b d)))
 
-;;; Tight + - * / (single outward rounding of the exact result)
+;;; Tight + - * /.  Since the migration (section 0) the library's own
+;;; functions are tight, so these names call them; they are kept because the
+;;; Maxima interface and itl-1788.lisp use them.
 
+(defun interval-add-tight (a b c d) (interval-add a b c d))
+(defun interval-sub-tight (a b c d) (interval-sub a b c d))
+(defun interval-mult-tight (a b c d) (interval-mult a b c d))
+(defun interval-recip-tight (c d) (interval-recip c d))
+(defun interval-div-tight (a b c d) (interval-div a b c d))
+(defun interval-sqr-tight (a b) (interval-sqr a b))
+
+;; Exact helpers, used by interval-fma and the reverse operations
 (defun ex-add (x y) (add-infinity (ex x) (ex y)))
-
-(def-interval-op interval-add-tight (a b c d)
-  "X + Y, computed exactly, then rounded outward once (tightest)."
-  (round-pair (ex-add a c) (ex-add b d) (fl-p a b c d)))
-
-(def-interval-op interval-sub-tight (a b c d)
-  (round-pair (ex-add a (flip-sign d)) (ex-add b (flip-sign c)) (fl-p a b c d)))
 
 (defun ex-mul (a b c d)
   "Exact product of [a,b] and [c,d] (exact ends), 0 * inf = 0, as (lo hi)."
   (let ((r (list (mult-infinity a c) (mult-infinity a d)
                  (mult-infinity b c) (mult-infinity b d))))
     (list (reduce #'xmin r) (reduce #'xmax r))))
-
-(def-interval-op interval-mult-tight (a b c d)
-  (let ((m (ex-mul (ex a) (ex b) (ex c) (ex d))))
-    (round-pair (first m) (second m) (fl-p a b c d))))
 
 (defun ex-recip (c d)
   "Exact 1/[c,d] as one interval (nil for [0,0])."
@@ -1180,20 +1445,6 @@ extremes at corners (a corner at the origin is left out)."
           ((x= c 0) (list (inv d) 'inf))
           ((x= d 0) (list 'minf (inv c)))
           (t (list (inv d) (inv c))))))
-
-(def-interval-op interval-recip-tight (c d)
-  (let ((r (ex-recip (ex c) (ex d))))
-    (and r (round-pair (first r) (second r) (fl-p c d)))))
-
-(def-interval-op interval-div-tight (a b c d)
-  "X / Y as one interval (1788 div): exact, then rounded once."
-  (let ((r (ex-recip (ex c) (ex d))))
-    (and r (let ((m (ex-mul (ex a) (ex b) (first r) (second r))))
-             (round-pair (first m) (second m) (fl-p a b c d))))))
-
-(def-interval-op interval-sqr-tight (a b)
-  (multiple-value-bind (lo hi) (mig-mag a b)
-    (round-pair (if (eq lo 'inf) 'inf (* lo lo)) (if (eq hi 'inf) 'inf (* hi hi)) (fl-p a b))))
 
 (def-interval-op interval-fma (a b c d e f)
   "X * Y + Z, computed exactly and rounded once."

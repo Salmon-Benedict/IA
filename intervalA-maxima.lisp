@@ -8,9 +8,8 @@ Claude wrote the converters and macros that migrate the CLisp code.
 (defvar $interval-empty_form '$interval_empty)
 
 (in-package :maxima)
-;(load "intervals.lsp")
-(load (merge-pathnames "intervals.lsp" *load-truename*))
-;; The IEEE 1788 functions (tight results, decorations, exceptions)
+;; The interval library: the core library (migrated from intervals.lsp) and
+;; the IEEE 1788 functions, all in intervalsC.lisp
 (unless (fboundp 'interval-add-tight)
   (load (merge-pathnames "intervalsC.lisp" *load-truename*)))
 

@@ -8,7 +8,7 @@
 ;;; exact = matches; wider = contains the expected interval but is looser;
 ;;; WRONG = misses part of it, or should be empty; error = Lisp error.
 
-(load (merge-pathnames "intervals.lsp" *load-truename*))
+(load (merge-pathnames "intervalsC.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
 
 (defparameter *itl*
   (let ((dir (second sb-ext:*posix-argv*)))
