@@ -278,5 +278,80 @@ only a label for whoever reads this file."
 (mcontains "bf sin"       "sin(interval(1.0b0,2.0b0));"     (dec 841470984807896506) 1)
 (mcontains "bf exp"       "exp(interval(0.0b0,1.0b0));"     1 (dec 2718281828459045235))
 (mcontains "bf ^ interval" "interval(2.0b0,3.0b0)^interval(1/2,1);" (dec 1414213562373095048) 3)
+;; IEEE 1788 functions (intervalsC.lisp), hooked in 2026-12-18
+;; tight arithmetic: float results are the nearest doubles outside the sum
+(mcheck "tight float +"   "interval(0.1,0.1)+interval(0.2,0.2);"
+                          "interval(0.3,0.30000000000000004)")   ; the exact sum 0.3000000000000000166... lies between
+(mcheck "tight float /"   "interval(1,2)/interval(3.0,3.0);"
+                          "interval(0.3333333333333333,0.6666666666666667)")
+(mcheck "pown odd"        "interval(-3,2)^3;"                "interval(-27,8)")
+(mcheck "point exponent"  "interval(-3,-2)^interval(3,3);"   "interval(-27,-8)")
+(mcheck "pow neg base"    "interval(-3,-2)^interval(1,2);"   "interval(empty)")
+;; new function hooks
+(mcontains "asin"         "asin(interval(0,1/2));"           0 (dec 523598775598298873))
+(mcheck "asin exact 0"    "asin(interval(0,0));"             "interval(0,0)")
+(mcontains "acos"         "acos(interval(0,1));"             0 (dec 1570796326794896619))
+(mcontains "atan"         "atan(interval(0,1));"             0 (dec 785398163397448309))
+(mcontains "sinh"         "sinh(interval(0,1));"             0 (dec 1175201193643801456))
+(mcontains "cosh"         "cosh(interval(-1,1));"            1 (dec 1543080634815243778))
+(mcontains "tanh"         "tanh(interval(0,1));"             0 (dec 761594155955764888))
+(mcontains "asinh"        "asinh(interval(0,1));"            0 (dec 881373587019543025))
+(mcontains "acosh"        "acosh(interval(1,2));"            0 (dec 1316957896924816708))
+(mcontains "atanh"        "atanh(interval(0,1/2));"          0 (dec 549306144334054845))
+(mcheck "acosh below 1"   "acosh(interval(0,1/2));"          "interval(empty)")
+(mcheck "floor"           "floor(interval(-3/2,5/2));"       "interval(-2,2)")
+(mcheck "ceiling"         "ceiling(interval(-3/2,5/2));"     "interval(-1,3)")
+(mcheck "signum"          "signum(interval(-1,2));"          "interval(-1,1)")
+(mcheck "max"             "max(interval(1,3),interval(2,2));" "interval(2,3)")
+(mcheck "min of three"    "min(interval(1,3),2,interval(0,5));" "interval(0,2)")
+(mcontains "atan2"        "atan2(interval(1,1),interval(1,1));"
+                          (dec 785398163397448309) (dec 785398163397448310))
+(mcheck "asin x stays"    "asin(x);"                         "asin(x)")
+(mcheck "asin 1/2 plain"  "asin(1/2);"                       "%pi/6")
+(mcheck "max plain"       "max(3,4);"                        "4")
+(mcheck "floor symbolic"  "floor(interval(a,b));"            "floor(interval(a,b))")
+;; named functions
+(mcheck "mid"             "interval_mid(interval(1,2));"     "3/2")
+(mcheck "mid of empty"    "interval_mid(interval(3,1));"     "und")
+(mcheck "midrad"          "interval_midrad(interval(1,4));"  "[5/2,3/2]")
+(mcheck "wid"             "interval_wid(interval(1,inf));"   "inf")
+(mcheck "subset"          "interval_subset(interval(1,2),interval(0,3));" "true")
+(mcheck "precedes"        "interval_precedes(interval(1,2),interval(2,3));" "true")
+(mcheck "strict precedes" "interval_strict_precedes(interval(1,2),interval(2,3));" "false")
+(mcheck "member"          "interval_member(3/2,interval(1,2));" "true")
+(mcheck "overlap"         "interval_overlap(interval(1,2),interval(2,3));" "meets")
+(mcheck "rootn"           "interval_rootn(interval(-8,27),3);" "interval(-2,3)")
+(mcheck "pown function"   "interval_pown(interval(-2,3),2);" "interval(0,9)")
+(mcheck "log2 exact"      "interval_log2(interval(1/8,1024));" "interval(-3,10)")
+(mcheck "hypot"           "interval_hypot(interval(3,3),interval(4,4));" "interval(5,5)")
+(mcheck "cancel minus"    "interval_cancel_minus(interval(1,5),interval(1,2));" "interval(0,3)")
+(mcheck "sqr rev"         "interval_sqr_rev(interval(1,4),interval(minf,inf));" "interval(-2,2)")
+(mcheck "pown rev"        "interval_pown_rev(interval(4,9),2);" "interval(-3,3)")
+(mcheck "mul rev pair"    "interval_mul_rev_to_pair(interval(-1,1),interval(1,2));"
+                          "[interval(minf,-1),interval(1,inf)]")
+(mcheck "from text"       "interval_from_text(\"[1.2345]\");"
+                          "interval(1.2345,1.2345000000000002)")
+(mcheck "from text ?"     "interval_from_text(\"3.56?1\");"
+                          "interval(3.55,3.5700000000000003)")
+(mcheck "from text bad"   "interval_from_text(\"[3,1]\");"   "interval(empty)")
+;; known errors from the 2026-12-17 review, fixed with the tight functions
+(mcheck "empty first of 3" "interval(3,1)+interval(1,2)+interval(3,4);" "interval(empty)")
+(mcheck "empty first *"   "interval(3,1)*interval(1,2)*interval(3,4);" "interval(empty)")
+(mcheck "symbolic + 1"    "interval(a,b)+1;"                 "interval(a,b)+1")
+(mcontains "ratio + float" "interval(1/3,1/3)+interval(-0.3333333333333333,-0.3333333333333333);"
+                           (+ 1/3 (rational -0.3333333333333333d0)) (+ 1/3 (rational -0.3333333333333333d0)))
+(mcheck "square of float" "interval(0.0,3.0)^2;"             "interval(0.0,9.0)")
+(mcheck "overflow to inf" "interval(1.0e308,1.0e308)*interval(10.0,10.0);"
+                          "interval(1.7976931348623157e308,inf)")
+(mcheck "float 0 and inf" "interval(0.0,inf)^2;"             "interval(0.0,inf)")
+(mcheck "to text"         "interval_to_text(interval(1/3,2/3),5);" "\"[0.33333, 0.66667]\"")
+(mcheck "to text ?"       "interval_to_text(interval(3.55,3.57),3,uncertain);" "\"3.56?2\"")
+(mcheck "to exact"        "interval_to_exact(interval(1/3,0.5));" "\"[1/3,0x1p-1]\"")
+(mcheck "exact round trip" "interval_from_exact(interval_to_exact(interval(0.1,1/3)));"
+                           "interval(0.1,1/3)")
+(mcheck "encode"          "interval_encode(interval(1.0,2.0));"
+                          "[63,240,0,0,0,0,0,0,64,0,0,0,0,0,0,0]")
+(mcheck "decode"          "interval_decode(interval_encode(interval(0.1,inf)));" "interval(0.1,inf)")
+
 (fresh)
 (show-summary)

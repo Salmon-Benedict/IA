@@ -660,7 +660,7 @@ With a float x or y the ends are doubles."
   (cond ((or (inf-p x y) (zero-p x))
          (let ((v (expt-i x y))) (list v v)))
         (t (let ((rx (rational x)) (ry (rational y)))
-             (res (pdn #'hp-pow rx ry) (pup #'hp-pow rx ry) (fl-p x y))))))
+             (round-pair (pdn #'hp-pow rx ry) (pup #'hp-pow rx ry) (fl-p x y))))))
 
 (def-interval-op interval-interval-tight (a b c d)
   "X^Y = { x^y : x in X, y in Y } like interval-interval, with tighter corners.
@@ -767,7 +767,7 @@ floats too; (4 9) with 1/2 gives exactly (2 3)."
 double in direction DIR.  Symbols (inf, minf) and doubles pass through."
   (if (and fl (rationalp v)) (rat-double v dir) v))
 
-(defun res (lo hi fl)
+(defun round-pair (lo hi fl)
   (list (fin lo 'down fl) (fin hi 'up fl)))
 
 (defun x< (x y)
@@ -820,7 +820,7 @@ The limits are exact values (0, -1, 1, inf ...) and are kept as given."
 (defun log-like (fn a b fl)
   "A logarithm over (0, inf]: the part of [a,b] above 0; a low end <= 0 gives minf."
   (cond ((x<= b 0) nil)
-        (t (res (if (x<= a 0) 'minf (pdn fn (ex a)))
+        (t (round-pair (if (x<= a 0) 'minf (pdn fn (ex a)))
                 (if (eq b 'inf) 'inf (pup fn (ex b)))
                 fl))))
 
@@ -839,7 +839,7 @@ The limits are exact values (0, -1, 1, inf ...) and are kept as given."
 (def-interval-op interval-logp1 (a b)
   "log(1 + X) (1788 recommended function), domain X > -1, accurate near 0."
   (cond ((x<= b -1) nil)
-        (t (res (if (x<= a -1) 'minf (pdn #'hp-log1p* (ex a)))
+        (t (round-pair (if (x<= a -1) 'minf (pdn #'hp-log1p* (ex a)))
                 (if (eq b 'inf) 'inf (pup #'hp-log1p* (ex b)))
                 (fl-p a b)))))
 
@@ -850,7 +850,7 @@ The limits are exact values (0, -1, 1, inf ...) and are kept as given."
 Perfect squares give exact rationals: (4 9) -> (2 3).  (minf 4) -> (0 2)."
   (if (x< b 0)
       nil
-      (res (if (x<= a 0) 0 (pdn #'hp-sqrt* (ex a)))
+      (round-pair (if (x<= a 0) 0 (pdn #'hp-sqrt* (ex a)))
            (if (eq b 'inf) 'inf (pup #'hp-sqrt* (ex b)))
            (fl-p a b))))
 
@@ -858,7 +858,7 @@ Perfect squares give exact rationals: (4 9) -> (2 3).  (minf 4) -> (0 2)."
   "1/sqrt(x) over the part of X above 0 (1788 recommended function)."
   (if (x<= b 0)
       nil
-      (res (if (eq b 'inf) 0 (pdn #'hp-rsqrt (ex b)))
+      (round-pair (if (eq b 'inf) 0 (pdn #'hp-rsqrt (ex b)))
            (if (x<= a 0) 'inf (pup #'hp-rsqrt (ex a)))
            (fl-p a b))))
 
@@ -892,19 +892,19 @@ X^n = 1/X^|n|, empty for X = [0,0].  Exact for rational ends; float ends are
 rounded outward once."
   (unless (or (null a) (null b) (bad-interval-p a b))
     (let ((fl (fl-p a b)) (x (ex a)) (y (ex b)))
-      (cond ((zerop n) (res 1 1 fl))
-            ((and (plusp n) (oddp n)) (res (pown-at x n 'down) (pown-at y n 'up) fl))
+      (cond ((zerop n) (round-pair 1 1 fl))
+            ((and (plusp n) (oddp n)) (round-pair (pown-at x n 'down) (pown-at y n 'up) fl))
             ((plusp n)
              (multiple-value-bind (lo hi) (mig-mag x y)
-               (res (pown-at lo n 'down) (pown-at hi n 'up) fl)))
+               (round-pair (pown-at lo n 'down) (pown-at hi n 'up) fl)))
             ((and (x= x 0) (x= y 0)) nil)
             ((oddp n)
              (cond ((and (x< x 0) (x< 0 y)) (list 'minf 'inf))
-                   ((x= x 0) (res (pown-at y n 'down) 'inf fl))
-                   ((x= y 0) (res 'minf (pown-at x n 'up) fl))
-                   (t (res (pown-at y n 'down) (pown-at x n 'up) fl))))
+                   ((x= x 0) (round-pair (pown-at y n 'down) 'inf fl))
+                   ((x= y 0) (round-pair 'minf (pown-at x n 'up) fl))
+                   (t (round-pair (pown-at y n 'down) (pown-at x n 'up) fl))))
             (t (multiple-value-bind (lo hi) (mig-mag x y)
-                 (res (pown-at hi n 'down) (pown-at lo n 'up) fl)))))))
+                 (round-pair (pown-at hi n 'down) (pown-at lo n 'up) fl)))))))
 
 (defun pow-corner (x y dir)
   "x^y at a corner for 1788 pow, x >= 0, infinities and 0 read as limits
@@ -924,13 +924,13 @@ monotone in each variable, so the extremes are at the corners."
     (cond ((x< b 0) nil)
           (t (let ((a (if (x< a 0) 0 a)))
                (cond ((and (x= a 0) (x= b 0))          ; X = {0}
-                      (if (x< 0 d) (res 0 0 fl) nil))
+                      (if (x< 0 d) (round-pair 0 0 fl) nil))
                      (t (let* ((xs (list a b)) (ys (list c d))
                                (los (loop for x in xs append
                                       (loop for y in ys collect (pow-corner x y 'down))))
                                (his (loop for x in xs append
                                       (loop for y in ys collect (pow-corner x y 'up)))))
-                          (res (reduce #'xmin los) (reduce #'xmax his) fl)))))))))
+                          (round-pair (reduce #'xmin los) (reduce #'xmax his) fl)))))))))
 
 (defun interval-rootn (a b n)
   "The real n-th root of X (1788 rootn), n a nonzero integer.  Odd n: every
@@ -943,24 +943,24 @@ real x; even n: x >= 0.  Negative n is 1/rootn(x, |n|), undefined at 0."
                              (t (pup #'hp-rootn v n)))))
       (cond ((zerop n) nil)
             ((and (evenp n) (x< y 0)) nil)
-            ((and (plusp n) (oddp n)) (res (rt x 'down) (rt y 'up) fl))
-            ((plusp n) (res (rt (xmax x 0) 'down) (rt y 'up) fl))
+            ((and (plusp n) (oddp n)) (round-pair (rt x 'down) (rt y 'up) fl))
+            ((plusp n) (round-pair (rt (xmax x 0) 'down) (rt y 'up) fl))
             ;; negative n
             ((evenp n)
              (if (x<= y 0) nil
-                 (res (rt y 'down) (if (x<= x 0) 'inf (rt x 'up)) fl)))
+                 (round-pair (rt y 'down) (if (x<= x 0) 'inf (rt x 'up)) fl)))
             ((and (x= x 0) (x= y 0)) nil)
             ((and (x< x 0) (x< 0 y)) (list 'minf 'inf))
-            ((x= x 0) (res (rt y 'down) 'inf fl))
-            ((x= y 0) (res 'minf (rt x 'up) fl))
-            (t (res (rt y 'down) (rt x 'up) fl)))))))
+            ((x= x 0) (round-pair (rt y 'down) 'inf fl))
+            ((x= y 0) (round-pair 'minf (rt x 'up) fl))
+            (t (round-pair (rt y 'down) (rt x 'up) fl)))))))
 
 (def-interval-op interval-hypot (a b c d)
   "sqrt(x^2 + y^2) (1788 recommended function)."
   (let ((fl (fl-p a b c d)))
     (multiple-value-bind (xl xh) (mig-mag a b)
       (multiple-value-bind (yl yh) (mig-mag c d)
-        (res (pdn #'hp-hypot xl yl)
+        (round-pair (pdn #'hp-hypot xl yl)
              (if (or (eq xh 'inf) (eq yh 'inf)) 'inf (pup #'hp-hypot xh yh))
              fl)))))
 
@@ -989,14 +989,14 @@ test with a 400-digit pi.)"
    because between extremes the function is monotone."
   (let ((fl (fl-p a b)))
     (if (inf-p a b)
-        (res -1 1 fl)
+        (round-pair -1 1 fl)
         (let ((ra (rational a)) (rb (rational b))
               (f (if (eq fn 'sin) #'hp-sin #'hp-cos)))
           (if (>= (- rb ra) (* 2 *pi-lo*))
-              (res -1 1 fl)
+              (round-pair -1 1 fl)
               (let ((has-max (lattice-point-p ra rb (if (eq fn 'sin) 1/2 0) 2))
                     (has-min (lattice-point-p ra rb (if (eq fn 'sin) -1/2 1) 2)))
-                (res (if has-min -1 (xmin (pdn f ra) (pdn f rb)))
+                (round-pair (if has-min -1 (xmin (pdn f ra) (pdn f rb)))
                      (if has-max 1 (xmax (pup f ra) (pup f rb)))
                      fl)))))))
 
@@ -1017,23 +1017,23 @@ the two branches is everything)."
     (if (or (inf-p a b)
             (lattice-point-p (rational a) (rational b) 1/2 1))
         (list 'minf 'inf)
-        (res (pdn #'hp-tan (rational a)) (pup #'hp-tan (rational b)) fl))))
+        (round-pair (pdn #'hp-tan (rational a)) (pup #'hp-tan (rational b)) fl))))
 
 (def-interval-op interval-asin (a b)
   "asin of the part of X in [-1, 1]."
   (if (or (x< b -1) (x< 1 a))
       nil
-      (res (pdn #'hp-asin (ex (xmax a -1))) (pup #'hp-asin (ex (xmin b 1))) (fl-p a b))))
+      (round-pair (pdn #'hp-asin (ex (xmax a -1))) (pup #'hp-asin (ex (xmin b 1))) (fl-p a b))))
 
 (def-interval-op interval-acos (a b)
   "acos of the part of X in [-1, 1] (decreasing)."
   (if (or (x< b -1) (x< 1 a))
       nil
-      (res (pdn #'hp-acos (ex (xmin b 1))) (pup #'hp-acos (ex (xmax a -1))) (fl-p a b))))
+      (round-pair (pdn #'hp-acos (ex (xmin b 1))) (pup #'hp-acos (ex (xmax a -1))) (fl-p a b))))
 
 (def-interval-op interval-atan (a b)
   "atan of X; atan(minf) = -pi/2, atan(inf) = pi/2 (as rounded doubles)."
-  (res (if (eq a 'minf) (- (half-pi-up)) (pdn #'hp-atan (ex a)))
+  (round-pair (if (eq a 'minf) (- (half-pi-up)) (pdn #'hp-atan (ex a)))
        (if (eq b 'inf) (half-pi-up) (pup #'hp-atan (ex b)))
        (fl-p a b)))
 
@@ -1076,7 +1076,7 @@ extremes at corners (a corner at the origin is left out)."
                 (push (atan2-point y x 'up q3) his)))))))
     (if (null los)
         nil
-        (res (reduce #'xmin los) (reduce #'xmax his) fl))))
+        (round-pair (reduce #'xmin los) (reduce #'xmax his) fl))))
 
 ;;; Hyperbolic
 
@@ -1086,7 +1086,7 @@ extremes at corners (a corner at the origin is left out)."
 (def-interval-op interval-cosh (a b)
   "cosh of X: even, so from the smallest and largest |x|."
   (multiple-value-bind (lo hi) (mig-mag a b)
-    (res (pdn #'hp-cosh lo) (if (eq hi 'inf) 'inf (pup #'hp-cosh hi)) (fl-p a b))))
+    (round-pair (pdn #'hp-cosh lo) (if (eq hi 'inf) 'inf (pup #'hp-cosh hi)) (fl-p a b))))
 
 (def-interval-op interval-tanh (a b)
   (increasing #'hp-tanh a b -1 1 (fl-p a b)))
@@ -1098,7 +1098,7 @@ extremes at corners (a corner at the origin is left out)."
   "acosh of the part of X at or above 1."
   (if (x< b 1)
       nil
-      (res (pdn #'hp-acosh (ex (xmax a 1)))
+      (round-pair (pdn #'hp-acosh (ex (xmax a 1)))
            (if (eq b 'inf) 'inf (pup #'hp-acosh (ex b)))
            (fl-p a b))))
 
@@ -1106,7 +1106,7 @@ extremes at corners (a corner at the origin is left out)."
   "atanh of the part of X in the open interval (-1, 1)."
   (if (or (x<= b -1) (x<= 1 a))
       nil
-      (res (if (x<= a -1) 'minf (pdn #'hp-atanh (ex a)))
+      (round-pair (if (x<= a -1) 'minf (pdn #'hp-atanh (ex a)))
            (if (x<= 1 b) 'inf (pup #'hp-atanh (ex b)))
            (fl-p a b))))
 
@@ -1123,7 +1123,7 @@ extremes at corners (a corner at the origin is left out)."
 (defun step-fn (f a b)
   "A nondecreasing step function f (floor, ceiling, ...) over [a, b]."
   (let ((fl (fl-p a b)))
-    (res (if (symbolp a) a (funcall f (rational a)))
+    (round-pair (if (symbolp a) a (funcall f (rational a)))
          (if (symbolp b) b (funcall f (rational b)))
          fl)))
 
@@ -1157,10 +1157,10 @@ extremes at corners (a corner at the origin is left out)."
 
 (def-interval-op interval-add-tight (a b c d)
   "X + Y, computed exactly, then rounded outward once (tightest)."
-  (res (ex-add a c) (ex-add b d) (fl-p a b c d)))
+  (round-pair (ex-add a c) (ex-add b d) (fl-p a b c d)))
 
 (def-interval-op interval-sub-tight (a b c d)
-  (res (ex-add a (flip-sign d)) (ex-add b (flip-sign c)) (fl-p a b c d)))
+  (round-pair (ex-add a (flip-sign d)) (ex-add b (flip-sign c)) (fl-p a b c d)))
 
 (defun ex-mul (a b c d)
   "Exact product of [a,b] and [c,d] (exact ends), 0 * inf = 0, as (lo hi)."
@@ -1170,7 +1170,7 @@ extremes at corners (a corner at the origin is left out)."
 
 (def-interval-op interval-mult-tight (a b c d)
   (let ((m (ex-mul (ex a) (ex b) (ex c) (ex d))))
-    (res (first m) (second m) (fl-p a b c d))))
+    (round-pair (first m) (second m) (fl-p a b c d))))
 
 (defun ex-recip (c d)
   "Exact 1/[c,d] as one interval (nil for [0,0])."
@@ -1183,22 +1183,22 @@ extremes at corners (a corner at the origin is left out)."
 
 (def-interval-op interval-recip-tight (c d)
   (let ((r (ex-recip (ex c) (ex d))))
-    (and r (res (first r) (second r) (fl-p c d)))))
+    (and r (round-pair (first r) (second r) (fl-p c d)))))
 
 (def-interval-op interval-div-tight (a b c d)
   "X / Y as one interval (1788 div): exact, then rounded once."
   (let ((r (ex-recip (ex c) (ex d))))
     (and r (let ((m (ex-mul (ex a) (ex b) (first r) (second r))))
-             (res (first m) (second m) (fl-p a b c d))))))
+             (round-pair (first m) (second m) (fl-p a b c d))))))
 
 (def-interval-op interval-sqr-tight (a b)
   (multiple-value-bind (lo hi) (mig-mag a b)
-    (res (if (eq lo 'inf) 'inf (* lo lo)) (if (eq hi 'inf) 'inf (* hi hi)) (fl-p a b))))
+    (round-pair (if (eq lo 'inf) 'inf (* lo lo)) (if (eq hi 'inf) 'inf (* hi hi)) (fl-p a b))))
 
 (def-interval-op interval-fma (a b c d e f)
   "X * Y + Z, computed exactly and rounded once."
   (let ((m (ex-mul (ex a) (ex b) (ex c) (ex d))))
-    (res (ex-add (first m) e) (ex-add (second m) f) (fl-p a b c d e f))))
+    (round-pair (ex-add (first m) e) (ex-add (second m) f) (fl-p a b c d e f))))
 
 ;;; Rounding to nearest (for mid and the sums)
 
@@ -1357,7 +1357,7 @@ empty (whole line if Y is unbounded); Y empty and X not gives the whole line."
         (t (let ((x1 (rational a)) (x2 (rational b)) (y1 (rational c)) (y2 (rational d)))
              (if (< (- x2 x1) (- y2 y1))
                  (list 'minf 'inf)
-                 (res (- x1 y1) (- x2 y2) (fl-p a b c d)))))))
+                 (round-pair (- x1 y1) (- x2 y2) (fl-p a b c d)))))))
 
 (defun interval-cancel-plus (a b c d)
   "cancelMinus(X, -Y)."
@@ -1454,7 +1454,7 @@ Undecided at the precision limit counts as 0 (equal), which only widens."
                 (h (if (<= (e-cmp b ph) 0) b (e-round ph 'up))))
             (setf lo (if lo (xmin lo l) l)
                   hi (if hi (xmax hi h) h))))))
-    (and lo (res lo hi fl))))
+    (and lo (round-pair lo hi fl))))
 
 (defun neg-end (e)
   "The end -E."
@@ -1573,7 +1573,7 @@ level sets are given by FAMILIES-OF (a level -> list of (phi period))."
           ((and (functionp lo) (< (e-cmp b lo) 0)) nil)
           ((and (functionp hi) (> (e-cmp a hi) 0)) nil)
           ((< (e-cmp-ends hi lo) 0) nil)
-          (t (res (e-round lo 'down) (e-round hi 'up) fl)))))
+          (t (round-pair (e-round lo 'down) (e-round hi 'up) fl)))))
 
 (defun two-pi (p) (hp-scale (hp-pi p) 2 p))
 (defun one-pi (p) (hp-pi p))
@@ -1625,7 +1625,7 @@ minf), and from b above it, where tan last was c2."
               (cond ((and (functionp lo) (< (e-cmp b lo) 0)) nil)
                     ((and (functionp hi) (> (e-cmp a hi) 0)) nil)
                     ((< (e-cmp-ends hi lo) 0) nil)
-                    (t (res (e-round lo 'down) (e-round hi 'up) fl)))))))))
+                    (t (round-pair (e-round lo 'down) (e-round hi 'up) fl)))))))))
 
 ;;; Multiplication: two-output division
 
@@ -1661,7 +1661,7 @@ mulRevToPair), lower one first; the second is nil (empty) when one is enough."
       (let* ((fl (fl-p b1 b2 c1 c2))
              (pieces (sort (two-piece-div (ex b1) (ex b2) (ex c1) (ex c2))
                            (lambda (p q) (x< (first p) (first q)))))
-             (out (mapcar (lambda (pc) (res (first pc) (second pc) fl)) pieces)))
+             (out (mapcar (lambda (pc) (round-pair (first pc) (second pc) fl)) pieces)))
         (list (first out) (second out)))))
 
 (defun interval-mul-rev (b1 b2 c1 c2 &optional (a 'minf) (b 'inf))
@@ -1848,6 +1848,48 @@ y > 0)."
 ;;; and of what the operation itself guarantees on the inputs (its "local"
 ;;; decoration).  NaI in gives NaI out.
 
+;;; Exceptions (1788 section 12.12).  An operation that meets one raises a
+;;; condition with SIGNAL and then carries on with its result (the empty
+;;; interval or NaI), so by default nothing stops: as the standard asks, the
+;;; exception is a flag, and the result is still defined.  To see or act on
+;;; them, bind a handler, for example
+;;;   (handler-bind ((interval-exception
+;;;                    (lambda (c) (format t "~a~%" c))))
+;;;     (text-to-interval "[3,1]"))
+;;; prints the message, and the call still returns nil (empty).  To make them
+;;; errors instead, (handler-bind ((interval-exception
+;;;                                  (lambda (c) (error "~a" c)))) ...).
+
+(define-condition interval-exception (condition)
+  ((operation :initarg :operation :reader exception-operation)
+   (detail :initarg :detail :initform "" :reader exception-detail))
+  (:report (lambda (c stream)
+             (format stream "~a in ~a~@[: ~a~]"
+                     (exception-name c) (exception-operation c)
+                     (let ((d (exception-detail c))) (and (plusp (length d)) d))))))
+
+(define-condition undefined-operation (interval-exception) ()
+  (:documentation "1788 UndefinedOperation: the inputs make no interval (such
+as reversed ends or invalid text); the result is empty or NaI."))
+(define-condition possibly-undefined-operation (interval-exception) ()
+  (:documentation "1788 PossiblyUndefinedOperation: text whose exact ends are
+reversed, but which make an interval once rounded to doubles."))
+(define-condition interval-part-of-nai (interval-exception) ()
+  (:documentation "1788 IntvlPartOfNaI: the interval part of NaI was asked
+for; the result is empty."))
+
+(defun exception-name (c)
+  (typecase c
+    (possibly-undefined-operation "PossiblyUndefinedOperation")
+    (undefined-operation "UndefinedOperation")
+    (interval-part-of-nai "IntvlPartOfNaI")
+    (t "IntervalException")))
+
+(defun raise-interval-exception (type operation &optional (detail ""))
+  "Signal an interval exception and return nil, so a caller goes on."
+  (signal type :operation operation :detail detail)
+  nil)
+
 (defparameter *dec-order* '(ill trv def dac com))
 
 (defun dec-rank (d) (position d *dec-order*))
@@ -1864,16 +1906,20 @@ trv if empty."
         (t (list lo hi 'com))))
 
 (defun set-dec (lo hi dec)
-  "Attach a decoration: ill gives NaI; the empty interval is always trv; an
-unbounded interval cannot be com, so it becomes dac."
-  (cond ((eq dec 'ill) (nai))
+  "Attach a decoration: ill gives NaI (signalling UndefinedOperation); the
+empty interval is always trv; an unbounded interval cannot be com, so it
+becomes dac."
+  (cond ((eq dec 'ill) (raise-interval-exception 'undefined-operation "setDec" "decoration ill") (nai))
         ((null lo) (list nil nil 'trv))
         ((and (eq dec 'com) (inf-p lo hi)) (list lo hi 'dac))
         (t (list lo hi dec))))
 
 (defun interval-part (x)
-  "The bare interval (lo hi) of a decorated interval, nil (empty) for NaI."
-  (if (or (nai-p x) (null (first x))) nil (list (first x) (second x))))
+  "The bare interval (lo hi) of a decorated interval; nil (empty) for NaI,
+signalling IntvlPartOfNaI."
+  (cond ((nai-p x) (raise-interval-exception 'interval-part-of-nai "intervalPart"))
+        ((null (first x)) nil)
+        (t (list (first x) (second x)))))
 
 (defun decoration-part (x) (third x))
 
@@ -1884,12 +1930,19 @@ minf, lo <= hi."
        (x<= lo hi)))
 
 (defun interval-from-nums (lo hi)
-  "1788 numsToInterval, bare: (lo hi), or nil (empty) for invalid ends."
-  (and (valid-ends-p lo hi) (list lo hi)))
+  "1788 numsToInterval, bare: (lo hi), or nil (empty) for invalid ends,
+signalling UndefinedOperation."
+  (if (valid-ends-p lo hi)
+      (list lo hi)
+      (raise-interval-exception 'undefined-operation "numsToInterval" (format nil "ends ~a, ~a" lo hi))))
 
 (defun d-interval-from-nums (lo hi)
-  "1788 numsToInterval, decorated: com / dac, or NaI for invalid ends."
-  (if (valid-ends-p lo hi) (new-dec lo hi) (nai)))
+  "1788 numsToInterval, decorated: com / dac, or NaI for invalid ends,
+signalling UndefinedOperation."
+  (if (valid-ends-p lo hi)
+      (new-dec lo hi)
+      (progn (raise-interval-exception 'undefined-operation "numsToInterval" (format nil "ends ~a, ~a" lo hi))
+             (nai))))
 
 ;;; Decorated operations
 
@@ -2135,33 +2188,259 @@ units in the last decimal place of m.  Returns (lo hi bounded-p) exact, or nil."
 
 (defun round-text-ends (lo hi)
   "Exact ends -> the tightest doubles outside them; nil if they are reversed
-after rounding."
+after rounding.  Ends reversed in exact value but not after rounding signal
+PossiblyUndefinedOperation (the value is kept, as ITF1788 expects)."
   (let ((l (if (symbolp lo) lo (rat-double lo 'down)))
         (h (if (symbolp hi) hi (rat-double hi 'up))))
+    (when (and (x<= l h) (not (x<= lo hi)))
+      (raise-interval-exception 'possibly-undefined-operation "textToInterval"
+             "the ends are reversed, but round to an interval"))
     (and (x<= l h) (list l h))))
 
 (defun text-to-interval (text)
-  "1788 textToInterval, bare: (lo hi) in doubles, nil (empty) when the text is
-empty or not valid.  A decoration suffix is not allowed here."
+  "1788 textToInterval, bare: (lo hi) in doubles; nil (empty) for the empty
+interval, and nil with UndefinedOperation when the text is not valid.  A
+decoration suffix is not allowed here."
   (let ((p (text-interval-parts text)))
-    (cond ((or (null p) (eq (first p) :nai)) nil)
-          ((eq (first p) :empty) (if (second p) nil nil))
-          ((third p) nil)
-          (t (round-text-ends (first p) (second p))))))
+    (flet ((bad (why) (raise-interval-exception 'undefined-operation "textToInterval"
+                             (format nil "~s: ~a" text why))))
+      (cond ((null p) (bad "not an interval"))
+            ((eq (first p) :nai) (bad "NaI is not a bare interval"))
+            ((second (and (eq (first p) :empty) p)) (bad "a decoration on a bare interval"))
+            ((eq (first p) :empty) nil)
+            ((third p) (bad "a decoration on a bare interval"))
+            (t (or (round-text-ends (first p) (second p))
+                   (bad "the ends are reversed")))))))
 
 (defun d-text-to-interval (text)
   "1788 textToInterval, decorated: (lo hi dec), or NaI when not valid or when
 the decoration does not fit (empty must be trv; an unbounded value cannot be
 com; ill is never allowed)."
   (let ((p (text-interval-parts text)))
-    (cond ((null p) (nai))
+    (flet ((bad (why) (raise-interval-exception 'undefined-operation "textToInterval"
+                             (format nil "~s: ~a" text why))
+             (nai)))
+      (cond ((null p) (bad "not an interval"))
+            ((eq (first p) :nai)              ; "[nai]" itself is fine
+             (if (second p) (bad "NaI takes no decoration") (nai)))
+            ((eq (first p) :empty)
+             (if (member (second p) '(nil trv)) (list nil nil 'trv)
+                 (bad "the empty interval is only trv")))
+            (t (destructuring-bind (lo hi dec bounded) p
+                 (cond ((eq dec 'ill) (bad "decoration ill"))
+                       ((and (eq dec 'com) (not bounded)) (bad "an unbounded interval is not com"))
+                       (t (let ((r (round-text-ends lo hi)))
+                            (cond ((null r) (bad "the ends are reversed"))
+                                  (dec (set-dec (first r) (second r) dec))
+                                  (t (new-dec (first r) (second r)))))))))))))
+
+;;; ------------------------------------------------------------------
+;;; 6. Formats: interval to text, exact text, interchange encoding
+;;;    (1788 sections 13.4 and 14.4)
+;;; ------------------------------------------------------------------
+
+(defun pow10-exponent (q)
+  "The integer e with 10^e <= |q| < 10^(e+1), for a rational q /= 0 (exact)."
+  (let* ((q (abs q))
+         (e (floor (* (- (integer-length (numerator q)) (integer-length (denominator q)))
+                      0.30103d0))))
+    (loop while (< q (expt 10 e)) do (decf e))
+    (loop while (>= q (expt 10 (1+ e))) do (incf e))
+    e))
+
+(defun decimal-text (q digits dir)
+  "Text for the rational Q rounded to DIGITS significant decimal digits, down
+(toward minus infinity) or up, so that reading it back gives a value on the
+right side of Q.  Plain notation for moderate sizes, else 1.234e56."
+  (if (zerop q)
+      "0"
+      (let* ((e (pow10-exponent q))
+             (scale (expt 10 (- e (1- digits))))
+             (m (if (eq dir 'down) (floor q scale) (ceiling q scale)))
+             (neg (minusp m))
+             (ds (format nil "~d" (abs m))))
+        ;; rounding up can carry into a new digit (9.99 -> 10.0)
+        (when (> (length ds) digits)
+          (setf ds (subseq ds 0 digits)) (incf e))
+        (let* ((ds (string-right-trim "0" ds))
+               (ds (if (string= ds "") "0" ds))
+               (sign (if neg "-" "")))
+          (cond ((<= 0 e 20)
+                 (let ((int-len (1+ e)))
+                   (if (<= (length ds) int-len)
+                       (format nil "~a~a~v,,,'0a" sign ds (- int-len (length ds)) "")
+                       (format nil "~a~a.~a" sign (subseq ds 0 int-len) (subseq ds int-len)))))
+                ((<= -6 e -1)
+                 (format nil "~a0.~v,,,'0a~a" sign (- (- e) 1) "" ds))
+                (t (format nil "~a~a~@[.~a~]e~d" sign (subseq ds 0 1)
+                           (and (> (length ds) 1) (subseq ds 1)) e)))))))
+
+(defun end-text (v digits dir)
+  (cond ((eq v 'inf) "Inf")
+        ((eq v 'minf) "-Inf")
+        (t (decimal-text (rational v) digits dir))))
+
+(defun interval-to-text (lo hi &key (digits 17) (form :inf-sup) dec)
+  "1788 intervalToText: decimal text for [lo, hi] that, read back by
+text-to-interval, gives an interval containing it (the low end is rounded
+down, the high end up, to DIGITS significant digits).  FORM :inf-sup gives
+\"[l, u]\"; :uncertain gives \"m?r\" (m plus or minus r units in its last
+place).  DEC, a decoration, is added as a suffix (\"_com\").  The empty
+interval is \"[empty]\", the whole line \"[entire]\", NaI \"[nai]\"."
+  (let ((body
+          (cond ((eq dec 'ill) "[nai]")
+                ((null lo) "[empty]")
+                ((and (eq lo 'minf) (eq hi 'inf)) "[entire]")
+                ((and (eq form :uncertain) (numberp lo) (numberp hi))
+                 (uncertain-text (rational lo) (rational hi) digits))
+                (t (format nil "[~a, ~a]" (end-text lo digits 'down) (end-text hi digits 'up))))))
+    (if (and dec (not (eq dec 'ill)))
+        (format nil "~a_~(~a~)" body dec)
+        body)))
+
+(defun uncertain-text (lo hi digits)
+  "\"m?r\" with [m - r u, m + r u] containing [lo, hi], u the unit in the
+last place of m; m has DIGITS significant digits at most, and fewer when the
+interval is wide (so that r stays below 100)."
+  (let* ((mid (/ (+ lo hi) 2))
+         (big (max (abs lo) (abs hi)))
+         (e (if (zerop big) 0 (pow10-exponent big))))
+    (loop for places from (- digits 1 e) downto (- -400 e) do
+      (let* ((u (expt 10 (- places)))
+             (m (round mid u))                 ; m * u: mid on the grid
+             (r (ceiling (max (- (* m u) lo) (- hi (* m u))) u)))
+        (when (< r 100)
+          ;; an exact midpoint needs no trailing zeros: 2.000?0 is 2?0
+          (when (zerop r)
+            (loop while (and (> places 0) (not (zerop m)) (zerop (mod m 10)))
+                  do (setf m (/ m 10)) (decf places))
+            (when (zerop m) (setf places 0)))
+          (let* ((neg (minusp m))
+                 (ds (format nil "~d" (abs m)))
+                 (mant (cond ((<= places 0) (format nil "~a" ds))
+                             (t (let ((ds (if (<= (length ds) places)
+                                              (format nil "~v,,,'0a~a" (- (1+ places) (length ds)) "" ds)
+                                              ds)))
+                                  (format nil "~a.~a" (subseq ds 0 (- (length ds) places))
+                                          (subseq ds (- (length ds) places)))))))
+                 (exp-part (if (minusp places) (format nil "e~d" (- places)) "")))
+            (return-from uncertain-text
+              (format nil "~a~a?~d~a" (if neg "-" "") mant r exp-part))))))))
+
+;;; Exact text: hexadecimal for doubles, a ratio for other rationals.  It
+;;; reads back with exact-to-interval to the very same interval.
+
+(defun rational-exact-text (q)
+  (cond ((eq q 'inf) "Inf")
+        ((eq q 'minf) "-Inf")
+        ((floatp q)
+         (if (zerop q)
+             "0x0p+0"
+             (multiple-value-bind (m e s) (integer-decode-float q)
+               ;; m * 2^e, m with 53 bits: write as 0x1.hhh...p+E
+               (let* ((len (integer-length m))
+                      (frac (- m (ash 1 (1- len))))
+                      (hex-digits (ceiling (1- len) 4))
+                      (frac (ash frac (- (* 4 hex-digits) (1- len)))))
+                 (format nil "~a0x1~@[.~a~]p~@d" (if (minusp s) "-" "")
+                         (let ((h (if (plusp hex-digits)
+                                      (string-right-trim "0" (format nil "~(~v,'0x~)" hex-digits frac))
+                                      "")))
+                           (and (plusp (length h)) h))
+                         (+ e (1- len)))))))
+        ((integerp q) (format nil "~d" q))
+        (t (format nil "~d/~d" (numerator q) (denominator q)))))
+
+(defun interval-to-exact (lo hi &optional dec)
+  "1788 intervalToExact: text that exact-to-interval reads back as exactly
+this interval (double ends in hexadecimal, rationals as ratios)."
+  (let ((body (cond ((eq dec 'ill) "[nai]")
+                    ((null lo) "[empty]")
+                    (t (format nil "[~a,~a]" (rational-exact-text lo) (rational-exact-text hi))))))
+    (if (and dec (not (eq dec 'ill))) (format nil "~a_~(~a~)" body dec) body)))
+
+(defun exact-to-interval (text)
+  "1788 exactToInterval: the interval written by interval-to-exact, with no
+rounding (hex ends come back as doubles, ratios as ratios).  Returns (lo hi)
+or, for decorated text, (lo hi dec); nil (or NaI for decorated text) with
+UndefinedOperation when it is not bracketed interval text."
+  (let ((p (and (eql 0 (position #\[ (string-trim " " text)))
+                (text-interval-parts text))))
+    (cond ((null p)
+           (raise-interval-exception 'undefined-operation "exactToInterval" (format nil "~s" text))
+           (if (search "_" text) (nai) nil))
+          ((eq (first p) :empty) (if (second p) (list nil nil 'trv) nil))
           ((eq (first p) :nai) (nai))
-          ((eq (first p) :empty)
-           (if (member (second p) '(nil trv)) (list nil nil 'trv) (nai)))
-          (t (destructuring-bind (lo hi dec bounded) p
-               (let ((r (round-text-ends lo hi)))
-                 (cond ((null r) (nai))
-                       ((eq dec 'ill) (nai))
-                       ((and (eq dec 'com) (not bounded)) (nai))
-                       (dec (set-dec (first r) (second r) dec))
-                       (t (new-dec (first r) (second r))))))))))
+          (t (exact-ends text p)))))
+
+(defun exact-ends (text p)
+  "Ends from exact text: hex ends as doubles, the rest as written."
+  (let* ((inner (subseq text (1+ (position #\[ text)) (position #\] text)))
+         (c (position #\, inner))
+         (texts (if c (list (subseq inner 0 c) (subseq inner (1+ c))) (list inner inner))))
+    (flet ((as-written (v tx)
+             (if (and (rationalp v) (search "0x" tx :test #'char-equal))
+                 (rat-double v 'down)          ; exact: a hex double is a double
+                 v)))
+      (let ((lo (as-written (first p) (first texts)))
+            (hi (as-written (second p) (second texts))))
+        (if (third p) (list lo hi (third p)) (list lo hi))))))
+
+;;; Interchange encoding (1788 section 14.4): a bare interval of binary64 is
+;;; 16 octets, the IEEE 754 binary64 encodings of the low end and then the
+;;; high end, each most significant octet first.  The empty interval is
+;;; written as [+inf, -inf].  A decorated interval adds one octet after them:
+;;; ill 0, trv 4, def 8, dac 12, com 16.  (Octet order, the empty interval's
+;;; encoding and the decoration values follow my reading of 1788; they have
+;;; not been checked against the text.)
+
+(defun double-bits (x)
+  "The 64-bit IEEE 754 encoding of the double X (or inf / minf) as an integer."
+  (cond ((eq x 'inf) #x7FF0000000000000)
+        ((eq x 'minf) #xFFF0000000000000)
+        (t (let ((x (cl:float x 1d0)))
+             (if (zerop x)
+                 (if (minusp (float-sign x)) (ash 1 63) 0)
+                 (multiple-value-bind (m e s) (integer-decode-float x)
+                   (let* ((sign (if (minusp s) 1 0))
+                          (len (integer-length m))
+                          (exp (+ e len -1 1023)))
+                     (if (<= exp 0)                        ; subnormal
+                         (logior (ash sign 63) (ash m (+ e 1074)))
+                         (logior (ash sign 63) (ash exp 52)
+                                 (ldb (byte 52 0) (ash m (- 53 len))))))))))))
+
+(defun bits-double (b)
+  "The double (or inf / minf) with IEEE 754 encoding B."
+  (let ((sign (if (logbitp 63 b) -1 1))
+        (exp (ldb (byte 11 52) b))
+        (frac (ldb (byte 52 0) b)))
+    (cond ((= exp 2047) (if (zerop frac) (if (= sign 1) 'inf 'minf) :nan))
+          ((zerop exp) (* sign (scale-float (cl:float frac 1d0) -1074)))
+          (t (* sign (scale-float (cl:float (+ frac (ash 1 52)) 1d0) (- exp 1075)))))))
+
+(defun octets (n count)
+  (loop for i from (1- count) downto 0 collect (ldb (byte 8 (* 8 i)) n)))
+
+(defparameter *dec-octets* '((ill . 0) (trv . 4) (def . 8) (dac . 12) (com . 16)))
+
+(defun interval-encode (lo hi &optional dec)
+  "The interchange octets (a list of 16, or 17 with a decoration) for the
+interval; ends that are not doubles are first rounded outward to doubles."
+  (let* ((l (cond ((null lo) 'inf) ((symbolp lo) lo) ((floatp lo) lo) (t (rat-double lo 'down))))
+         (h (cond ((null lo) 'minf) ((symbolp hi) hi) ((floatp hi) hi) (t (rat-double hi 'up))))
+         (bare (append (octets (double-bits l) 8) (octets (double-bits h) 8))))
+    (if dec (append bare (list (cdr (assoc dec *dec-octets*)))) bare)))
+
+(defun interval-decode (octets)
+  "The interval from interchange octets: (lo hi) from 16, (lo hi dec) from
+17; the empty interval is nil (or (nil nil trv))."
+  (flet ((word (start) (reduce (lambda (acc o) (+ (* acc 256) o)) (subseq octets start (+ start 8)))))
+    (let* ((l (bits-double (word 0)))
+           (h (bits-double (word 8)))
+           (dec (and (= (length octets) 17) (car (rassoc (nth 16 octets) *dec-octets*))))
+           (empty (and (eq l 'inf) (eq h 'minf))))
+      (cond ((eq dec 'ill) (nai))
+            (empty (if dec (list nil nil 'trv) nil))
+            (dec (list l h dec))
+            (t (list l h))))))

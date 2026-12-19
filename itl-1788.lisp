@@ -13,6 +13,8 @@
 ;;; the suite cannot tell; these are listed for checking by other means);
 ;;; WRONG = misses part of it, or a wrong value;
 ;;; error = a Lisp error;  skip = an operation or form not handled here.
+;;; signal = the right value, but not the exception the test expects (or one
+;;; it does not expect).
 ;;; (itl-tests.lisp runs the same suite on intervals.lsp's own operations.)
 
 (load (merge-pathnames "intervals.lsp" *load-truename*))
@@ -227,7 +229,7 @@ gives NaN or false)."
 
 (defun record (name result line)
   (incf (gethash (list name result) *tally* 0))
-  (when (and (member result '(:wrong :error :narrower))
+  (when (and (member result '(:wrong :error :narrower :signal))
              (or *verbose* (< (length (gethash name *samples*)) 3)))
     (push line (gethash name *samples*))))
 
@@ -235,7 +237,10 @@ gives NaN or false)."
   (let* ((eqpos (search " = " text))
          (lhs (subseq text 0 eqpos))
          (rhs (string-right-trim "; " (subseq text (+ eqpos 3))))
-         (rhs (let ((sig (search "signal" rhs))) (if sig (subseq rhs 0 sig) rhs)))
+         (sig-pos (search "signal" rhs))
+         (want-signal (and sig-pos (string-trim " " (subseq rhs (+ sig-pos 6)))))
+         (rhs (if sig-pos (subseq rhs 0 sig-pos) rhs))
+         (raised nil)
          (sp (position-if (lambda (c) (member c '(#\Space #\Tab))) lhs))
          (name (subseq lhs 0 sp))
          (entry (find name *ops* :key #'first :test #'string=))
@@ -251,7 +256,9 @@ gives NaN or false)."
           (t (let ((result
                      (handler-case
                          (let ((ours (let ((*standard-output* (make-broadcast-stream)))
-                                       (call-op entry toks))))
+                                       (handler-bind ((interval-exception
+                                                        (lambda (c) (push (exception-name c) raised))))
+                                         (call-op entry toks)))))
                            (cond ((eq ours :skip) :skip)
                                  ((eq (fourth entry) 'i)
                                   (judge-interval ours (second (first want))))
@@ -280,6 +287,11 @@ gives NaN or false)."
                                       :exact :wrong))
                                  (t (judge-value ours (want-value (first want))))))
                        (serious-condition () :error))))
+               ;; the value is right but the signal is not
+               (when (and (member result '(:exact :narrower :wider))
+                          (not (equal (and want-signal (list want-signal))
+                                      (remove-duplicates raised :test #'string=))))
+                 (setf result :signal))
                (record name result text))))))
 
 ;;; Table of operations (filled in as functions are written)
@@ -480,11 +492,11 @@ gives NaN or false)."
 (let ((names (sort (remove-duplicates (loop for k being the hash-keys of *tally* collect (first k))
                                       :test #'string=)
                    #'string<))
-      (totals (list 0 0 0 0 0 0)))
-  (format t "~%~20a ~7a ~7a ~8a ~7a ~7a ~7a~%" "operation" "exact" "wider" "narrower" "WRONG" "error" "skip")
+      (totals (list 0 0 0 0 0 0 0)))
+  (format t "~%~20a ~7a ~7a ~8a ~7a ~7a ~7a ~7a~%" "operation" "exact" "wider" "narrower" "WRONG" "error" "skip" "signal")
   (dolist (nm names)
     (let ((row (mapcar (lambda (r) (gethash (list nm r) *tally* 0))
-                       '(:exact :wider :narrower :wrong :error :skip))))
+                       '(:exact :wider :narrower :wrong :error :skip :signal))))
       (setf totals (mapcar #'+ totals row))
       (format t "~20a ~{~7d ~}~%" nm row)))
   (format t "~20a ~{~7d ~}~%" "TOTAL" totals)

@@ -16,7 +16,7 @@ Starter skeleton written by Claude (an AI).
 Returns: '$done"
 
   (with-bigfloat-ends
-  (let ((result (nums-to-interval (from-max lo) (from-max hi))))
+  (let ((result (interval-from-nums (from-max lo) (from-max hi))))
   (cond ((null result) nil)
   (t (push (list '(mequal simp) v 
     (make-interval (first result) (second result))) *ranges*)
@@ -58,14 +58,15 @@ Returns: '$done"
 
 (defun $interval (a &optional (b nil b-given))
 "Typed interval(a,b). Numbers and inf/minf are checked: a reversed or
-impossible pair gives the empty interval, with a message. Anything
-else, such as interval(a,b) with symbols, is left as typed."
+impossible pair gives the empty interval, with a message (1788
+UndefinedOperation). Anything else, such as interval(a,b) with symbols, is
+left as typed."
 (with-bigfloat-ends
 (let ((lo (from-max a)) (hi (from-max b)))
   (flet ((end-p (v) (or (numberp v) (member v '(inf minf)))))
     (cond ((not b-given) (list '($interval simp) a))   ; interval(empty)
           ((and (end-p lo) (end-p hi))
-           (let ((result (nums-to-interval lo hi)))
+           (let ((result (interval-from-nums lo hi)))
              (if result (make-interval lo hi) (empty-max))))
           (t (list '($interval simp) a b)))))))
 
@@ -83,9 +84,18 @@ else, such as interval(a,b) with symbols, is left as typed."
 "(lo hi) enclosing the constant x, or nil if x is not a known constant."
   (and (symbolp x) (cdr (assoc x *constant-enclosures*))))
 
+(defun numeric-ends-p (x)
+"An interval whose ends are numbers, inf or minf (or the empty interval), not
+symbols as in interval(a,b)."
+  (and (interval-p x)
+       (or (equal (cdr x) '($empty))
+           (every (lambda (e) (let ((v (from-max e)))
+                                (or (numberp v) (member v '(inf minf)))))
+                  (cdr x)))))
+
 (defun operand-p (e)
-"Is it an interval, a number or a known constant?"
-  (or (interval-p e) (empty-symbol-p e) (numberp (from-max e))
+"Is it a numeric interval, a number or a known constant?"
+  (or (numeric-ends-p e) (empty-symbol-p e) (numberp (from-max e))
       (constant-pair e)))
 
 (defun combine-terms (ia-fn terms)
@@ -96,15 +106,17 @@ else, such as interval(a,b) with symbols, is left as typed."
 
 (defun combine-consts (ia-fn consts)
 "Combines all constants and intervals."
-  (let ((r (reduce (lambda (p q) (apply ia-fn (append p q)))
+  ;; an empty partial result is nil; keep it as the pair (nil nil)
+  (let ((r (reduce (lambda (p q) (or (apply ia-fn (append p q)) (list nil nil)))
                    (mapcar #'interval-pair consts))))
     (make-interval (first r) (second r))))
 
 (defun opera (expr)
 
   (let ((op (caar expr)) (terms (cdr expr)))
-  (cond ((equal op 'mplus) (combine-terms #'interval-add terms))
-    ((equal op 'mtimes) (combine-terms #'interval-mult terms))
+  ;; tight (IEEE 1788) sums and products, from intervalsC.lisp
+  (cond ((equal op 'mplus) (combine-terms #'interval-add-tight terms))
+    ((equal op 'mtimes) (combine-terms #'interval-mult-tight terms))
   ))
 )
 
@@ -120,7 +132,7 @@ Pure Claude
   (let ((args (if z
                   (cdr x)
                   (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
-    (if (notany (lambda (a) (or (interval-p a) (empty-symbol-p a))) args)
+    (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simplus x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
           (if (rest terms)
@@ -140,7 +152,7 @@ Pure Claude
   (let ((args (if z
                   (cdr x)
                   (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
-    (if (notany (lambda (a) (or (interval-p a) (empty-symbol-p a))) args)
+    (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simptimes x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
           (if (rest terms)
@@ -153,12 +165,13 @@ Pure Claude
 (defun ia-expt (x w z)
 "
 - x is ((mexpt) base power). z says whether its arguments are already simplified.
-- Handles an interval raised to any integer power through interval-expt.
+- Handles an interval raised to any integer power through interval-pown
+  (IEEE 1788 pown, tight).
   A power of -1 is the reciprocal, which also gives division, since Maxima
   stores a/b as a*b^(-1).
 - Handles an interval (or a number) raised to an interval through
-  interval-interval, X^Y = {x^y}. A base below 0 has no real value for a
-  range of exponents, so that gives the empty interval.
+  interval-pow (IEEE 1788 pow), X^Y = {x^y}. A base below 0 has no real
+  value for a range of exponents, so that gives the empty interval.
 - Anything else goes to Maxima's own simpexpt.
 "
   (with-bigfloat-ends
@@ -167,16 +180,22 @@ Pure Claude
                    (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
          (base (first args))
          (power (second args)))
+    ;; interval(n,n) with n a whole number is the exponent n (as before,
+    ;; so negative bases still work: interval(-3,-2)^interval(3,3))
+    (when (and (interval-p power) (not (equal (cdr power) '($empty))))
+      (let ((pp (interval-pair power)))
+        (when (and (integerp (first pp)) (eql (first pp) (second pp)))
+          (setf power (first pp)))))
     (cond ((and (interval-p base) (integerp power))
            (let* ((pair (interval-pair base))
-                  (r (interval-expt (first pair) (second pair) power)))
+                  (r (interval-pown (first pair) (second pair) power)))
              (make-interval (first r) (second r))))
           ((and (interval-p power)
                 (or (interval-p base) (numberp (from-max base))))
            (let* ((bp (interval-pair base))
                   (pp (interval-pair power))
-                  (r (interval-interval (first bp) (second bp)
-                                        (first pp) (second pp))))
+                  (r (interval-pow (first bp) (second bp)
+                                   (first pp) (second pp))))
              (make-interval (first r) (second r))))
           (t (simpexpt x w z))))))
 

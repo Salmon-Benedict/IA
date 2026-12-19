@@ -12,12 +12,13 @@ up in the discussion on the Maxima email list, with citations in my references.t
 - `lisp-h.lsp`: small helper functions for the library (loaded by `intervals.lsp`)
 - `intervalA-maxima.lisp`: named functions for Maxima
 - `intervalA-ops.lisp`: operator support (`+`, `-`, `*`, `/` and whole-number powers work) and named intervals
-- `intervalA-maxima-2.lisp`: interval exponents, `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`, `tan` and the constants `%pi`, `%e` in Maxima (loaded by `intervalA-ops.lisp`)
+- `intervalA-maxima-2.lisp`: interval exponents, `sqrt`, `exp`, `log`, `abs`, the trigonometric and hyperbolic functions and their inverses, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2`, the constants `%pi`, `%e`, and the other IEEE 1788 operations as named functions in Maxima (loaded by `intervalA-ops.lisp`)
 - `intervalsC.lisp`: the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below); it also supplies the Maxima functions above (loaded by `intervalA-maxima-2.lisp`)
 - `IA-tests.lisp`: tests for the library
 - `ops-tests.lisp`: tests for the Maxima operators (run inside Maxima)
 - `itl-tests.lisp`: runs the external ITF1788 test cases on the library's operations
 - `itl-1788.lisp`: runs the whole ITF1788 suite on `intervalsC.lisp`
+- `intervalsC-tests.lisp`: tests for `intervalsC.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding)
 
 ## Use
 
@@ -38,7 +39,7 @@ In Maxima:
 ## Progress report
 
 Progress has been made with the operators: `+`, `-`, `*`, `/`, whole-number
-powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`, `tan` and the constants `%pi` and `%e` on intervals. Current work is on the limitations of intervals standing in for
+powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2` and the constants `%pi` and `%e` on intervals. In Maxima these now use the tight IEEE 1788 functions of `intervalsC.lisp`. Current work is on the limitations of intervals standing in for
 values in algebraic expressions (see below).
 
 **Core library**
@@ -71,6 +72,30 @@ values in algebraic expressions (see below).
 
 - `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
   `interval_hull`, `interval_intersect`, `interval_sqr`, `interval_recip`
+  (tight, from `intervalsC.lisp`)
+- The other IEEE 1788 operations as named functions:
+  - numbers: `interval_inf`, `_sup`, `_mid`, `_rad`, `_midrad`, `_wid`,
+    `_mag`, `_mig` (`und` where 1788 gives NaN, as for the empty interval)
+  - comparisons: `interval_emptyp`, `_entirep`, `_equal`, `_subset`, `_less`,
+    `_precedes`, `_interior`, `_strict_less`, `_strict_precedes`, `_disjoint`,
+    `_commonp`, `_singletonp`, `_member(x, X)`, and `interval_overlap`
+    (`meets`, `overlaps`, `contains`, ...)
+  - functions: `interval_pown(X, n)`, `_rootn(X, n)`, `_pow`, `_hypot`,
+    `_fma`, `_exp2`, `_exp10`, `_expm1`, `_log2`, `_log10`, `_logp1`,
+    `_rsqrt`, `_trunc`, `_round_ties_to_even`, `_round_ties_to_away`,
+    `_cancel_minus`, `_cancel_plus`
+  - reverse operations, called as `f_rev(C, X)`: `interval_abs_rev`,
+    `_sqr_rev`, `_cosh_rev`, `_sin_rev`, `_cos_rev`, `_tan_rev`,
+    `_pown_rev(C, n)`, `_mul_rev(B, C, X)`, `_mul_rev_to_pair(B, C)`,
+    `_pow_rev1`, `_pow_rev2`
+  - text: `interval_from_text("[1.2345]")`, `interval_to_text(X)`,
+    `interval_to_text(X, digits)`, `interval_to_text(X, digits, uncertain)`,
+    `interval_to_exact(X)` and `interval_from_exact(s)`; interchange octets:
+    `interval_encode(X)`, `interval_decode(list)`
+- 1788 exceptions show as a message, and the operation still returns its
+  result: `interval(3,1)` prints
+  `interval: UndefinedOperation in numsToInterval: ends 3, 1` and gives
+  `interval(empty)`
 - Conversion of Maxima's ratios and infinities
 - Bigfloats: a bigfloat end comes in as its exact value (`bigfloat-way-in`).
   When any input was a bigfloat, the result goes out as bigfloats at the current
@@ -89,13 +114,14 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 152 checks for the Maxima operators and named intervals, shown as command,
-  output and expected output. Run from this folder:
+- 211 checks for the Maxima operators, functions and named intervals, shown as
+  command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
 
-- The whole ITF1788 suite on `intervalsC.lisp`: see "IEEE 1788 functions"
-  below.
+- The whole ITF1788 suite on `intervalsC.lisp`, and 30 checks of its text and
+  encoding functions (`sbcl --script intervalsC-tests.lisp`): see "IEEE 1788
+  functions" below.
 
 **Operator support**
 
@@ -149,7 +175,7 @@ The limitations found so far:
 | An expression with a symbol that has no range is left unevaluated | `interval(1,2)^x`, and `interval(1,2)^(5 - x + interval(1,2))` becomes `interval(1,2)^(interval(6,7)-x)` |
 | `%pi` and `%e` stand in as two doubles that enclose them, so results are slightly wider than the true range | `sin(%pi*interval(0,1))` gives `interval(-1.2e-15,1)` |
 | `tan` of an interval that may contain a pole is the whole line, not two pieces | `tan(interval(1,2))` gives `interval(minf,inf)` |
-| Other functions are left unevaluated | `asin`, `atan`, `sinh`, `cosh`, `tanh`, `gamma` of an interval |
+| Functions outside IEEE 1788 are left unevaluated | `gamma`, `erf`, `sec` of an interval |
 | The dependency problem: each occurrence of a variable is independent, so the result can be much wider than the true range | `x^2 - 3*x + 2` on [1,2] gives `[-3,3]`; the true range is about `[-0.25,0]` |
 | Named ranges apply everywhere, including to the output of other commands | after `setrange(p,1,2)`, `solve(p^2=4)` shows `[interval(1,2) = -2, ...]` |
 | Not yet tried | `diff`, `integrate`, `limit`, lists, matrices, plotting |
@@ -161,11 +187,12 @@ does not edit Maxima's files.
 
 | Lisp definition | What it does |
 |---|---|
-| `ia-plus`, hooked on Maxima's `mplus` | `+` and `-` of intervals |
-| `ia-times`, hooked on Maxima's `mtimes` | `*` of intervals |
-| `ia-expt`, hooked on Maxima's `mexpt` | whole-number powers of an interval (through `interval-expt`); `^(-1)` is the reciprocal, and since Maxima stores `a/b` as `a*b^(-1)`, this is also how `/` works |
-| `ia-expt-2` (in `intervalA-maxima-2.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e` (the library's `interval-interval`); `sqrt` and other fractional number powers of an interval (`interval-interval-tight`, exact for perfect powers); `%e^X` is `exp`; whole-number powers still go to `ia-expt` |
-| `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, hooked on `%sin`, `%cos`, `%tan`, `%log`, `mabs` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
+| `ia-plus`, hooked on Maxima's `mplus` | `+` and `-` of intervals (`interval-add-tight`) |
+| `ia-times`, hooked on Maxima's `mtimes` | `*` of intervals (`interval-mult-tight`) |
+| `ia-expt`, hooked on Maxima's `mexpt` | whole-number powers of an interval (IEEE 1788 `pown`, `interval-pown`); `^(-1)` is the reciprocal, and since Maxima stores `a/b` as `a*b^(-1)`, this is also how `/` works |
+| `ia-expt-2` (in `intervalA-maxima-2.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `interval(n,n)`, still go to `ia-expt` |
+| `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, `ia-asin`, `ia-acos`, `ia-atan`, `ia-sinh`, `ia-cosh`, `ia-tanh`, `ia-asinh`, `ia-acosh`, `ia-atanh`, `ia-floor`, `ia-ceiling`, `ia-signum`, hooked on `%sin`, `%cos`, ..., `$floor`, `$ceiling`, `%signum` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
+| `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
 | `$interval` | the typed `interval(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 
@@ -236,6 +263,20 @@ math library.
   `"[-1/10, 1/10]"`, `"[0x1.8p3, 4]"`, `"[empty]"`, `"[entire]"`, `"[,]"`, and
   the uncertain form `"3.56?1"` (3.56 plus or minus 0.01; `?u`, `?d` and `??`
   too).
+- Exceptions: `undefined-operation`, `possibly-undefined-operation` and
+  `interval-part-of-nai`, raised with `signal` by the constructors, `set-dec`
+  and `interval-part`. Unhandled, they change nothing: the call still returns
+  its result (empty or NaI), as the standard asks. To see them, bind a
+  handler: `(handler-bind ((interval-exception (lambda (c) (print c))))
+  (text-to-interval "[3,1]"))`.
+- Formats: `interval-to-text` (decimal, rounded outward so that reading it
+  back contains the interval; `[l, u]` or the uncertain form `m?r`; any
+  number of digits), `interval-to-exact` and `exact-to-interval` (hex for
+  doubles, ratios otherwise; the round trip is exact), and the interchange
+  encoding `interval-encode` / `interval-decode` (16 octets: the IEEE 754
+  binary64 encodings of the two ends, most significant octet first, plus one
+  octet for a decoration). The octet order and the decoration octet values
+  follow my reading of 1788 and have not been checked against its text.
 - Decorations: a decorated interval is the list `(lo hi dec)`, `dec` one of
   `com`, `dac`, `def`, `trv`, or `ill` for NaI (not an interval). `new-dec`,
   `set-dec`, `interval-part`, `decoration-part`, `nai-p`,
@@ -249,7 +290,10 @@ math library.
     sbcl --script itl-1788.lisp /path/to/ITF1788/
 
 Results: 9120 exact, 18 narrower than the expected answer, 0 wider, 0 wrong,
-0 Lisp errors. The 18 narrower ones (9 cases, each in a bare and a decorated
+0 Lisp errors. The 74 cases that expect an exception raise it, except one,
+`"[1.0000000000000001, 1.0000000000000002]"`, where the suite expects
+`PossiblyUndefinedOperation` but the ends are in order (its decorated twin
+expects none), so none is raised. The 18 narrower ones (9 cases, each in a bare and a decorated
 version, in `cosRevBin`, `sinRevBin`, `tanRevBin`, `pownRev` and `powRev2`)
 were checked at high precision with mpmath: they contain the true answer and
 are the tightest doubles, where the suite's expected answer is a little looser.
@@ -261,14 +305,10 @@ range: all were the correctly rounded doubles.
 
 **Not done**
 
-- Exceptions: where 1788 asks for a signal (such as `UndefinedOperation`), the
-  functions return the empty interval or NaI without one.
-- Only binary64. There are no other formats, no mixed-format operations, and no
-  interchange encoding; `text-to-interval` reads text but there is no
-  interval-to-text.
-- The Maxima interface does not use most of these functions yet; `asin`,
-  `atan`, the hyperbolic functions, decorations and the rest are reachable
-  only from Lisp.
+- Only binary64, so there are no mixed-format operations. Bigfloats are
+  handled by the Maxima interface (exact on the way in, rounded outward at
+  `fpprec` on the way out), not as a second 1788 format.
+- Decorations are reachable only from Lisp, not yet from Maxima.
 - Speed: a function value takes about 5 ms, since each is computed with
   exact rationals.
 - No claim of conformance: this has been tested against ITF1788, not checked
@@ -277,17 +317,20 @@ range: all were the correctly rounded doubles.
 ## Floating-point handling
 
 - Integer and ratio endpoints are computed exactly.
-- Float results are widened outward by |x| × 2ε after the operation
-  (a float zero by the smallest positive float).
-- Bounds are not the tightest possible, which the standard asks of the
+- In Maxima, float results are the tightest doubles (the functions of
+  `intervalsC.lisp`).
+- In the core library (`intervals.lsp`), float results are widened outward by
+  |x| × 2ε after the operation (a float zero by the smallest positive float),
+  so its bounds are not the tightest possible, which the standard asks of the
   basic operations.
 - Bigfloat endpoints are computed exactly as rationals and rounded outward to
   bigfloats at `fpprec` on the way out.
 
 **Known limitations**
 
-- Containment is not guaranteed when one call mixes floats and ratios.
-- Very large float results can overflow with an error.
+- In the core library, containment is not guaranteed when one call mixes
+  floats and ratios, and very large float results can overflow with an error.
+  (Maxima now uses the tight functions, which have neither problem.)
 - `interval(nil,nil)` is not yet handled politely.
 - `sin`, `cos`, `tan`, `exp`, `log` and fractional powers give double results,
   so with bigfloat inputs their results are correct enclosures but good to only
@@ -326,17 +369,18 @@ range: all were the correctly rounded doubles.
 
 **Known errors**
 
-Found in a review on 2026-12-17; not yet fixed. Fixed since: bigfloat ends in
-`+` and `*` (bigfloats are now handled), and `{0}^negative` with a float zero
-(now empty).
+Found in a review on 2026-12-17. Fixed since: bigfloat ends in `+` and `*`
+(bigfloats are now handled), `{0}^negative` with a float zero (now empty), and
+in Maxima (2026-12-18): an empty interval first in a sum or product of three
+terms, and `interval(a,b)+1` (left as typed). Maxima's operators now use the
+tight functions, so the rows marked "library" no longer happen there; they
+remain in `intervals.lsp`.
 
 | Error | Example |
 |---|---|
-| A sum or product of three or more terms with an empty interval first gives a Lisp error | `interval(3,1)+interval(1,2)+interval(3,4)` |
-| An interval with symbolic ends gives a Lisp error in `+` and `*` | `interval(a,b)+1`; `setrange(t,0,%pi)` then `t+1` |
-| A float zero end with an infinite end gives a Lisp error in an even power (library only; the Maxima `^` avoids it for interval exponents) | `(interval-expt 0.0d0 'inf 2)` |
-| A square can come back with a low end just below 0 | `(interval-expt 0.0d0 3.0d0 2)` gives `(-5.0d-324 9.000000000000002d0)` |
-| Mixed ratio and float inputs can miss the true value | `(interval-add 1/3 1/3 -0.3333333333333333d0 -0.3333333333333333d0)` gives `(-5.0d-324 5.0d-324)`; the true sum is about 1.85e-17 |
+| A float zero end with an infinite end gives a Lisp error in an even power (library) | `(interval-expt 0.0d0 'inf 2)` |
+| A square can come back with a low end just below 0 (library) | `(interval-expt 0.0d0 3.0d0 2)` gives `(-5.0d-324 9.000000000000002d0)` |
+| Mixed ratio and float inputs can miss the true value (library) | `(interval-add 1/3 1/3 -0.3333333333333333d0 -0.3333333333333333d0)` gives `(-5.0d-324 5.0d-324)`; the true sum is about 1.85e-17 |
 | The hull of two empty intervals is `(nil nil)`, not `nil` | `(interval-hull nil nil nil nil)` |
 | Functions made with `def-interval-op` have no docstring: the macro puts the string inside its `unless` | `(documentation 'interval-add 'function)` is `nil` |
 
@@ -348,13 +392,14 @@ Found in a review on 2026-12-17; not yet fixed. Fixed since: bigfloat ends in
    order: ~~whole-number powers (`X^3`, `X^(-2)`)~~ (done); ~~`interval^interval`~~
    (done, with double-precision bracketing and exact results for perfect
    powers); ~~enclosures for `%pi`, `%e`~~ (done); ~~`sqrt`, `abs`, `exp`, `log`~~
-   (done); ~~`sin`, `cos`, `tan`~~ (done). Still to do in Maxima: `asin`, `acos`,
-   `atan`, the hyperbolic functions (the library functions are now in
-   `intervalsC.lisp`), and a review of the `intervalsC.lisp` code (written by
-   Claude; checked against mpmath and ITF1788, not yet read line by line).
+   (done); ~~`sin`, `cos`, `tan`~~ (done); ~~`asin`, `acos`, `atan`, the
+   hyperbolic functions~~ (done). Still to do: a review of the
+   `intervalsC.lisp` code (written by Claude; checked against mpmath and
+   ITF1788, not yet read line by line).
    Possibly an ∩ (intersection) operator.
-2. [ ] Overflow: very large float results (products, quotients, squares,
-   reciprocals) should give `inf` or `minf`, not a Lisp error. The rounding
+2. [ ] Overflow in the core library: very large float results (products,
+   quotients, squares, reciprocals) should give `inf` or `minf`, not a Lisp
+   error (Maxima already does, through the tight functions). The rounding
    functions already handle an infinite float; what is left is to mask SBCL's
    float traps in `def-interval-op` and `interval-sqr`.
 3. [ ] `unsetrange`: a way to remove a named range (`kill(x)` does not).
@@ -407,11 +452,11 @@ Found in a review on 2026-12-17; not yet fixed. Fixed since: bigfloat ends in
 ### Longer term: IEEE 1788
 
 Ticked items are in `intervalsC.lisp` (see "IEEE 1788 functions"), passing
-ITF1788; they are not yet in the core library or in Maxima.
+ITF1788, and reachable from Maxima (decorations from Lisp only); they are not
+in the core library.
 
 - [x] Constants and other constructors: empty, entire, textToInterval, setDec
-- [ ] Validation and exceptions: invalid endpoints and NaI are done; signals
-      and warnings are not
+- [x] Validation and exceptions: invalid endpoints, NaI, signals
 - [x] Negation, fused multiply-add
 - [x] Elementary functions: square root, powers, exponentials, logarithms,
       trigonometric and hyperbolic functions, rounding, absolute value, min, max
@@ -424,8 +469,7 @@ ITF1788; they are not yet in the core library or in Maxima.
 - [x] Recommended extras: overlap, rootn, expm1, logp1, hypot, rSqrt,
       isCommonInterval, isSingleton, isMember
 - [x] Exact sums and dot products
-- [ ] Text and interchange formats: text input is done; text output and
-      interchange formats are not
+- [x] Text and interchange formats
 - [ ] Conformance documentation
 
 The list of remaining items is based on a third-party summary of IEEE 1788

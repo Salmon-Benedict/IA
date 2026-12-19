@@ -10,6 +10,9 @@ Claude wrote the converters and macros that migrate the CLisp code.
 (in-package :maxima)
 ;(load "intervals.lsp")
 (load (merge-pathnames "intervals.lsp" *load-truename*))
+;; The IEEE 1788 functions (tight results, decorations, exceptions)
+(unless (fboundp 'interval-add-tight)
+  (load (merge-pathnames "intervalsC.lisp" *load-truename*)))
 
 
 ;;; How an empty interval is shown. The user sets it in Maxima:
@@ -34,8 +37,14 @@ Claude wrote the converters and macros that migrate the CLisp code.
 (defvar *bigfloat-ends* :off)
 
 (defmacro with-bigfloat-ends (&body body)
-  "Run BODY as one operation: bigfloats seen in it make its results bigfloats."
-  `(let ((*bigfloat-ends* nil)) ,@body))
+  "Run BODY as one operation: bigfloats seen in it make its results bigfloats.
+An IEEE 1788 exception raised inside it (such as UndefinedOperation for a
+reversed interval) is shown as a message; the operation still returns its
+result."
+  `(let ((*bigfloat-ends* nil))
+     (handler-bind ((interval-exception
+                      (lambda (c) (mtell "interval: ~a~%" c))))
+       ,@body)))
 
 ;;; Converting operands between Maxima and the library
 (defun from-max (x)
@@ -78,11 +87,12 @@ end; it matters only when the result is given as a bigfloat."
      (with-bigfloat-ends
        (to-mlist (,fn (from-max (second x)) (from-max (third x)))))))
 
-(def-wrapper $interval_add interval-add)
-(def-wrapper $interval_sub interval-sub)
-(def-wrapper $interval_mult interval-mult)
-(def-wrapper $interval_div interval-div)
+;; The arithmetic uses the tight (IEEE 1788) versions in intervalsC.lisp.
+(def-wrapper $interval_add interval-add-tight)
+(def-wrapper $interval_sub interval-sub-tight)
+(def-wrapper $interval_mult interval-mult-tight)
+(def-wrapper $interval_div interval-div-tight)
 (def-wrapper $interval_hull interval-hull)
 (def-wrapper $interval_intersect interval-intersect)
-(def-wrapper-unary $interval_sqr interval-sqr)
-(def-wrapper-unary $interval_recip interval-recip)
+(def-wrapper-unary $interval_sqr interval-sqr-tight)
+(def-wrapper-unary $interval_recip interval-recip-tight)

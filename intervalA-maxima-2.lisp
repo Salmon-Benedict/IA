@@ -1,7 +1,10 @@
 #|
 Goal: to develop interval arithmetic (IA) following the IEEE 1788 guidelines.
 Functions of intervals in Maxima: powers with interval exponents (X^Y), sqrt,
-exp, log, abs, sin, cos, tan, and the constants %pi and %e.
+exp, log, abs, the trigonometric and hyperbolic functions and their inverses,
+floor, ceiling, signum, max, min, atan2, the constants %pi and %e, and the
+other IEEE 1788 operations as named functions (interval_mid, interval_subset,
+interval_from_text, ...).
 Part of Stewart Breier's interval package.
 Written by Claude (an AI).
 
@@ -11,7 +14,8 @@ The numerical work is in intervalsC.lisp.
 |#
 
 (in-package :maxima)
-(load (merge-pathnames "intervalsC.lisp" *load-truename*))
+(unless (fboundp 'interval-add-tight)
+  (load (merge-pathnames "intervalsC.lisp" *load-truename*)))
 
 ;;; Constants. %pi and %e have no exact interval form, so they stay symbols
 ;;; until they meet an interval; then they stand in as the two adjacent doubles
@@ -69,6 +73,44 @@ interval, or the empty interval when FN returns nil."
 (def-ia-function ia-tan %tan interval-tan)
 (def-ia-function ia-log %log interval-log)
 (def-ia-function ia-abs mabs interval-abs)
+(def-ia-function ia-asin %asin interval-asin)
+(def-ia-function ia-acos %acos interval-acos)
+(def-ia-function ia-atan %atan interval-atan)
+(def-ia-function ia-sinh %sinh interval-sinh)
+(def-ia-function ia-cosh %cosh interval-cosh)
+(def-ia-function ia-tanh %tanh interval-tanh)
+(def-ia-function ia-asinh %asinh interval-asinh)
+(def-ia-function ia-acosh %acosh interval-acosh)
+(def-ia-function ia-atanh %atanh interval-atanh)
+(def-ia-function ia-floor $floor interval-floor)
+(def-ia-function ia-ceiling $ceiling interval-ceil)
+(def-ia-function ia-signum %signum interval-sign)
+
+;;; Functions of several arguments: max, min (any number) and atan2(y, x).
+;;; As above, they act only when every argument is a numeric interval, a
+;;; number or %pi / %e, and at least one is an interval.
+
+(defmacro def-ia-function-n (name op fn &optional arity)
+  `(progn
+     (unless (get ',op 'ia-original-operators)
+       (setf (get ',op 'ia-original-operators) (get ',op 'operators)))
+     (defun ,name (x w z)
+       (with-bigfloat-ends
+       (let ((args (if z
+                       (cdr x)
+                       (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+         (if (and args (some #'interval-p args) (every #'usable-operand-p args)
+                  ,(if arity `(= (length args) ,arity) t))
+             (let ((r (reduce (lambda (p q) (funcall #',fn (first p) (second p)
+                                                     (first q) (second q)))
+                              (mapcar #'interval-pair args))))
+               (make-interval (first r) (second r)))
+             (funcall (get ',op 'ia-original-operators) x w z)))))
+     (setf (get ',op 'operators) ',name)))
+
+(def-ia-function-n ia-max $max interval-max)
+(def-ia-function-n ia-min $min interval-min)
+(def-ia-function-n ia-atan2 %atan2 interval-atan2 2)
 
 ;;; Powers: sqrt(X) and exp(X) arrive here too, as X^(1/2) and %e^X.
 
@@ -77,9 +119,10 @@ interval, or the empty interval when FN returns nil."
 - Same arguments as ia-expt: x is ((mexpt) base power); z says whether they
   are already simplified.
 - %e^interval is exp.
-- A number or interval raised to an interval (or to %pi, %e) is X^Y, by the
-  library's interval-interval.
-- A fractional number power of an interval is a point exponent, so 1/2 is sqrt.
+- A number or interval raised to an interval (or to %pi, %e) is X^Y, by
+  interval-pow (IEEE 1788 pow, tight).
+- A fractional number power of an interval is a point exponent, so 1/2 is
+  sqrt; exact roots stay exact (sqrt(interval(4,9)) is interval(2,3)).
 - A whole-number power of a numeric interval goes to ia-expt (exact).
 - Anything else, such as interval(1,2)^x or interval(a,b)^2, stays as typed.
 "
@@ -89,25 +132,171 @@ interval, or the empty interval when FN returns nil."
                    (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
          (base (first args))
          (power (second args)))
+    ;; interval(n,n) with n a whole number is the exponent n: pown
+    (when (and (numeric-interval-p power) (not (equal (cdr power) '($empty)))
+               (interval-p base))
+      (let ((pp (interval-pair power)))
+        (when (and (integerp (first pp)) (eql (first pp) (second pp)))
+          (return-from ia-expt-2 (ia-expt (list (car x) base (first pp)) w t)))))
     (cond ((and (eq base '$%e) (numeric-interval-p power))
            (apply-interval-fn #'interval-exp power))
           ((and (usable-operand-p base) (usable-operand-p power)
                 (or (interval-p base) (interval-p power))
                 (not (and (interval-p base) (integerp power))))
-           ;; An interval exponent goes to the library's interval-interval.
-           ;; A fractional number, such as 1/2 from sqrt, goes to
-           ;; interval-interval-tight, which gives exact roots: (4 9) with 1/2
-           ;; is (2 3). A point exponent never meets 0^0 (0 is a whole number).
+           ;; IEEE 1788 pow: x > 0, or x = 0 with y > 0.  Exact inputs with
+           ;; an exact answer give it exactly: (4 9) with 1/2 is (2 3).
            (let* ((bp (interval-pair base))
                   (pp (interval-pair power))
-                  (r (funcall (if (rationalp (from-max power))
-                                  #'interval-interval-tight
-                                  #'interval-interval)
-                              (first bp) (second bp) (first pp) (second pp))))
+                  (r (interval-pow (first bp) (second bp) (first pp) (second pp))))
              (make-interval (first r) (second r))))
-          ;; whole-number power of a numeric interval: exact (interval-expt)
+          ;; whole-number power of a numeric interval: interval-pown
           ((and (numeric-interval-p base) (integerp power))
            (ia-expt x w z))
           (t (simpexpt x w z))))))
 
 (setf (get 'mexpt 'operators) 'ia-expt-2)
+
+;;; ------------------------------------------------------------------
+;;; The other IEEE 1788 operations, as named functions
+;;; ------------------------------------------------------------------
+;;; Arguments: an interval is interval(a,b) (or a number, or %pi / %e); n is
+;;; an integer.  Results: an interval; a number (und where 1788 gives NaN,
+;;; such as the midpoint of the empty interval); true / false; or a symbol
+;;; (interval_overlap).
+
+(defun ia-arg (x kind)
+  "One argument for a library call, as a list of Lisp values."
+  (ecase kind
+    (i (interval-pair x))
+    ((n k) (list (from-max x)))))
+
+(defun ia-value (v)
+  "A library value for Maxima: numbers, inf / minf, und for NaN, true /
+false, and keywords (from interval-overlap) as symbols."
+  (cond ((eq v 'nan) '$und)
+        ((eq v t) t)
+        ((null v) nil)
+        ((keywordp v) (intern (concatenate 'string "$" (symbol-name v))
+                              :maxima))
+        ((and (eq *bigfloat-ends* t) (rationalp v)) ($bfloat (to-max v)))
+        (t (to-max v))))
+
+(defmacro def-named (mname fn kinds result)
+  "Define the Maxima function MNAME on the library function FN.  KINDS lists
+the argument kinds (i, n, k); RESULT is i (interval), ii (two intervals, as a
+list), v (value) or vv (two values, as a list)."
+  (let ((vars (loop for nil in kinds collect (gensym))))
+    `(defun ,mname ,vars
+       (with-bigfloat-ends
+         (let ((r (apply #',fn (append ,@(loop for v in vars for k in kinds
+                                               collect `(ia-arg ,v ',k))))))
+           ,(ecase result
+              (i '(make-interval (first r) (second r)))
+              (ii '(list '(mlist) (make-interval (first (first r)) (second (first r)))
+                         (make-interval (first (second r)) (second (second r)))))
+              (v '(ia-value r))
+              (vv '(list '(mlist) (ia-value (first r)) (ia-value (second r))))))))))
+
+;; numeric functions
+(def-named $interval_inf interval-inf (i) v)
+(def-named $interval_sup interval-sup (i) v)
+(def-named $interval_mid interval-mid (i) v)
+(def-named $interval_rad interval-rad (i) v)
+(def-named $interval_midrad interval-mid-rad (i) vv)
+(def-named $interval_wid interval-wid (i) v)
+(def-named $interval_mag interval-mag (i) v)
+(def-named $interval_mig interval-mig (i) v)
+;; comparisons
+(def-named $interval_emptyp interval-empty-p (i) v)
+(def-named $interval_entirep interval-entire-p (i) v)
+(def-named $interval_equal interval-equal-p (i i) v)
+(def-named $interval_subset interval-subset-p (i i) v)
+(def-named $interval_less interval-less-p (i i) v)
+(def-named $interval_precedes interval-precedes-p (i i) v)
+(def-named $interval_interior interval-interior-p (i i) v)
+(def-named $interval_strict_less interval-strict-less-p (i i) v)
+(def-named $interval_strict_precedes interval-strict-precedes-p (i i) v)
+(def-named $interval_disjoint interval-disjoint-p (i i) v)
+(def-named $interval_commonp interval-common-p (i) v)
+(def-named $interval_singletonp interval-singleton-p (i) v)
+(def-named $interval_member interval-member-p (n i) v)
+(def-named $interval_overlap interval-overlap (i i) v)
+;; functions without a Maxima operator of their own
+(def-named $interval_pown interval-pown (i k) i)
+(def-named $interval_rootn interval-rootn (i k) i)
+(def-named $interval_pow interval-pow (i i) i)
+(def-named $interval_hypot interval-hypot (i i) i)
+(def-named $interval_fma interval-fma (i i i) i)
+(def-named $interval_exp2 interval-exp2 (i) i)
+(def-named $interval_exp10 interval-exp10 (i) i)
+(def-named $interval_expm1 interval-expm1 (i) i)
+(def-named $interval_log2 interval-log2 (i) i)
+(def-named $interval_log10 interval-log10 (i) i)
+(def-named $interval_logp1 interval-logp1 (i) i)
+(def-named $interval_rsqrt interval-rsqrt (i) i)
+(def-named $interval_trunc interval-trunc (i) i)
+(def-named $interval_round_ties_to_even interval-round-ties-to-even (i) i)
+(def-named $interval_round_ties_to_away interval-round-ties-to-away (i) i)
+(def-named $interval_cancel_minus interval-cancel-minus (i i) i)
+(def-named $interval_cancel_plus interval-cancel-plus (i i) i)
+;; reverse operations: the x in X with f(x) in C, called as f_rev(C, X)
+(def-named $interval_abs_rev interval-abs-rev (i i) i)
+(def-named $interval_sqr_rev interval-sqr-rev (i i) i)
+(def-named $interval_cosh_rev interval-cosh-rev (i i) i)
+(def-named $interval_sin_rev interval-sin-rev (i i) i)
+(def-named $interval_cos_rev interval-cos-rev (i i) i)
+(def-named $interval_tan_rev interval-tan-rev (i i) i)
+(def-named $interval_mul_rev interval-mul-rev (i i i) i)
+(def-named $interval_mul_rev_to_pair interval-mul-rev-to-pair (i i) ii)
+(def-named $interval_pow_rev1 interval-pow-rev1 (i i i) i)
+(def-named $interval_pow_rev2 interval-pow-rev2 (i i i) i)
+
+(defun $interval_pown_rev (c n &optional (x (list '($interval simp) '$minf '$inf)))
+  "x in X with x^n in C, called as interval_pown_rev(C, n) or (C, n, X)."
+  (with-bigfloat-ends
+    (let* ((cp (interval-pair c)) (xp (interval-pair x))
+           (r (interval-pown-rev (first cp) (second cp) n (first xp) (second xp))))
+      (make-interval (first r) (second r)))))
+
+;; constructors from text
+(defun $interval_from_text (text)
+  "The 1788 text forms: interval_from_text(\"[1.2345]\"), \"[1,+inf]\",
+\"3.56?1\", \"[empty]\", ...  Invalid text gives the empty interval, with a
+message."
+  (with-bigfloat-ends
+    (let ((r (text-to-interval text)))
+      (make-interval (first r) (second r)))))
+
+;; text output and exact text (IEEE 1788 sections 13.4, 14.4)
+(defun $interval_to_text (x &optional (digits 17) (form '$inf_sup))
+  "Decimal text for the interval X that, read back by interval_from_text,
+contains X: interval_to_text(X), (X, digits), or (X, digits, uncertain) for
+the form m?r."
+  (with-bigfloat-ends
+    (let ((p (interval-pair x)))
+      (interval-to-text (first p) (second p) :digits digits
+                        :form (if (eq form '$uncertain) :uncertain :inf-sup)))))
+
+(defun $interval_to_exact (x)
+  "Text that interval_from_exact reads back as exactly X."
+  (with-bigfloat-ends
+    (let ((p (interval-pair x)))
+      (interval-to-exact (first p) (second p)))))
+
+(defun $interval_from_exact (text)
+  "The interval written by interval_to_exact, with no rounding."
+  (with-bigfloat-ends
+    (let ((r (exact-to-interval text)))
+      (make-interval (first r) (second r)))))
+
+(defun $interval_encode (x)
+  "The 16 interchange octets of X (IEEE 754 binary64 low end, then high end)."
+  (with-bigfloat-ends
+    (let ((p (interval-pair x)))
+      (cons '(mlist) (interval-encode (first p) (second p))))))
+
+(defun $interval_decode (octets)
+  "The interval from 16 interchange octets (a Maxima list)."
+  (with-bigfloat-ends
+    (let ((r (interval-decode (rest octets))))
+      (make-interval (first r) (second r)))))
