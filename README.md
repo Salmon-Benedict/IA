@@ -15,6 +15,8 @@ You may consider it an "On the road to. . .IEEE 1788."
 - `ops-tests.lisp`: tests for the Maxima operators (run inside Maxima)
 - `itl-tests.lisp`: runs the external ITF1788 test cases on the library's operations
 - `itl-1788.lisp`: runs the whole ITF1788 suite on `intervalsC.lisp`
+- `json-1788.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
+- `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
 - `intervalsC-tests.lisp`: tests for `intervalsC.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding)
 
 ## Use
@@ -105,6 +107,15 @@ values in algebraic expressions (see below).
 **Testing**
 
 - 227 passing checks for the library
+- 2,383 cases whose expected answers were computed by
+  [MPFR](https://www.mpfr.org/) (through `gmpy2`), independently of this
+  library: 34 functions on random, very large, very small, unbounded and
+  hard-to-round inputs. All exact, as were 75,582 more from other random seeds
+  (2026-12-18). Not covered: `fma`, decorations, reverse operations, and the
+  rounding, comparison and set operations, which ITF1788 tests.
+
+      sbcl --script json-1788.lisp
+
 - 559 cases from the [ITF1788 test suite](https://github.com/oheim/ITF1788)
   (bare `add`, `sub`, `mul`, `div`, `recip`, `sqr`, `intersection`,
   `convexHull`): all 559 exact (411 before the migration of 2026-12-18). With a local copy of the suite:

@@ -15,9 +15,9 @@
 ;;; error = a Lisp error;  skip = an operation or form not handled here.
 ;;; signal = the right value, but not the exception the test expects (or one
 ;;; it does not expect).
-;;; (itl-tests.lisp runs the same suite on intervals.lsp's own operations.)
+;;; (itl-tests.lisp runs the suite's bare cases on the core library's operations.)
 
-(load (merge-pathnames "intervals.lsp" *load-truename*))
+(load (merge-pathnames "intervalsC.lisp" *load-truename*))
 
 (defparameter *args* (rest sb-ext:*posix-argv*))
 (defparameter *itl*
