@@ -58,10 +58,15 @@ anywhere; give the path to the file if you are not in the project folder.
 
     sbcl --noinform --non-interactive --load IA-tests.lisp
 
-In Maxima:
+In Maxima, load `intervalA-ops.lisp`; it loads the other Maxima files. Then
+the operators, the functions and the named functions all work:
 
-    load("./intervalA-maxima.lisp")$
-    interval_sub([1,2], [1,2]);    /* ia(-1, 1) */
+    load("./intervalA-ops.lisp")$
+    ia(1,2) - ia(1,2);             /* ia(-1,1) */
+    interval_sub([1,2], [1,2]);    /* ia(-1,1) */
+
+Loading only `intervalA-maxima.lisp` gives the named functions, such as
+`interval_sub`, but not the operators: `23.0*ia(-2,8)` would stay as typed.
 
 ## .lsp / .lisp Convention
 
@@ -96,6 +101,8 @@ values in algebraic expressions (see below).
 - Reversed endpoints, `inf` as a lower end and `minf` as an upper end give an
   empty result from every operation (`bad-interval-p`)
 - Set semantics: [1,2] - [1,2] gives [-1,1]
+- `point-simplify`: the number a for a single point [a, a] (the float end, if
+  there is one), otherwise the interval; used by Maxima for point results
 - Exact arithmetic for integers and ratios
 - Floats: each end is computed exactly and rounded outward once, to the
   nearest double (the tightest result); past the largest double it is `inf`
@@ -130,6 +137,10 @@ values in algebraic expressions (see below).
   `interval: UndefinedOperation in numsToInterval: ends 3, 1` and gives
   `ia(empty)`
 - Conversion of Maxima's ratios and infinities
+- Point results: when an operator or function gives a single point, Maxima
+  shows the number, so `ia(1,1)*x` is `x` and `exp(ia(0,0))` is `1`
+  (`result-value`, using `point-simplify`). See the update of 2026-12-20 above
+  for what stays an interval.
 - Bigfloats: a bigfloat end comes in as its exact value (`bigfloat-way-in`).
   When any input was a bigfloat, the result goes out as bigfloats at the current
   `fpprec`, the low end rounded down and the high end rounded up
@@ -244,7 +255,7 @@ The limitations found so far:
 | Limitation | Example |
 |---|---|
 | An expression with a symbol that has no range is left unevaluated | `ia(1,2)^x`, and `ia(1,2)^(5 - x + ia(1,2))` becomes `ia(1,2)^(ia(6,7)-x)` |
-| `%pi` and `%e` stand in as two doubles that enclose them, so results are slightly wider than the true range | `sin(%pi*ia(0,1))` gives `ia(-1.2e-15,1)` |
+| `%pi` and `%e` stand in as two doubles that enclose them, so results are slightly wider than the true range | `sin(%pi*ia(0,1))` gives `ia(-3.2e-16,1.0)` |
 | `tan` of an interval that may contain a pole is the whole line, not two pieces | `tan(ia(1,2))` gives `ia(minf,inf)` |
 | Functions outside IEEE 1788 are left unevaluated | `gamma`, `erf`, `sec` of an interval |
 | The dependency problem: each occurrence of a variable is independent, so the result can be much wider than the true range | `x^2 - 3*x + 2` on [1,2] gives `[-3,3]`; the true range is about `[-0.25,0]` |
@@ -360,7 +371,7 @@ math library.
 
     sbcl --script itl-1788.lisp /path/to/ITF1788/
 
-Results: 9120 exact, 18 narrower than the expected answer, 0 wider, 0 wrong,
+Results: 9,119 exact, 18 narrower than the expected answer, 0 wider, 0 wrong,
 0 Lisp errors. The 74 cases that expect an exception raise it, except one,
 `"[1.0000000000000001, 1.0000000000000002]"`, where the suite expects
 `PossiblyUndefinedOperation` but the ends are in order (its decorated twin
