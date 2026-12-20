@@ -182,4 +182,13 @@
   (check (format nil "reverse operations give back x (~a cases)" tried)
          (subseq missed 0 (min 3 (length missed))) nil))
 
+;; point-simplify: the number for a single point (the float end, if any),
+;; otherwise the interval (a b); empty stays nil.
+(dolist (c '(((1 1) 1) ((-1 -1) -1) ((1/3 1/3) 1/3) ((0.5d0 0.5d0) 0.5d0)
+             ((1 1.0d0) 1.0d0) ((1.0d0 1) 1.0d0) ((-0.0d0 0.0d0) 0.0d0)
+             ((1 2) (1 2)) ((1/10 0.1d0) (1/10 0.1d0)) ((1 inf) (1 inf))
+             ((minf inf) (minf inf)) ((nil nil) nil)))
+  (check (format nil "point-simplify ~s" (first c))
+         (apply #'point-simplify (first c)) (second c)))
+
 (format t "~d ok, ~d FAIL~%" *ok* *bad*)

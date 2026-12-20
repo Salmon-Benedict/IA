@@ -6,6 +6,16 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 ## Updates: please read if you use the Maxima files
 
+**2026-12-20. Point results are numbers.** When an operator or function gives a
+single point `[a, a]`, Maxima now shows the number `a` instead of `ia(a,a)`, so
+Maxima's own simplifier can finish the job: `ia(1,1)*x` is `x`, `ia(0,0)*x` is
+`0`, `0*ia(1,2)` is `0` and `exp(ia(0,0))` is `1`. The interval arithmetic
+is done first, so a result that is not exactly a point stays an interval:
+`ia(0.1,0.1)+0.2` is `ia(0.3,0.30000000000000004)`. Still intervals: `ia(a,a)`
+typed on its own, a float point next to a symbol (`ia(0.1,0.1)*x`, whose
+rounding would be lost as `0.1*x`), a bigfloat result whose ends differ after
+rounding at `fpprec`, `setrange`, and the `interval_` named functions.
+
 **2026-12-19. Please update, then restart Maxima.** Earlier versions made some
 of Maxima's own functions fail (reported by Barton). With this version,
 `run_testsuite()` gives the same result with or without the package.
@@ -145,12 +155,12 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 332 checks for the Maxima operators, functions and named intervals, shown as
+- 355 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
 
-- The whole ITF1788 suite on `intervalsC.lisp`, and 64 further checks (`sbcl --script intervalsC-tests.lisp`): see "IEEE 1788
+- The whole ITF1788 suite on `intervalsC.lisp`, and 76 further checks (`sbcl --script intervalsC-tests.lisp`): see "IEEE 1788
   functions" below.
 
 **Operator support**

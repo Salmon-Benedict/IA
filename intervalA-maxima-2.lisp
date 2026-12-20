@@ -44,10 +44,11 @@ anything else unchanged."
 
 (defun apply-interval-fn (fn x)
 "Apply the library function FN (lo hi) to the operand x; the result is an
-interval, or the empty interval when FN returns nil."
+interval, a number when it is a single point, or the empty interval when FN
+returns nil."
   (let* ((p (interval-pair x))
          (r (funcall fn (first p) (second p))))
-    (make-interval (first r) (second r))))
+    (result-value (first r) (second r))))
 
 ;;; Functions of one argument: sin, cos, tan, log, abs
 ;;; Each hook takes over Maxima's own simplifier only for a numeric interval,
@@ -109,7 +110,7 @@ interval, or the empty interval when FN returns nil."
              (let ((r (reduce (lambda (p q) (funcall #',fn (first p) (second p)
                                                      (first q) (second q)))
                               (mapcar #'interval-pair args))))
-               (make-interval (first r) (second r)))
+               (result-value (first r) (second r)))
              (funcall (get ',op 'ia-original-operators) x w z)))))
      (setf (get ',op 'operators) ',name)))
 
@@ -155,7 +156,7 @@ interval, or the empty interval when FN returns nil."
            (let* ((bp (interval-pair base))
                   (pp (interval-pair power))
                   (r (interval-pow (first bp) (second bp) (first pp) (second pp))))
-             (make-interval (first r) (second r))))
+             (result-value (first r) (second r))))
           ;; whole-number power of a numeric interval: interval-pown
           ((and (numeric-interval-p base) (integerp power))
            (ia-expt (list (car x) base power) w t))
@@ -351,7 +352,7 @@ the form m?r."
         (with-bigfloat-ends
           (let* ((p (interval-pair a)) (q (interval-pair b))
                  (r (funcall fn (first p) (second p) (first q) (second q))))
-            (make-interval (first r) (second r))))
+            (result-value (first r) (second r))))
         (cons (list (caar x) 'simp) args))))
 
 (defun ia-intersect (x w z)

@@ -302,6 +302,14 @@ considering 'inf & 'minf.  Empty with empty is empty (nil)."
     ((null c) (list a b))
     (t (list (min-i a c) (max-i b d)))))
 
+(defun point-simplify (a b)
+  "The number a when [a, b] is a single point (the float end, if there is
+one); otherwise the interval (a b).  Empty (nil nil) stays nil."
+  (cond ((inf-p a b) (list a b))
+        ((not (and (realp a) (realp b))) nil)
+        ((= a b) (if (floatp b) b a))
+        (t (list a b))))
+
 (def-interval-op interval-intersect (a b c d)
   (let ((lb (max-i a c)) (ub (min-i b d)))
     (cond ((eq lb 'inf) nil)

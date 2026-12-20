@@ -150,6 +150,27 @@ arithmetic of their own, so a line that calls one is left alone."
     (empty-max)
     (list '($ia simp) (end-to-max a 'down) (end-to-max b 'up))))
 
+;;; Point results.  An operator or function whose result is a single point,
+;;; [a, a], gives the number a (point-simplify in intervalsC.lisp), so
+;;; ia(1,1)*x is x.  It is done on results, after the interval arithmetic:
+;;; ia(0.1,0.1)+0.2 is worked out as intervals, so its rounding is kept.
+;;; Typed ia(a,a) alone, setrange and the interval_ named functions still
+;;; give intervals.
+(defun result-value (a b)
+"The result (a b) for Maxima: the number when it is a single point, else
+ia(a,b) (or the empty interval).  With bigfloat results the ends are compared
+after rounding at fpprec, so a point such as 1/3 stays an interval."
+  (let ((p (point-simplify a b)))
+    (if (realp p)
+        (let ((lo (end-to-max p 'down)) (hi (end-to-max p 'up)))
+          (if (alike1 lo hi) lo (make-interval a b)))
+        (make-interval a b))))
+
+(defun float-ends-p (x)
+"Does the interval X have a float or bigfloat end?"
+  (and (interval-p x)
+       (some (lambda (e) (or (floatp e) (bigfloat-p e))) (cdr x))))
+
 (defun never-real-p (x)
   "Can X never be a real number: text, a list or matrix, or a constant with an
 imaginary part?  A symbol such as p may still become a number."
@@ -253,11 +274,15 @@ interval, with a message."
 (cons (combine-consts ia-fn consts) vars)))
 
 (defun combine-consts (ia-fn consts)
-"Combines all constants and intervals."
+"Combines all constants and intervals.  A point result is a number, except
+that a lone interval with float ends, such as ia(0.1,0.1) in ia(0.1,0.1)*x,
+is kept: as the number 0.1, later float arithmetic would round it."
   ;; an empty partial result is nil; keep it as the pair (nil nil)
-  (let ((r (reduce (lambda (p q) (or (apply ia-fn (append p q)) (list nil nil)))
-                   (mapcar #'interval-pair consts))))
-    (make-interval (first r) (second r))))
+  (if (and (null (rest consts)) (float-ends-p (first consts)))
+      (first consts)
+      (let ((r (reduce (lambda (p q) (or (apply ia-fn (append p q)) (list nil nil)))
+                       (mapcar #'interval-pair consts))))
+        (result-value (first r) (second r)))))
 
 (defun opera (expr)
 
@@ -339,14 +364,14 @@ Pure Claude
     (cond ((and (numeric-ends-p base) (integerp power))
            (let* ((pair (interval-pair base))
                   (r (interval-pown (first pair) (second pair) power)))
-             (make-interval (first r) (second r))))
+             (result-value (first r) (second r))))
           ((and (numeric-ends-p power)
                 (or (numeric-ends-p base) (numberp (from-max base))))
            (let* ((bp (interval-pair base))
                   (pp (interval-pair power))
                   (r (interval-pow (first bp) (second bp)
                                    (first pp) (second pp))))
-             (make-interval (first r) (second r))))
+             (result-value (first r) (second r))))
           (t (simpexpt x w z))))))
 
 (setf (get 'mexpt 'operators) 'ia-expt)
