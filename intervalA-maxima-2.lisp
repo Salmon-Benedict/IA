@@ -36,7 +36,7 @@ Intervals with symbols in them, such as ia(a,b), are left alone."
 (defun as-interval (x)
 "emptyset (while interval_empty_form is emptyset) as the empty interval;
 anything else unchanged."
-  (if (empty-symbol-p x) (list '($ia simp) '$empty) x))
+  (if (empty-symbol-p x) (list '(%ia simp) '$empty) x))
 
 (defun usable-operand-p (x)
 "A numeric interval, a number, or a known constant."
@@ -274,7 +274,7 @@ list), v (value) or vv (two values, as a list)."
 (def-named $interval_pow_rev1 interval-pow-rev1 (i i i) i)
 (def-named $interval_pow_rev2 interval-pow-rev2 (i i i) i)
 
-(defun $interval_pown_rev (c n &optional (x (list '($ia simp) '$minf '$inf)))
+(defun $interval_pown_rev (c n &optional (x (list '(%ia simp) '$minf '$inf)))
   "x in X with x^n in C, called as interval_pown_rev(C, n) or (C, n, X)."
   (check-arg '$interval_pown_rev c 'i)
   (check-arg '$interval_pown_rev n 'k)

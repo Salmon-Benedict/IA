@@ -399,6 +399,13 @@ considering 'inf & 'minf."
 ((null c) (list a b))
 (t (list (min-i a c) (max-i b d)))))
 
+(defun point-simplify (a b)
+  (cond ((inf-p a b) (list a b)) ;inf / minf?
+  ((not (and (realp a) (realp b))) nil)
+  ((= a b)
+    (if (floatp b) b a))
+  (t (list a b))))
+
 (def-interval-op interval-intersect (a b c d)
 
 (let ((lb (max-i a c)) (ub (min-i b d)))

@@ -533,6 +533,16 @@ cleared first, so that a Lisp error, which sets no message, does not pass."
 (mcheck "named fn keeps"     "interval_add(ia(1,1),ia(0,0));"    "ia(1,1)")
 (mcheck "Barton float"       "23.0*ia(-2,8);"                    "ia(-46.0,184.0)")
 (mcheck "Barton bigfloat"    "23.0b0*ia(-2,8);"                  "ia(-4.6b1,1.84b2)")
+;; An interval object is the noun %ia (suggested by Barton); it prints as
+;; ia(1,2), without a quote, and reads back in.  ia(a,b) with symbols is the
+;; verb $ia, so it is checked again once a and b have values.
+(mcheck "noun"               "block([v], v: ia(1,2), is(?caar(v) = ?%ia));"     "true")
+(mcheck "noun result"        "block([v], v: ia(1,2)+1, is(?caar(v) = ?%ia));"   "true")
+(mcheck "noun empty"         "block([v], v: ia(3,1), is(?caar(v) = ?%ia));"     "true")
+(mcheck "verb with symbols"  "block([v], v: ia(a,b), is(?caar(v) = ?%ia));"     "false")
+(mcheck "prints no quote"    "string(ia(1,2)+1);"                "\"ia(2,3)\"")
+(mcheck "reads back"         "eval_string(string(ia(1,2)+1)) - 1;" "ia(1,2)")
+(mcheck "symbols get values" "block([p:1, q:2], ev(ia(p,q)+1));" "ia(2,3)")
 
 (fresh)
 (show-summary)

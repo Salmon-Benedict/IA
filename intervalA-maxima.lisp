@@ -14,6 +14,15 @@ Claude wrote the converters and macros that migrate the CLisp code.
   (load (merge-pathnames "intervalsC.lisp" *load-truename*)))
 
 
+;;; An interval object is the noun ((%ia simp) lo hi): a value, not a call
+;;; to be evaluated again (suggested by Barton).  The function $ia, the verb,
+;;; checks typed input and returns the noun.  reversealias makes it print as
+;;; ia(1,2), without the quote Maxima puts before nouns, so that the printed
+;;; form reads back in.
+(defprop $ia %ia verb)
+(defprop %ia $ia noun)
+(defprop %ia $ia reversealias)
+
 ;;; How an empty interval is shown. The user sets it in Maxima:
 ;;;   interval_empty_form: interval_empty;  (default: ia(empty))
 ;;;   interval_empty_form: emptyset;
@@ -25,7 +34,7 @@ Claude wrote the converters and macros that migrate the CLisp code.
   "The Maxima expression for the empty interval, per $interval_empty_form."
   (cond ((eq $interval_empty_form '$emptyset) '$emptyset)
         ((null $interval_empty_form) nil)      ; Maxima false is Lisp nil
-        (t (list '($ia simp) '$empty))))  ; default, and any bad value
+        (t (list '(%ia simp) '$empty))))  ; default, and any bad value
 
 ;;; Bigfloats. A bigfloat end comes in as its exact rational value
 ;;; (bigfloat-way-in). If any input of an operation was a bigfloat, the result
@@ -83,7 +92,7 @@ end; it matters only when the result is given as a bigfloat."
   "The library's (lo hi) as Maxima's ia(lo,hi), or the empty interval."
   (if (null interval)
       (empty-max)
-      (list '($ia simp) (end-to-max (first interval) 'down)
+      (list '(%ia simp) (end-to-max (first interval) 'down)
             (end-to-max (second interval) 'up))))
 
 ;;; The named functions need real numbers.  Anything else is an error with a
@@ -95,7 +104,7 @@ end; it matters only when the result is given as a bigfloat."
 (defun check-ends (name x)
   "Error unless X is ia(a,b) or [a,b] with numeric ends, or empty."
   (unless (or (eq x '$emptyset)
-              (and (consp x) (consp (car x)) (member (caar x) '($ia mlist))
+              (and (consp x) (consp (car x)) (member (caar x) '(%ia $ia mlist))
                    (or (equal (cdr x) '($empty))
                        (and (= (length (cdr x)) 2)
                             (every #'end-number-p (cdr x))))))

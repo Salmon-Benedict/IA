@@ -6,6 +6,14 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 ## Updates: please read if you use the Maxima files
 
+**2026-12-20. Intervals are stored as the noun `%ia`** (suggested by Barton).
+Inside Maxima an interval is now `((%ia simp) a b)`, a value, rather than
+`(($ia simp) a b)`, a call to the function `ia` that could be evaluated again.
+Nothing changes in what you type or see: `ia(1,2)` still prints as `ia(1,2)`,
+also with `display2d:false` and in `string()`, and reads back in. `ia(a,b)`
+typed with symbols stays the function call, so it is checked once `a` and `b`
+have values. Only Lisp code that looks for `$ia` needs changing.
+
 **2026-12-20. Point results are numbers.** When an operator or function gives a
 single point `[a, a]`, Maxima now shows the number `a` instead of `ia(a,a)`, so
 Maxima's own simplifier can finish the job: `ia(1,1)*x` is `x`, `ia(0,0)*x` is
@@ -166,7 +174,7 @@ values in algebraic expressions (see below).
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 355 checks for the Maxima operators, functions and named intervals, shown as
+- 362 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
@@ -275,7 +283,7 @@ does not edit Maxima's files.
 | `ia-expt-2` (in `intervalA-maxima-2.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `ia(n,n)`, still go to `ia-expt` |
 | `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, `ia-asin`, `ia-acos`, `ia-atan`, `ia-sinh`, `ia-cosh`, `ia-tanh`, `ia-asinh`, `ia-acosh`, `ia-atanh`, `ia-floor`, `ia-ceiling`, `ia-signum`, hooked on `%sin`, `%cos`, ..., `$floor`, `$ceiling`, `%signum` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
 | `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
-| `$ia` | the typed `ia(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair |
+| `$ia` | the typed `ia(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 
 The last one is the delicate one. Maxima cancels `x - x` before the ranges are

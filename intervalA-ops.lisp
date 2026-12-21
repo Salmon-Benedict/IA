@@ -115,7 +115,7 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
 
 (defparameter *list-arithmetic-ops*
   '(mplus mtimes mminus mquotient mexpt mlist msetq mparen mprogn
-    |$∩| |$∪| $ia $print $string $float $bfloat
+    |$∩| |$∪| $ia %ia $print $string $float $bfloat
     $sqrt %sqrt $exp %exp $abs mabs $log %log $sin %sin $cos %cos $tan %tan
     $max $min)
   "The operators and functions that typed interval arithmetic may contain.")
@@ -141,14 +141,15 @@ arithmetic of their own, so a line that calls one is left alone."
 (and (eq x '$emptyset) (eq $interval_empty_form '$emptyset)))
 
 (defun interval-p (x)
-"Interval? t / nil.  x can be any Lisp value, such as a plain list."
-(and (consp x) (consp (car x)) (eq (caar x) '$ia)))
+"Interval? t / nil.  x can be any Lisp value, such as a plain list.  A
+numeric interval is the noun %ia; ia(a,b) typed with symbols is $ia."
+(and (consp x) (consp (car x)) (member (caar x) '(%ia $ia)) t))
 
 (defun make-interval (a b)
 "Both ends nil is the empty interval, shown as $interval_empty_form says."
 (if (and (null a) (null b))
     (empty-max)
-    (list '($ia simp) (end-to-max a 'down) (end-to-max b 'up))))
+    (list '(%ia simp) (end-to-max a 'down) (end-to-max b 'up))))
 
 ;;; Point results.  An operator or function whose result is a single point,
 ;;; [a, a], gives the number a (point-simplify in intervalsC.lisp), so
@@ -196,7 +197,8 @@ the empty interval); no arguments, or more than two, is an error."
        (lo (end-value a 'down)) (hi (end-value b 'up)))
   (flet ((end-p (v) (or (numberp v) (member v '(inf minf))))
          (boolean-p (v) (member v '(t nil))))
-    (cond ((null (rest args)) (list '($ia simp) a))   ; ia(empty)
+    (cond ((null (rest args))                       ; ia(empty), or kept as typed
+           (list (if (eq a '$empty) '(%ia simp) '($ia simp)) a))
           ((or (boolean-p a) (boolean-p b))
            (signal 'undefined-operation :operation "ia"
                    :detail "an end is true or false, not a number")
@@ -256,9 +258,9 @@ interval, with a message."
   (let ((r (interval-from-nums (end-value (second x) 'down)
                                (end-value (third x) 'up))))
     (if r
-        (list '($ia simp) (end-to-max (first r) 'down)
+        (list '(%ia simp) (end-to-max (first r) 'down)
               (end-to-max (second r) 'up))
-        (list '($ia simp) '$empty))))
+        (list '(%ia simp) '$empty))))
 
 (defun lists-as-intervals (args)
   "ARGS, with each [a,b] made an interval if interval_lists allows it here."
