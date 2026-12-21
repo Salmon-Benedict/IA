@@ -83,8 +83,7 @@ Loading only `intervalA-maxima.lisp` gives the named functions, such as
 ## Progress report
 
 Progress has been made with the operators: `+`, `-`, `*`, `/`, whole-number
-powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2` and the constants `%pi` and `%e` on intervals. In Maxima these now use the tight IEEE 1788 functions of `intervalsC.lisp`. Current work is on the limitations of intervals standing in for
-values in algebraic expressions (see below).
+powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2` and the constants `%pi` and `%e` on intervals. In Maxima these now use the tight IEEE 1788 functions of `intervalsC.lisp`. Current work is on complex interval shapes.
 
 **Core library** (section 0 of `intervalsC.lisp`, from `intervals.lsp`)
 
@@ -199,9 +198,8 @@ values in algebraic expressions (see below).
       ia(-2,3)^4;                 /* ia(0,81) */
       ia(1,2)^(-2);               /* ia(1/4,1) */
 
-- Named intervals (experimental), so that a name cancels with itself. Assign
-  an interval with `:`, as for any Maxima variable, or use `setrange`; the two
-  do the same thing. Then use the name in ordinary expressions:
+- Named intervals are considered objects; they follow interval rules, except in an
+x - x case, whereby they cancel, as same-objects.
 
       x: ia(1, 3)$      /* or setrange(x, 1, 3)$ */
       y: ia(5, 6)$
