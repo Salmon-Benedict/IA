@@ -557,6 +557,22 @@ cleared first, so that a Lisp error, which sets no message, does not pass."
 (mcheck "rectform product"
         "rectform((ia(1,2)+%i*ia(3,4))*(ia(0,1)+%i*ia(-1,1)));"  "%i*ia(-2,6)+ia(-4,6)")
 (mcheck "cabs"               "cabs(ia(-1,2));"                   "ia(0,2)")
+;; Like terms with interval coefficients are collected.
+(mcheck "collect %i"         "%i*ia(3,4)+%i*ia(-1,1);"           "%i*ia(2,5)")
+(mcheck "collect x"          "x+ia(0,1)*x;"                      "ia(1,2)*x")
+(mcheck "collect number"     "3*x+ia(0,1)*x;"                    "ia(3,4)*x")
+(mcheck "collect x^2"        "ia(1,2)*x^2+ia(0,1)*x^2+x;"        "ia(1,3)*x^2+x")
+(mcheck "collect x*y"        "ia(1,2)*x*y+ia(0,1)*y*x;"          "ia(1,3)*x*y")
+(mcheck "collect float"      "ia(0.1,0.1)*x+ia(0.2,0.2)*x;"      "ia(0.3,0.30000000000000004)*x")
+(mcheck "collect no interval" "2*x+3*x;"                         "5*x")
+(mcheck "complex sum"
+        "(ia(1,2)+%i*ia(3,4))+(ia(0,1)+%i*ia(-1,1));"            "%i*ia(2,5)+ia(1,3)")
+(mcheck "complex difference"
+        "(ia(1,2)+%i*ia(3,4))-(ia(0,1)+%i*ia(-1,1));"            "%i*ia(2,5)+ia(0,2)")
+(mcheck "expand complex product"
+        "expand((ia(1,2)+%i*ia(3,4))*(ia(0,1)+%i*ia(-1,1)));"    "%i*ia(-2,6)+ia(-4,6)")
+(mcheck "expand real product"
+        "expand((ia(1,2)+x)*(ia(0,1)+x));"                       "x^2+ia(1,3)*x+ia(0,2)")
 
 (fresh)
 (show-summary)
