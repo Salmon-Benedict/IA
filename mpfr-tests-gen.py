@@ -5,7 +5,7 @@ Written by Claude (an AI).
   python3 -m venv env;  env/bin/pip install gmpy2
   env/bin/python mpfr-tests-gen.py [cases per function] [seed] > mpfr-tests.json
 
-Only needed to make new cases; running them needs just SBCL (json-1788.lisp).
+Only needed to make new cases; running them needs just SBCL (json-1788.cld.lisp).
 
 MPFR rounds f(x) correctly, up or down, at a point.  This program extends that
 to an interval:

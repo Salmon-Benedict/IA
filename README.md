@@ -6,6 +6,12 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 ## Updates: please read if you use the Maxima files
 
+**2026-12-21. Files renamed: load `intervalA-ops.cld.lisp`.** The files Claude
+writes now end in `.cld.lisp` (they ended in `.lisp`), so in Maxima use
+`load("intervalA-ops.cld.lisp")$`. The Maxima tests are now `rtest_ia.mac`,
+in Maxima's own test format (an input, then its expected result), run with
+`batch("rtest_ia.mac", test)`; it replaces `ops-tests.lisp`.
+
 **2026-12-21. Intervals are real, and sums of sums combine.** `realpart`,
 `imagpart` and `conjugate` now know an interval is real: `realpart(ia(1,2))`
 is `ia(1,2)`, `imagpart(ia(1,2))` is `0`, and so
@@ -57,49 +63,49 @@ of Maxima's own functions fail (reported by Barton). With this version,
 
 ## Files
 
-- `intervalsC.lisp`: the library. Its section 0 is the core library from `intervals.lsp` and `lisp-h.lsp`, migrated and corrected on 2026-12-18; the rest is the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below). Everything else loads it.
-- `intervals.lsp`, `lisp-h.lsp`: the original core library (developed with SBCL), kept as written; the program no longer loads them
-- `intervalA-maxima.lisp`: named functions for Maxima
-- `intervalA-ops.lisp`: operator support (`+`, `-`, `*`, `/` and whole-number powers work) and named intervals
-- `intervalA-maxima-2.lisp`: interval exponents, `sqrt`, `exp`, `log`, `abs`, the trigonometric and hyperbolic functions and their inverses, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2`, the constants `%pi`, `%e`, and the other IEEE 1788 operations as named functions in Maxima (loaded by `intervalA-ops.lisp`)
-- `IA-tests.lisp`: tests for the library
-- `ops-tests.lisp`: tests for the Maxima operators (run inside Maxima)
-- `itl-tests.lisp`: runs the external ITF1788 test cases on the library's operations
-- `itl-1788.lisp`: runs the whole ITF1788 suite on `intervalsC.lisp`
-- `json-1788.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
+- `intervalsC.cld.lisp`: the library. Its section 0 is the core library from `intervals.lsp` and `lisp-h.lsp`, migrated and corrected on 2026-12-18; the rest is the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below). Everything else loads it.
+- `intervals.lsp`, `lisp-h.lsp`: the original core library (developed with SBCL), kept as written except for later additions (`point-simplify`, `any`) and the path to `intervalsC.cld.lisp`; the program no longer loads them
+- `intervalA-maxima.cld.lisp`: named functions for Maxima
+- `intervalA-ops.cld.lisp`: operator support (`+`, `-`, `*`, `/` and whole-number powers work) and named intervals
+- `intervalA-maxima-2.cld.lisp`: interval exponents, `sqrt`, `exp`, `log`, `abs`, the trigonometric and hyperbolic functions and their inverses, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2`, the constants `%pi`, `%e`, and the other IEEE 1788 operations as named functions in Maxima (loaded by `intervalA-ops.cld.lisp`)
+- `IA-tests.cld.lisp`: tests for the library
+- `rtest_ia.mac`: tests for the Maxima operators, functions, named intervals and complex rectangles, in Maxima's test format
+- `itl-tests.cld.lisp`: runs the external ITF1788 test cases on the library's operations
+- `itl-1788.cld.lisp`: runs the whole ITF1788 suite on `intervalsC.cld.lisp`
+- `json-1788.cld.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
 - `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
 - `imagine.lsp`: complex intervals as rectangles, work in progress (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`)
-- `imagine-maxima.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`
-- `imagine-tests.lisp`: tests for `imagine.lsp`
-- `intervalsC-tests.lisp`: tests for `intervalsC.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
+- `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`
+- `imagine-tests.cld.lisp`: tests for `imagine.lsp`
+- `intervalsC-tests.cld.lisp`: tests for `intervalsC.cld.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
 
 ## Use
 
 The files load each other from their own folder, so you can run these from
 anywhere; give the path to the file if you are not in the project folder.
 
-    sbcl --noinform --non-interactive --load IA-tests.lisp
+    sbcl --noinform --non-interactive --load IA-tests.cld.lisp
 
-In Maxima, load `intervalA-ops.lisp`; it loads the other Maxima files. Then
+In Maxima, load `intervalA-ops.cld.lisp`; it loads the other Maxima files. Then
 the operators, the functions and the named functions all work:
 
-    load("./intervalA-ops.lisp")$
+    load("./intervalA-ops.cld.lisp")$
     ia(1,2) - ia(1,2);             /* ia(-1,1) */
     interval_sub([1,2], [1,2]);    /* ia(-1,1) */
 
-Loading only `intervalA-maxima.lisp` gives the named functions, such as
+Loading only `intervalA-maxima.cld.lisp` gives the named functions, such as
 `interval_sub`, but not the operators: `23.0*ia(-2,8)` would stay as typed.
 
-## .lsp / .lisp Convention
+## .lsp / .cld.lisp Convention
 
-.lsp files are mostly written by me, and the .lisp files are almost completely written by Claude.
+.lsp files are mostly written by me, and the .cld.lisp files are almost completely written by Claude.
 
 ## Progress report
 
 Progress has been made with the operators: `+`, `-`, `*`, `/`, whole-number
-powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2` and the constants `%pi` and `%e` on intervals. In Maxima these now use the tight IEEE 1788 functions of `intervalsC.lisp`. Current work is on complex interval shapes.
+powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2` and the constants `%pi` and `%e` on intervals. In Maxima these now use the tight IEEE 1788 functions of `intervalsC.cld.lisp`. Current work is on complex interval shapes.
 
-**Core library** (section 0 of `intervalsC.lisp`, from `intervals.lsp`)
+**Core library** (section 0 of `intervalsC.cld.lisp`, from `intervals.lsp`)
 
 - Addition, subtraction, multiplication, division, reciprocal, square and
   whole-number powers (`interval-expt`, positive, zero and negative)
@@ -132,7 +138,7 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
 
 - `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
   `interval_hull`, `interval_intersect`, `interval_sqr`, `interval_recip`
-  (tight, from `intervalsC.lisp`). Each returns an interval, such as
+  (tight, from `intervalsC.cld.lisp`). Each returns an interval, such as
   `ia(4,6)`, so results can be used in further calculations
 - The other IEEE 1788 operations as named functions:
   - numbers: `interval_inf`, `_sup`, `_mid`, `_rad`, `_midrad`, `_wid`,
@@ -166,7 +172,7 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
   When any input was a bigfloat, the result goes out as bigfloats at the current
   `fpprec`, the low end rounded down and the high end rounded up
   (`bigfloat-way-out`)
-- No changes to Maxima's source files. Loading `intervalA-ops.lisp` does change
+- No changes to Maxima's source files. Loading `intervalA-ops.cld.lisp` does change
   how a running Maxima works; see "How it connects to Maxima" below.
 
 **Testing**
@@ -179,20 +185,24 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
   (2026-12-18). Not covered: `fma`, decorations, reverse operations, and the
   rounding, comparison and set operations, which ITF1788 tests.
 
-      sbcl --script json-1788.lisp
+      sbcl --script json-1788.cld.lisp
 
 - 559 cases from the [ITF1788 test suite](https://github.com/oheim/ITF1788)
   (bare `add`, `sub`, `mul`, `div`, `recip`, `sqr`, `intersection`,
   `convexHull`): all 559 exact (411 before the migration of 2026-12-18). With a local copy of the suite:
 
-      sbcl --script itl-tests.lisp /path/to/ITF1788/
+      sbcl --script itl-tests.cld.lisp /path/to/ITF1788/
 
-- 396 checks for the Maxima operators, functions and named intervals, shown as
-  command, output and expected output. Run from this folder:
+- 405 checks for the Maxima operators, functions, named intervals and complex
+  rectangles, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
 
-      maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
+      maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
 
-- The whole ITF1788 suite on `intervalsC.lisp`, and 86 further checks (`sbcl --script intervalsC-tests.lisp`): see "IEEE 1788
+  A float result is compared as text, because Maxima's test runner compares
+  floats only approximately; named intervals and `[a,b]` lists are tested
+  through `ia_typed("...")`, which evaluates its input as the prompt does.
+
+- The whole ITF1788 suite on `intervalsC.cld.lisp`, and 86 further checks (`sbcl --script intervalsC-tests.cld.lisp`): see "IEEE 1788
   functions" below.
 
 **Operator support**
@@ -200,7 +210,7 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
 - `+`, `-`, `*`, `/`, whole-number powers and interval exponents work on
   intervals, numbers and symbols:
 
-      load("./intervalA-ops.lisp")$
+      load("./intervalA-ops.cld.lisp")$
       ia(1,2) + ia(3,4);    /* ia(4,6) */
       ia(1,2) + a;                /* a + ia(1,2) */
       ia(5,7) - ia(1,2);    /* ia(3,6) */
@@ -243,7 +253,7 @@ x - x case, whereby they cancel, as same-objects.
   after all of these, then `∪`, then comparisons such as `=`. So `A + B ∩ C`
   is `(A + B) ∩ C`, `X^2 ∩ B` is `(X^2) ∩ B`, and `A ∪ B ∩ C` is
   `A ∪ (B ∩ C)`. Use parentheses for any other grouping.
-- `[a,b]` as an interval: loading `intervalA-ops.lisp` sets and prints
+- `[a,b]` as an interval: loading `intervalA-ops.cld.lisp` sets and prints
   `interval_lists: true`. Then `+ - * / ^` (and `∩`, `∪`) read a list of two
   numbers as an interval: `[minf,2]*[3,5]` is `ia(minf,10)`. A list on its
   own, a list of any other length, and a list combined with a symbol
@@ -284,7 +294,7 @@ The limitations found so far:
 
 **How it connects to Maxima**
 
-Loading `intervalA-ops.lisp` changes the running Maxima in four places. It
+Loading `intervalA-ops.cld.lisp` changes the running Maxima in four places. It
 does not edit Maxima's files.
 
 | Lisp definition | What it does |
@@ -292,7 +302,7 @@ does not edit Maxima's files.
 | `ia-plus`, hooked on Maxima's `mplus` | `+` and `-` of intervals (`interval-add-tight`) |
 | `ia-times`, hooked on Maxima's `mtimes` | `*` of intervals (`interval-mult-tight`) |
 | `ia-expt`, hooked on Maxima's `mexpt` | whole-number powers of an interval (IEEE 1788 `pown`, `interval-pown`); `^(-1)` is the reciprocal, and since Maxima stores `a/b` as `a*b^(-1)`, this is also how `/` works |
-| `ia-expt-2` (in `intervalA-maxima-2.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `ia(n,n)`, still go to `ia-expt` |
+| `ia-expt-2` (in `intervalA-maxima-2.cld.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `ia(n,n)`, still go to `ia-expt` |
 | `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, `ia-asin`, `ia-acos`, `ia-atan`, `ia-sinh`, `ia-cosh`, `ia-tanh`, `ia-asinh`, `ia-acosh`, `ia-atanh`, `ia-floor`, `ia-ceiling`, `ia-signum`, hooked on `%sin`, `%cos`, ..., `$floor`, `$ceiling`, `%signum` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
 | `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
 | `$ia` | the typed `ia(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
@@ -312,9 +322,9 @@ Things to know:
   names rather than the labels.
 - Loading the file changes how Maxima simplifies `+`, `*` and `^` for that session.
 
-## IEEE 1788 functions (`intervalsC.lisp`)
+## IEEE 1788 functions (`intervalsC.cld.lisp`)
 
-`intervalsC.lisp` has an implementation of the operations of IEEE 1788 for
+`intervalsC.cld.lisp` has an implementation of the operations of IEEE 1788 for
 binary64 (double) endpoints, written by Claude. It keeps to the library's
 conventions: an interval is passed as two arguments `lo hi` and comes back as a
 list `(lo hi)`, the empty interval is `nil`, and `inf` / `minf` stand for the
@@ -386,10 +396,10 @@ math library.
   each operation, named with a `d-` in front (`d-interval-sqrt`,
   `d-interval-div`, ...).
 
-**Testing.** `itl-1788.lisp` runs all 19 files of the
+**Testing.** `itl-1788.cld.lisp` runs all 19 files of the
 [ITF1788 test suite](https://github.com/oheim/ITF1788) (about 9,500 cases):
 
-    sbcl --script itl-1788.lisp /path/to/ITF1788/
+    sbcl --script itl-1788.cld.lisp /path/to/ITF1788/
 
 Results: 9,119 exact, 18 narrower than the expected answer, 0 wider, 0 wrong,
 0 Lisp errors. The 74 cases that expect an exception raise it, except one,
@@ -407,7 +417,7 @@ range: all were the correctly rounded doubles.
 
 **Conformance notes**
 
-These describe the choices `intervalsC.lisp` makes, in the terms IEEE 1788
+These describe the choices `intervalsC.cld.lisp` makes, in the terms IEEE 1788
 uses. They are notes, not a formal conformance statement: they have not been
 checked against the text of the standard.
 
@@ -474,7 +484,7 @@ checked against the text of the standard.
 - Maxima's `orthopoly` package uses `interval(c, r)` to mean center and radius.
   Intervals here are written `ia(a,b)`, so the two can be used together. (Until
   2026-12-19 they were also called `interval`, and the two clashed.)
-- Maxima's own testsuite (Maxima 5.50.0, SBCL): with `intervalA-ops.lisp`
+- Maxima's own testsuite (Maxima 5.50.0, SBCL): with `intervalA-ops.cld.lisp`
   loaded, `run_testsuite()` and the share tests,
   `run_testsuite(share_tests=only)`, give the same results as without it.
 - The float results of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and fractional
@@ -494,10 +504,10 @@ the migration of the core library (2026-12-18), a float zero end with an
 infinite end in an even power, a square below 0, mixed ratio and float inputs
 missing the true value, the hull of two empty intervals (now `nil`), and the
 missing docstrings of `def-interval-op` functions. Each has a check in
-`IA-tests.lisp` or `ops-tests.lisp`.
+`IA-tests.cld.lisp` or `rtest_ia.mac` (then `ops-tests.lisp`).
 
-A line-by-line review of `intervalsC.lisp` (2026-12-18) found and fixed more,
-each with a check in `intervalsC-tests.lisp`. The serious ones:
+A line-by-line review of `intervalsC.cld.lisp` (2026-12-18) found and fixed more,
+each with a check in `intervalsC-tests.cld.lisp`. The serious ones:
 
 - `interval-sin-rev` and `interval-cos-rev` could miss solutions for very
   large x (seen from about 10^26 up), giving the empty interval.
@@ -516,7 +526,7 @@ exponent took 45 seconds).
 
 **What remains** (after the review of 2026-12-18)
 
-- A second reader: Claude wrote most of `intervalsC.lisp` and also reviewed it.
+- A second reader: Claude wrote most of `intervalsC.cld.lisp` and also reviewed it.
 - The interchange encoding is not checked against the text of IEEE 1788
   (clause 14): the decoration byte values, and how NaI is encoded, are from
   memory.
@@ -538,7 +548,7 @@ exponent took 45 seconds).
    (done, with double-precision bracketing and exact results for perfect
    powers); ~~enclosures for `%pi`, `%e`~~ (done); ~~`sqrt`, `abs`, `exp`, `log`~~
    (done); ~~`sin`, `cos`, `tan`~~ (done); ~~`asin`, `acos`, `atan`, the
-   hyperbolic functions~~ (done). The `intervalsC.lisp` code
+   hyperbolic functions~~ (done). The `intervalsC.cld.lisp` code
    (written by Claude) is checked against mpmath, MPFR and ITF1788, and was
    read line by line by Claude on 2026-12-18; nobody else has reviewed it yet. ~~∩ (intersection) operator~~ (done).
 2. [x] Overflow in the core library: very large float results give `inf` or
@@ -552,7 +562,7 @@ exponent took 45 seconds).
    stays as typed.
 6. [x] Small library additions: `interval-inf`, `-sup`, `-mid`, `-wid`,
    `-member-p` (contains), `-singleton-p`, `-empty-p`, `-entire-p`, in
-   `intervalsC.lisp`. (A sum of any number of intervals is
+   `intervalsC.cld.lisp`. (A sum of any number of intervals is
    `(reduce ...)` over `interval-add`; the 1788 `interval-sum` is the exact
    sum of numbers.)
 7. [ ] Bigfloat versions of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and
@@ -570,7 +580,7 @@ exponent took 45 seconds).
   Checked against an independent exact-rational reference (computed in SymPy)
   for every pair of endpoints from `minf` to `inf` and exponents -3 to 4
 - [x] Functions of intervals in Maxima: `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`,
-  `tan`, `%pi`, `%e` (`intervalA-maxima-2.lisp`, `intervalsC.lisp`). Float
+  `tan`, `%pi`, `%e` (`intervalA-maxima-2.cld.lisp`, `intervalsC.cld.lisp`). Float
   results were first enclosures moved outward by 4 units in the last place;
   since 2026-12-18 they are the tightest doubles (see "IEEE 1788 functions")
 - [x] Interval exponents: `interval-interval` and `expt-i` in the library, hooked
@@ -585,7 +595,7 @@ exponent took 45 seconds).
 - [x] Bigfloat endpoints in Maxima: `bigfloat-p`, `bigfloat-way-in` and
   `bigfloat-way-out` in the library (outward rounding at any precision; 10,000
   random cases at 56, 100 and 166 bits), wired into the Maxima interface, with
-  17 checks in `ops-tests.lisp`
+  17 checks in `rtest_ia.mac` (then `ops-tests.lisp`)
 - [x] Files load their partners from their own folder, so everything runs from any folder
 - [x] Library operations return empty for reversed or impossible endpoints
 - [x] Empty intervals in Maxima: a typed `ia(3,1)` or an empty result shows
@@ -594,14 +604,14 @@ exponent took 45 seconds).
   `emptyset` is read as an operand only while that form is selected.)
 - [x] `numsToInterval` constructor (used by `setrange` in Maxima)
 - [x] Named intervals: `setrange`, with ranges applied after each input
-- [x] The core library migrated into `intervalsC.lisp` and corrected
+- [x] The core library migrated into `intervalsC.cld.lisp` and corrected
   (2026-12-18): exact computation with one outward rounding, so results are
   the tightest doubles; ITF1788 add, sub, mul, div, recip, sqr, pown, pow,
   intersection and convexHull all exact
 
 ### Longer term: IEEE 1788
 
-Ticked items are in `intervalsC.lisp` (see "IEEE 1788 functions"), passing
+Ticked items are in `intervalsC.cld.lisp` (see "IEEE 1788 functions"), passing
 ITF1788, and reachable from Maxima (decorations from Lisp only).
 
 - [x] Constants and other constructors: empty, entire, textToInterval, setDec

@@ -1,7 +1,7 @@
-;;; Run a JSON file of interval tests against intervalsC.lisp.
+;;; Run a JSON file of interval tests against intervalsC.cld.lisp.
 ;;; Written by Claude (an AI).
 ;;;
-;;;   sbcl --script json-1788.lisp [file.json] [verbose]
+;;;   sbcl --script json-1788.cld.lisp [file.json] [verbose]
 ;;;
 ;;; The default file is mpfr-tests.json, whose expected answers come from MPFR
 ;;; (see mpfr-tests-gen.py, which also describes the format).
@@ -11,7 +11,7 @@
 ;;; WRONG = misses part of it, or is narrower than the tightest answer;
 ;;; error = a Lisp error;  skip = a function or precision not handled here.
 
-(load (merge-pathnames "intervalsC.lisp" *load-truename*))
+(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))
 
 (defparameter *args* (rest sb-ext:*posix-argv*))
 (defparameter *verbose* (member "verbose" *args* :test #'string-equal))

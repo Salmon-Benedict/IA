@@ -8,18 +8,18 @@ interval_from_text, ...).
 Part of Stewart Breier's interval package.
 Written by Claude (an AI).
 
-This file is loaded at the end of intervalA-ops.lisp, which defines the
+This file is loaded at the end of intervalA-ops.cld.lisp, which defines the
 operators it builds on (ia-expt, interval-p, interval-pair, make-interval).
-The numerical work is in intervalsC.lisp.
+The numerical work is in intervalsC.cld.lisp.
 |#
 
 (in-package :maxima)
 (unless (fboundp 'interval-add-tight)
-  (load (merge-pathnames "intervalsC.lisp" *load-truename*)))
+  (load (merge-pathnames "intervalsC.cld.lisp" *load-truename*)))
 
 ;;; Constants. %pi and %e have no exact interval form, so they stay symbols
 ;;; until they meet an interval; then they stand in as the two adjacent doubles
-;;; that enclose them (see constant-pair in intervalA-ops.lisp).
+;;; that enclose them (see constant-pair in intervalA-ops.cld.lisp).
 (setf *constant-enclosures*
       (list (cons '$%pi (interval-pi-double))
             (cons '$%e  (interval-e-double))))

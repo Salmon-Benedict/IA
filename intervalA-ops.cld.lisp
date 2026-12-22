@@ -6,8 +6,8 @@ Starter skeleton written by Claude (an AI).
 |#
 
 (in-package :maxima)
-;(load "intervalA-maxima.lisp")   ; also loads intervals.lsp
-(load (merge-pathnames "intervalA-maxima.lisp" *load-truename*))
+;(load "intervalA-maxima.cld.lisp")   ; also loads intervals.lsp
+(load (merge-pathnames "intervalA-maxima.cld.lisp" *load-truename*))
 
 (defvar *ranges* nil)
 
@@ -136,6 +136,12 @@ arithmetic of their own, so a line that calls one is left alone."
   (let ((*lists-now* (typed-arithmetic-p x)))
     ($ival (funcall *orig-toplevel* x))))
 
+(defun $ia_typed (s)
+  "Evaluate the input text S as if typed at the Maxima prompt, so that named
+intervals and [a,b] lists apply.  For test files (rtest_ia.mac), which Maxima
+evaluates without the prompt's hook."
+  (toplevel-macsyma-eval (mfuncall '$parse_string s)))
+
 (defun empty-symbol-p (x)
 "True for emptyset, but only while interval_empty_form is emptyset."
 (and (eq x '$emptyset) (eq $interval_empty_form '$emptyset)))
@@ -152,7 +158,7 @@ numeric interval is the noun %ia; ia(a,b) typed with symbols is $ia."
     (list '(%ia simp) (end-to-max a 'down) (end-to-max b 'up))))
 
 ;;; Point results.  An operator or function whose result is a single point,
-;;; [a, a], gives the number a (point-simplify in intervalsC.lisp), so
+;;; [a, a], gives the number a (point-simplify in intervalsC.cld.lisp), so
 ;;; ia(1,1)*x is x.  It is done on results, after the interval arithmetic:
 ;;; ia(0.1,0.1)+0.2 is worked out as intervals, so its rounding is kept.
 ;;; Typed ia(a,a) alone, setrange and the interval_ named functions still
@@ -216,7 +222,7 @@ the empty interval); no arguments, or more than two, is an error."
 
 (defvar *constant-enclosures* nil
 "Constants that may stand in as intervals once an interval is present, as
- (maxima-symbol lo hi). Filled in by intervalA-maxima-2.lisp (%pi, %e).")
+ (maxima-symbol lo hi). Filled in by intervalA-maxima-2.cld.lisp (%pi, %e).")
 
 (defun constant-pair (x)
 "(lo hi) enclosing the constant x, or nil if x is not a known constant."
@@ -289,7 +295,7 @@ is kept: as the number 0.1, later float arithmetic would round it."
 (defun opera (expr)
 
   (let ((op (caar expr)) (terms (cdr expr)))
-  ;; tight (IEEE 1788) sums and products, from intervalsC.lisp
+  ;; tight (IEEE 1788) sums and products, from intervalsC.cld.lisp
   (cond ((equal op 'mplus) (combine-terms #'interval-add-tight terms))
     ((equal op 'mtimes) (combine-terms #'interval-mult-tight terms))
   ))
@@ -457,9 +463,9 @@ Pure Claude
 
 ;;; More operators and functions (powers with interval exponents, sqrt, exp, log,
 ;;; sin, cos, tan, abs, and the constants %pi and %e). Kept in their own file.
-(load (merge-pathnames "intervalA-maxima-2.lisp" *load-truename*))
+(load (merge-pathnames "intervalA-maxima-2.cld.lisp" *load-truename*))
 
 ;;; Complex rectangles (imagine.lsp): rect_add, rect_sub, rect_mult, rect_div.
-(load (merge-pathnames "imagine-maxima.lisp" *load-truename*))
+(load (merge-pathnames "imagine-maxima.cld.lisp" *load-truename*))
 
 (format t "~&interval_lists: true~%")

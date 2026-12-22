@@ -3,10 +3,10 @@ Goal: to develop interval arithmetic (IA) following the IEEE 1788 guidelines.
 Tests for intervals.lsp (interval arithmetic following the IEEE standard,
 by Stewart Breier).
 Run from this directory:
-  sbcl --noinform --non-interactive --load IA-tests.lisp
+  sbcl --noinform --non-interactive --load IA-tests.cld.lisp
 |#
 
-(load (merge-pathnames "intervalsC.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
+(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
 
 (defun check (name got want)
   (format t "~A: ~A ~A~%" name (if (equal got want) "ok  " "FAIL") got))
@@ -85,7 +85,7 @@ Run from this directory:
 (check "hull [minf,0],[1,2]"   (interval-hull 'minf 0 1 2)          '(minf 2))
 (check "hull [1,inf],[0,2]"    (interval-hull 1 'inf 0 2)           '(0 inf))
 
-;;; rounding (since the migration to intervalsC.lisp, 2026-12-18): ends are
+;;; rounding (since the migration to intervalsC.cld.lisp, 2026-12-18): ends are
 ;;; computed exactly and rounded outward once, to the nearest doubles
 (check "exact double sum"  (interval-add 0.5d0 0.5d0 0.25d0 0.25d0) '(0.75d0 0.75d0))
 (check "ratios stay exact" (interval-add 1/3 1/3 1/3 1/3)           '(2/3 2/3))

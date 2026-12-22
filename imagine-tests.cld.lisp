@@ -1,5 +1,5 @@
 ;;; Tests for imagine.lsp (complex rectangles).
-;;; Run from this folder:  sbcl --script imagine-tests.lisp
+;;; Run from this folder:  sbcl --script imagine-tests.cld.lisp
 ;;; Written by Claude (an AI).
 ;;;
 ;;; A rectangle is written here as two lists, ((lo hi) (lo hi)): the real

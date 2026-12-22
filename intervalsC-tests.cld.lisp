@@ -1,9 +1,9 @@
-;;; Tests for intervalsC.lisp beyond the ITF1788 suite (which itl-1788.lisp
+;;; Tests for intervalsC.cld.lisp beyond the ITF1788 suite (which itl-1788.cld.lisp
 ;;; runs): text output, exact text, and the interchange encoding.
-;;; Run:  sbcl --script intervalsC-tests.lisp
+;;; Run:  sbcl --script intervalsC-tests.cld.lisp
 ;;; Written by Claude (an AI).
 
-(load (merge-pathnames "intervalsC.lisp" *load-truename*))
+(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))
 
 (defvar *ok* 0)
 (defvar *bad* 0)

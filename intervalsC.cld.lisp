@@ -1,4 +1,4 @@
-;;;; intervalsC.lisp -- the interval library: Stewart Breier's core library
+;;;; intervalsC.cld.lisp -- the interval library: Stewart Breier's core library
 ;;;; (section 0, migrated from intervals.lsp and corrected) and the IEEE 1788
 ;;;; interval functions.  Sections 1 to 6 written by Claude (an AI).
 ;;;;
@@ -14,8 +14,8 @@
 ;;;;   5. decorations, exceptions, numsToInterval and textToInterval
 ;;;;   6. formats: interval to text, exact text, interchange encoding
 ;;;;
-;;;; Load with  (load "intervalsC.lisp").  It needs no other file.  Inside
-;;;; Maxima, intervalA-maxima.lisp loads it.  Maxima's package has its own
+;;;; Load with  (load "intervalsC.cld.lisp").  It needs no other file.  Inside
+;;;; Maxima, intervalA-maxima.cld.lisp loads it.  Maxima's package has its own
 ;;;; float, exp, tan and gcd, so those are written cl:float, cl:gcd, and so on.
 ;;;;
 ;;;; Conventions (from intervals.lsp)
@@ -1460,7 +1460,7 @@ extremes at corners (a corner at the origin is left out)."
 
 ;;; Tight + - * /.  Since the migration (section 0) the library's own
 ;;; functions are tight, so these names call them; they are kept because the
-;;; Maxima interface and itl-1788.lisp use them.
+;;; Maxima interface and itl-1788.cld.lisp use them.
 
 (defun interval-add-tight (a b c d) (interval-add a b c d))
 (defun interval-sub-tight (a b c d) (interval-sub a b c d))

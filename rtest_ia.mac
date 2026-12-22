@@ -1,0 +1,1735 @@
+/* rtest_ia.mac -- tests for the interval package in Maxima: the operators
+ * + - * / ^, the functions of intervals, named intervals (setrange), lists
+ * as intervals, the noun %ia, and the complex rectangles (rect_add ...).
+ * Part of Stewart Breier's interval package.  Written by Claude (an AI).
+ *
+ * Run from this folder:
+ *   maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
+ *
+ * The format is Maxima's own: an input, then its expected result.  Two
+ * things differ from a plain rtest file:
+ * - Maxima's test runner compares floats only approximately, which would
+ *   hide the outward rounding these tests check, so a result with float or
+ *   bigfloat ends is compared exactly, as text, with string().
+ * - Named intervals and [a,b] lists work at the Maxima prompt, which a test
+ *   file does not use; ia_typed("...") evaluates its input as the prompt does.
+ */
+
+(interval_empty_form: interval_empty, 0);
+0$
+
+/* + with intervals, numbers and symbols */
+
+/* forget named ranges */
+(?\*ranges\*: false, 0);
+0$
+
+/* int + int */
+ia(1,2)+ia(3,4);
+ia(4,6)$
+
+/* int + number */
+ia(1,2)+5;
+ia(6,7)$
+
+/* number + int */
+5+ia(1,2);
+ia(6,7)$
+
+/* int + symbol */
+ia(1,2)+a;
+a+ia(1,2)$
+
+/* three intervals */
+ia(1,2)+ia(3,4)+ia(10,20);
+ia(14,26)$
+
+/* ratios */
+ia(1/2,2/3)+ia(1/3,1/2);
+ia(5/6,7/6)$
+
+/* inf upper */
+ia(1,inf)+ia(2,3);
+ia(3,inf)$
+
+/* minf and inf */
+ia(minf,2)+ia(1,inf);
+ia(minf,inf)$
+
+/* plain 3+4 */
+3+4;
+7$
+
+/* plain a+b+a */
+a+b+a;
+b+2*a$
+
+/* float + (encloses) */
+block([r: ia(0.1,0.1)+ia(0.2,0.2)], is(?interval\-p(r) and rationalize(first(r)) <= (rationalize(0.1) + rationalize(0.2)) and rationalize(second(r)) >= (rationalize(0.1) + rationalize(0.2))));
+true$
+
+/* - with intervals */
+
+/* int - int */
+ia(5,7)-ia(1,2);
+ia(3,6)$
+
+/* same bounds */
+ia(1,3)-ia(1,3);
+ia(-2,2)$
+
+/* negate */
+-ia(1,2);
+ia(-2,-1)$
+
+/* number - int */
+10-ia(1,2);
+ia(8,9)$
+
+/* int - number */
+ia(1,2)-10;
+ia(-9,-8)$
+
+/* plain 5-3 */
+5-3;
+2$
+
+/* * with intervals */
+
+/* int * int */
+ia(1,2)*ia(3,4);
+ia(3,8)$
+
+/* mixed signs */
+ia(-2,1)*ia(3,4);
+ia(-8,4)$
+
+/* both mixed */
+ia(-1,2)*ia(-3,4);
+ia(-6,8)$
+
+/* number * int */
+2*ia(1,2);
+ia(2,4)$
+
+/* negative * int */
+-2*ia(1,2);
+ia(-4,-2)$
+
+/* zero * int */
+0*ia(1,2);
+0$
+
+/* ratio * int */
+ia(1/2,2/3)*3;
+ia(3/2,2)$
+
+/* inf upper (2) */
+ia(1,inf)*ia(2,3);
+ia(2,inf)$
+
+/* zero * entire */
+ia(0,0)*ia(minf,inf);
+0$
+
+/* int * a * int */
+ia(1,2)*a*ia(3,4);
+ia(3,8)*a$
+
+/* plain 3*4 */
+3*4;
+12$
+
+/* plain a*b*a */
+a*b*a;
+a^2*b$
+
+/* float * (encloses) */
+block([r: ia(0.1,0.1)*ia(0.3,0.3)], is(?interval\-p(r) and rationalize(first(r)) <= (rationalize(0.1) * rationalize(0.3)) and rationalize(second(r)) >= (rationalize(0.1) * rationalize(0.3))));
+true$
+
+/* named intervals: setrange, with ranges applied after each input */
+
+/* forget named ranges */
+(?\*ranges\*: false, 0);
+0$
+
+/* setrange shows */
+setrange(x,1,3);
+done$
+
+/* name alone */
+ia_typed("x");
+ia(1,3)$
+
+/* x - x */
+x-x;
+0$
+
+/* x+1 - x */
+x+1-x;
+1$
+
+/* 2x - x */
+ia_typed("2*x-x");
+ia(1,3)$
+
+/* name + number */
+ia_typed("x+2");
+ia(3,5)$
+
+/* name + symbol */
+ia_typed("a+x");
+a+ia(1,3)$
+
+/* plain number */
+3+5;
+8$
+
+/* unnamed symbol */
+q;
+q$
+
+/* second name */
+(ia_typed("setrange(y,5,6)"), ia_typed("x+y"));
+ia(6,9)$
+
+/* x - y */
+ia_typed("x-y");
+ia(-5,-2)$
+
+/* x * y */
+ia_typed("x*y");
+ia(5,18)$
+
+/* (x+y) - x */
+ia_typed("(x+y)-x");
+ia(5,6)$
+
+/* stored sum */
+(ia_typed("s: x+y"), ia_typed("s-x"));
+ia(5,6)$
+
+/* same bounds, two names */
+(ia_typed("setrange(u,1,3)"), ia_typed("setrange(v,1,3)"), ia_typed("u-v"));
+ia(-2,2)$
+
+/* same bounds, same name */
+u-u;
+0$
+
+/* setrange with bad input, and setting a name again */
+
+/* forget named ranges */
+(?\*ranges\*: false, 0);
+0$
+
+/* reversed */
+(setrange(z,3,1), z+1);
+z+1$
+
+/* reversed shows */
+setrange(z,3,1);
+false$
+
+/* infinite ends */
+(ia_typed("setrange(w,1/2,inf)"), ia_typed("w+1"));
+ia(3/2,inf)$
+
+/* set again */
+(ia_typed("setrange(t,1,3)"), ia_typed("setrange(t,10,20)"), ia_typed("t"));
+ia(10,20)$
+
+/* with no ranges, Maxima behaves as before */
+
+/* forget named ranges */
+(?\*ranges\*: false, 0);
+0$
+
+/* no ranges x-x */
+x-x;
+0$
+
+/* no ranges x+y */
+x+y;
+y+x$
+
+/* empty intervals, and the interval_empty_form switch */
+
+/* forget named ranges */
+(?\*ranges\*: false, 0);
+0$
+
+/* reversed op */
+ia(2,1)+1;
+ia(empty)$
+
+/* typed reversed */
+ia(3,1);
+ia(empty)$
+
+/* typed inf low */
+ia(inf,inf);
+ia(empty)$
+
+/* typed good */
+ia(1,3);
+ia(1,3)$
+
+/* typed symbols */
+ia(a,b);
+ia(a,b)$
+
+/* empty + int */
+ia(empty)+ia(1,2);
+ia(empty)$
+
+/* int * empty */
+ia(1,2)*ia(empty);
+ia(empty)$
+
+/* empty in wrapper */
+interval_add(ia(empty),ia(1,2));
+ia(empty)$
+
+/* wrapper reversed */
+interval_add(ia(2,1),ia(1,2));
+ia(empty)$
+
+/* switch emptyset */
+(interval_empty_form: emptyset, ia(2,1)+1);
+emptyset$
+
+/* emptyset input */
+emptyset+ia(1,2);
+emptyset$
+
+/* switch false */
+(interval_empty_form: false, interval_intersect(ia(1,2),ia(3,4)));
+false$
+
+/* switch bad value */
+(interval_empty_form: foo, ia(2,1)+1);
+ia(empty)$
+
+/* switch back */
+(interval_empty_form: interval_empty, ia(2,1)+1);
+ia(empty)$
+
+/* default empty form */
+(interval_empty_form: interval_empty, 0);
+0$
+
+/* division and powers (any whole-number power) */
+
+/* forget named ranges */
+(?\*ranges\*: false, 0);
+0$
+
+/* reciprocal */
+ia(2,4)^(-1);
+ia(1/4,1/2)$
+
+/* division */
+ia(1,2)/ia(3,4);
+ia(1/4,2/3)$
+
+/* number / int */
+1/ia(2,4);
+ia(1/4,1/2)$
+
+/* int / number */
+ia(2,4)/2;
+ia(1,2)$
+
+/* divisor has 0 */
+ia(1,2)/ia(-1,1);
+ia(minf,inf)$
+
+/* divisor 0 to 4 */
+1/ia(0,4);
+ia(1/4,inf)$
+
+/* square */
+ia(1,2)^2;
+ia(1,4)$
+
+/* square mixed */
+ia(-3,2)^2;
+ia(0,9)$
+
+/* square of inf */
+ia(2,inf)^2;
+ia(4,inf)$
+
+/* plain x^2 */
+x^2;
+x^2$
+
+/* plain 2^3 */
+2^3;
+8$
+
+/* cube */
+ia(1,2)^3;
+ia(1,8)$
+
+/* cube mixed */
+ia(-3,2)^3;
+ia(-27,8)$
+
+/* fourth mixed */
+ia(-2,3)^4;
+ia(0,81)$
+
+/* fourth of minf */
+ia(minf,3)^4;
+ia(0,inf)$
+
+/* power -2 */
+ia(1,2)^(-2);
+ia(1/4,1)$
+
+/* power -2 has 0 */
+ia(-1,2)^(-2);
+ia(1/4,inf)$
+
+/* power 0 */
+ia(-2,3)^0;
+1$
+
+/* plain x^3 */
+x^3;
+x^3$
+
+/* power x stays */
+ia(1,2)^x;
+ia(1,2)^x$
+
+/* sqrt untouched */
+sqrt(4);
+2$
+
+/* divide named */
+(ia_typed("setrange(d,2,4)"), ia_typed("6/d"));
+ia(3/2,3)$
+
+/* interval exponents: X^Y = {x^y} */
+
+/* i^i */
+ia(2,3)^ia(1,2);
+ia(2,9)$
+
+/* i^i to inf */
+ia(1,2)^ia(1,inf);
+ia(1,inf)$
+
+/* infinite ends go through exp(Y*log X): float ends that enclose the answer */
+
+/* i^i from minf (encloses) */
+block([r: ia(2,3)^ia(minf,1)], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 3));
+true$
+
+/* base [0,0]: 0^y is 0 for y > 0; 0^0 and 0^negative are undefined */
+
+/* 0^[0,1] */
+ia(0,0)^ia(0,1);
+0$
+
+/* 0^[-2,1] */
+ia(0,0)^ia(-2,1);
+0$
+
+/* 0^[-2,0] */
+ia(0,0)^ia(-2,0);
+ia(empty)$
+
+/* i^i crossing 0 */
+ia(-2,3)^ia(1,2);
+ia(0,9)$
+
+/* i^i negative */
+ia(-3,-1)^ia(1,2);
+ia(empty)$
+
+/* i^i base 0 */
+ia(0,3)^ia(-1,2);
+ia(0,inf)$
+
+/* i^i point exp */
+ia(1,2)^ia(2,2);
+ia(1,4)$
+
+/* i^i neg point */
+ia(-3,-2)^ia(3,3);
+ia(-27,-8)$
+
+/* number^i */
+2^ia(1,3);
+ia(2,8)$
+
+/* ratio^i */
+(1/2)^ia(1,3);
+ia(1/8,1/2)$
+
+/* i^(5-i) */
+ia(2,3)^(5 - ia(0,1));
+ia(16,243)$
+
+/* i^x stays */
+ia(1,2)^(5 - x + ia(1,2));
+ia(1,2)^(ia(6,7)-x)$
+
+/* x^i stays */
+x^ia(1,2);
+x^ia(1,2)$
+
+/* Functions of intervals (intervalA-maxima-2.cld.lisp): sqrt, exp, log, abs, sin, */
+
+/* cos, tan, the constants %pi and %e. Exact answers are checked as text; the */
+
+/* others must enclose the true range, given as rationals around the true value. */
+
+/* 18-digit decimal as an exact rational */
+
+/* sqrt perfect */
+sqrt(ia(4,9));
+ia(2,3)$
+
+/* sqrt crossing 0 */
+sqrt(ia(-4,9));
+ia(0,3)$
+
+/* sqrt negative */
+sqrt(ia(-4,-1));
+ia(empty)$
+
+/* cube root exact */
+ia(8,27)^(1/3);
+ia(2,3)$
+
+/* abs crossing 0 */
+abs(ia(-3,2));
+ia(0,3)$
+
+/* e^(minf,0) */
+%e^ia(minf,0);
+ia(0,1)$
+
+/* exp 0 */
+exp(ia(0,0));
+1$
+
+/* log (0,1) */
+log(ia(0,1));
+ia(minf,0)$
+
+/* log 1 */
+log(ia(1,1));
+0$
+
+/* cos has extremes */
+cos(ia(0,4));
+ia(-1,1)$
+
+/* tan pole */
+tan(ia(1,2));
+ia(minf,inf)$
+
+/* sqrt(2,3) (encloses) */
+block([r: sqrt(ia(2,3))], is(?interval\-p(r) and rationalize(first(r)) <= 1414213562373095049/10^18 and rationalize(second(r)) >= 1732050807568877293/10^18));
+true$
+
+/* exp(0,1) (encloses) */
+block([r: exp(ia(0,1))], is(?interval\-p(r) and rationalize(first(r)) <= 1 and rationalize(second(r)) >= 2718281828459045235/10^18));
+true$
+
+/* log(1,2) (encloses) */
+block([r: log(ia(1,2))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 693147180559945309/10^18));
+true$
+
+/* sin(0,1) (encloses) */
+block([r: sin(ia(0,1))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 841470984807896506/10^18));
+true$
+
+/* tan(0,1) (encloses) */
+block([r: tan(ia(0,1))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 1557407724654902230/10^18));
+true$
+
+/* %pi*(1,2) (encloses) */
+block([r: %pi*ia(1,2)], is(?interval\-p(r) and rationalize(first(r)) <= 3141592653589793239/10^18 and rationalize(second(r)) >= 6283185307179586476/10^18));
+true$
+
+/* (1,2)^%pi (encloses) */
+block([r: ia(1,2)^%pi], is(?interval\-p(r) and rationalize(first(r)) <= 1 and rationalize(second(r)) >= 8824977827076287623/10^18));
+true$
+
+/* (2,4)^(1/2,3/2) (encloses) */
+block([r: ia(2,4)^ia(1/2,3/2)], is(?interval\-p(r) and rationalize(first(r)) <= 1414213562373095049/10^18 and rationalize(second(r)) >= 8));
+true$
+
+/* the example (encloses) */
+block([r: ia(1,2)^(5 - ia(0,0) + %pi*ia(1,2))], is(?interval\-p(r) and rationalize(first(r)) <= 1 and rationalize(second(r)) >= (2492167476748419683424 / (10)^(18))));
+true$
+
+/* constants stay symbolic until they meet an interval */
+
+/* %pi alone */
+2*%pi;
+2*%pi$
+
+/* sin %pi */
+sin(%pi);
+0$
+
+/* sin x stays */
+sin(x);
+sin(x)$
+
+/* log x stays */
+log(x);
+log(x)$
+
+/* abs x stays */
+abs(x);
+abs(x)$
+
+/* exp x stays */
+exp(x);
+%e^x$
+
+/* sqrt x stays */
+sqrt(x);
+sqrt(x)$
+
+/* sqrt 4 plain */
+sqrt(4);
+2$
+
+/* symbolic ends */
+sin(ia(a,b));
+sin(ia(a,b))$
+
+/* symbolic ends ^ */
+ia(a,b)^ia(1,2);
+ia(a,b)^ia(1,2)$
+
+/* range then fn */
+(ia_typed("setrange(r,1,4)"), ia_typed("sqrt(r)"));
+ia(1,2)$
+
+/* bigfloats: exact on the way in; results that had a bigfloat input come */
+
+/* out as bigfloats at fpprec, low end rounded down and high end rounded up */
+
+/* bf typed */
+string(ia(1.0b0,2.0b0));
+"ia(1.0b0,2.0b0)"$
+
+/* bf + number */
+string(ia(1,2)+1.5b0);
+"ia(2.5b0,3.5b0)"$
+
+/* bf * int */
+string(ia(1.5b0,2)*ia(1,2));
+"ia(1.5b0,4.0b0)"$
+
+/* bf ^2 */
+string(ia(1.0b0,2.0b0)^2);
+"ia(1.0b0,4.0b0)"$
+
+/* bf sqrt */
+string(sqrt(ia(1.0b0,4.0b0)));
+"ia(1.0b0,2.0b0)"$
+
+/* bf with inf */
+string(ia(-1.0b0,inf)+ia(1,2));
+"ia(0.0b0,inf)"$
+
+/* bf reversed */
+ia(2.0b0,1.0b0);
+ia(empty)$
+
+/* bf with symbol */
+string(x+ia(1.0b0,2.0b0)+1);
+"x+ia(2.0b0,3.0b0)"$
+
+/* string() inside the block: printed after it, fpprec would be 16 again */
+
+/* bf fpprec 5 */
+string(block([fpprec:5],string(ia(1,2)/ia(3.0b0,3.0b0))));
+"\"ia(3.3333b-1,6.6667b-1)\""$
+
+/* bf fpprec 30 */
+string(block([fpprec:30],string(ia(1,2)/ia(3.0b0,3.0b0))));
+"\"ia(3.33333333333333333333333333333b-1,6.66666666666666666666666666667b-1)\""$
+
+/* plain bf */
+string(1.5b0+2);
+"3.5b0"$
+
+/* bf 1/3 (encloses) */
+block([r: ia(1,2)/ia(3.0b0,3.0b0)], is(?interval\-p(r) and rationalize(first(r)) <= 1/3 and rationalize(second(r)) >= 2/3));
+true$
+
+/* bf 1/3 at 30 (encloses) */
+block([r: block([fpprec:30],ia(1,2)/ia(3.0b0,3.0b0))], is(?interval\-p(r) and rationalize(first(r)) <= 1/3 and rationalize(second(r)) >= 2/3));
+true$
+
+/* bf 1/3 at 5 (encloses) */
+block([r: block([fpprec:5],ia(1,2)/ia(3.0b0,3.0b0))], is(?interval\-p(r) and rationalize(first(r)) <= 1/3 and rationalize(second(r)) >= 2/3));
+true$
+
+/* bf sin (encloses) */
+block([r: sin(ia(1.0b0,2.0b0))], is(?interval\-p(r) and rationalize(first(r)) <= 841470984807896506/10^18 and rationalize(second(r)) >= 1));
+true$
+
+/* bf exp (encloses) */
+block([r: exp(ia(0.0b0,1.0b0))], is(?interval\-p(r) and rationalize(first(r)) <= 1 and rationalize(second(r)) >= 2718281828459045235/10^18));
+true$
+
+/* bf ^ interval (encloses) */
+block([r: ia(2.0b0,3.0b0)^ia(1/2,1)], is(?interval\-p(r) and rationalize(first(r)) <= 1414213562373095048/10^18 and rationalize(second(r)) >= 3));
+true$
+
+/* IEEE 1788 functions (intervalsC.cld.lisp), hooked in 2026-12-18 */
+
+/* tight arithmetic: float results are the nearest doubles outside the sum */
+
+/* tight float + */
+string(ia(0.1,0.1)+ia(0.2,0.2));
+"ia(0.3,0.30000000000000004)"$
+
+/* the exact sum 0.3000000000000000166... lies between */
+
+/* tight float / */
+string(ia(1,2)/ia(3.0,3.0));
+"ia(0.3333333333333333,0.6666666666666667)"$
+
+/* pown odd */
+ia(-3,2)^3;
+ia(-27,8)$
+
+/* point exponent */
+ia(-3,-2)^ia(3,3);
+ia(-27,-8)$
+
+/* pow neg base */
+ia(-3,-2)^ia(1,2);
+ia(empty)$
+
+/* new function hooks */
+
+/* asin (encloses) */
+block([r: asin(ia(0,1/2))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 523598775598298873/10^18));
+true$
+
+/* asin exact 0 */
+asin(ia(0,0));
+0$
+
+/* acos (encloses) */
+block([r: acos(ia(0,1))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 1570796326794896619/10^18));
+true$
+
+/* atan (encloses) */
+block([r: atan(ia(0,1))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 785398163397448309/10^18));
+true$
+
+/* sinh (encloses) */
+block([r: sinh(ia(0,1))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 1175201193643801456/10^18));
+true$
+
+/* cosh (encloses) */
+block([r: cosh(ia(-1,1))], is(?interval\-p(r) and rationalize(first(r)) <= 1 and rationalize(second(r)) >= 1543080634815243778/10^18));
+true$
+
+/* tanh (encloses) */
+block([r: tanh(ia(0,1))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 761594155955764888/10^18));
+true$
+
+/* asinh (encloses) */
+block([r: asinh(ia(0,1))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 881373587019543025/10^18));
+true$
+
+/* acosh (encloses) */
+block([r: acosh(ia(1,2))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 1316957896924816708/10^18));
+true$
+
+/* atanh (encloses) */
+block([r: atanh(ia(0,1/2))], is(?interval\-p(r) and rationalize(first(r)) <= 0 and rationalize(second(r)) >= 549306144334054845/10^18));
+true$
+
+/* acosh below 1 */
+acosh(ia(0,1/2));
+ia(empty)$
+
+/* floor */
+floor(ia(-3/2,5/2));
+ia(-2,2)$
+
+/* ceiling */
+ceiling(ia(-3/2,5/2));
+ia(-1,3)$
+
+/* signum */
+signum(ia(-1,2));
+ia(-1,1)$
+
+/* max */
+max(ia(1,3),ia(2,2));
+ia(2,3)$
+
+/* min of three */
+min(ia(1,3),2,ia(0,5));
+ia(0,2)$
+
+/* atan2 (encloses) */
+block([r: atan2(ia(1,1),ia(1,1))], is(?interval\-p(r) and rationalize(first(r)) <= 785398163397448309/10^18 and rationalize(second(r)) >= 785398163397448310/10^18));
+true$
+
+/* asin x stays */
+asin(x);
+asin(x)$
+
+/* asin 1/2 plain */
+asin(1/2);
+%pi/6$
+
+/* max plain */
+max(3,4);
+4$
+
+/* floor symbolic */
+floor(ia(a,b));
+floor(ia(a,b))$
+
+/* named functions */
+
+/* mid */
+interval_mid(ia(1,2));
+3/2$
+
+/* mid of empty */
+interval_mid(ia(3,1));
+und$
+
+/* midrad */
+interval_midrad(ia(1,4));
+[5/2,3/2]$
+
+/* wid */
+interval_wid(ia(1,inf));
+inf$
+
+/* subset */
+interval_subset(ia(1,2),ia(0,3));
+true$
+
+/* precedes */
+interval_precedes(ia(1,2),ia(2,3));
+true$
+
+/* strict precedes */
+interval_strict_precedes(ia(1,2),ia(2,3));
+false$
+
+/* member */
+interval_member(3/2,ia(1,2));
+true$
+
+/* overlap */
+interval_overlap(ia(1,2),ia(2,3));
+meets$
+
+/* rootn */
+interval_rootn(ia(-8,27),3);
+ia(-2,3)$
+
+/* pown function */
+interval_pown(ia(-2,3),2);
+ia(0,9)$
+
+/* log2 exact */
+interval_log2(ia(1/8,1024));
+ia(-3,10)$
+
+/* hypot */
+interval_hypot(ia(3,3),ia(4,4));
+ia(5,5)$
+
+/* cancel minus */
+interval_cancel_minus(ia(1,5),ia(1,2));
+ia(0,3)$
+
+/* sqr rev */
+interval_sqr_rev(ia(1,4),ia(minf,inf));
+ia(-2,2)$
+
+/* pown rev */
+interval_pown_rev(ia(4,9),2);
+ia(-3,3)$
+
+/* mul rev pair */
+interval_mul_rev_to_pair(ia(-1,1),ia(1,2));
+[ia(minf,-1),ia(1,inf)]$
+
+/* from text */
+string(interval_from_text("[1.2345]"));
+"ia(1.2345,1.2345000000000002)"$
+
+/* from text ? */
+string(interval_from_text("3.56?1"));
+"ia(3.55,3.5700000000000003)"$
+
+/* from text bad */
+interval_from_text("[3,1]");
+ia(empty)$
+
+/* known errors from the 2026-12-17 review, fixed with the tight functions */
+
+/* empty first of 3 */
+ia(3,1)+ia(1,2)+ia(3,4);
+ia(empty)$
+
+/* empty first * */
+ia(3,1)*ia(1,2)*ia(3,4);
+ia(empty)$
+
+/* symbolic + 1 */
+ia(a,b)+1;
+ia(a,b)+1$
+
+/* ratio + float (encloses) */
+block([r: ia(1/3,1/3)+ia(-0.3333333333333333,-0.3333333333333333)], is(?interval\-p(r) and rationalize(first(r)) <= (1/3 + rationalize(-0.3333333333333333)) and rationalize(second(r)) >= (1/3 + rationalize(-0.3333333333333333))));
+true$
+
+/* square of float */
+string(ia(0.0,3.0)^2);
+"ia(0.0,9.0)"$
+
+/* overflow to inf */
+string(ia(1.0e308,1.0e308)*ia(10.0,10.0));
+"ia(1.7976931348623157e308,inf)"$
+
+/* float 0 and inf */
+string(ia(0.0,inf)^2);
+"ia(0.0,inf)"$
+
+/* to text */
+string(interval_to_text(ia(1/3,2/3),5));
+"\"[0.33333, 0.66667]\""$
+
+/* to text ? */
+string(interval_to_text(ia(3.55,3.57),3,uncertain));
+"\"3.56?2\""$
+
+/* to exact */
+string(interval_to_exact(ia(1/3,0.5)));
+"\"[1/3,0x1p-1]\""$
+
+/* exact round trip */
+string(interval_from_exact(interval_to_exact(ia(0.1,1/3))));
+"ia(0.1,1/3)"$
+
+/* encode */
+interval_encode(ia(1.0,2.0));
+[63,240,0,0,0,0,0,0,64,0,0,0,0,0,0,0]$
+
+/* decode */
+string(interval_decode(interval_encode(ia(0.1,inf))));
+"ia(0.1,inf)"$
+
+/* README to-do items, 2026-12-18 */
+
+/* unsetrange */
+(setrange(u,1,3), unsetrange(u), u+1);
+u+1$
+
+/* reset range */
+(ia_typed("setrange(u,1,3)"), ia_typed("setrange(u,5,6)"), ia_typed("u+1"));
+ia(6,7)$
+
+/* pi end */
+string(ia(%pi,4));
+"ia(3.141592653589793,4)"$
+
+/* e end */
+string(ia(1,%e));
+"ia(1,2.7182818284590455)"$
+
+/* pi range */
+string((ia_typed("setrange(p,0,%pi)"), ia_typed("p+1")));
+"ia(1.0,4.141592653589794)"$
+
+/* false end */
+ia(false,2);
+ia(empty)$
+
+/* true end */
+ia(true,1);
+ia(empty)$
+
+/* no arguments */
+errcatch(ia());
+[]$
+
+/* three arguments */
+errcatch(ia(1,2,3));
+[]$
+
+/* emptyset sin */
+(interval_empty_form:emptyset, sin(emptyset));
+emptyset$
+
+/* emptyset ^2 */
+(interval_empty_form:emptyset, emptyset^2);
+emptyset$
+
+/* emptyset max */
+(interval_empty_form:emptyset, max(emptyset,ia(1,2)));
+emptyset$
+
+/* emptyset mid */
+(interval_empty_form:emptyset, interval_mid(emptyset));
+und$
+
+/* form back */
+interval_empty_form:interval_empty;
+interval_empty$
+
+/* intersect */
+ia(1,3) ∩ ia(2,4);
+ia(2,3)$
+
+/* intersect none */
+ia(1,2) ∩ ia(3,4);
+ia(empty)$
+
+/* intersect number */
+ia(1,3) ∩ 2;
+2$
+
+/* intersect three */
+ia(1,3) ∩ ia(2,4) ∩ ia(0,5/2);
+ia(2,5/2)$
+
+/* intersect range */
+(ia_typed("setrange(q,1,3)"), ia_typed("q ∩ ia(2,9)"));
+ia(2,3)$
+
+/* intersect symbols */
+x ∩ y;
+x ∩ y$
+
+/* interval_hull gives an interval, and ∪ is the hull (2026-12-19) */
+
+/* hull */
+interval_hull(ia(2,4),ia(3,5));
+ia(2,5)$
+
+/* hull then + */
+interval_hull(ia(2,4),ia(3,5)) + 1;
+ia(3,6)$
+
+/* hull one empty */
+interval_hull(ia(empty),ia(3,5));
+ia(3,5)$
+
+/* hull both empty */
+interval_hull(ia(empty),ia(empty));
+ia(empty)$
+
+/* the other named functions give intervals too */
+
+/* named add */
+interval_add(ia(2,4),ia(3,5));
+ia(5,9)$
+
+/* named sub */
+interval_sub(ia(2,4),ia(3,5));
+ia(-3,1)$
+
+/* named mult */
+interval_mult(ia(2,4),ia(3,5));
+ia(6,20)$
+
+/* named div */
+interval_div(ia(2,4),ia(3,5));
+ia(2/5,4/3)$
+
+/* named intersect */
+interval_intersect(ia(2,4),ia(3,5));
+ia(3,4)$
+
+/* named sqr */
+interval_sqr(ia(-3,2));
+ia(0,9)$
+
+/* named recip */
+interval_recip(ia(2,4));
+ia(1/4,1/2)$
+
+/* named nested */
+interval_add(interval_sqr(ia(1,2)),ia(1,1)) * 2;
+ia(4,10)$
+
+/* union */
+ia(2,4) ∪ ia(3,5);
+ia(2,5)$
+
+/* union with gap */
+ia(1,2) ∪ ia(3,4);
+ia(1,4)$
+
+/* union number */
+ia(1,3) ∪ 7;
+ia(1,7)$
+
+/* union empty */
+ia(empty) ∪ ia(3,5);
+ia(3,5)$
+
+/* union inf */
+ia(minf,0) ∪ ia(1,2);
+ia(minf,2)$
+
+/* union bigfloat */
+string(ia(1b0,2) ∪ ia(3,4));
+"ia(1.0b0,4.0b0)"$
+
+/* union three */
+ia(1,2) ∪ ia(3,4) ∪ ia(0,1/2);
+ia(0,4)$
+
+/* intersect before union */
+ia(1,2) ∪ ia(3,4) ∩ ia(2,9);
+ia(1,4)$
+
+/* parenthesized union */
+(ia(1,2) ∪ ia(3,4)) ∩ ia(2,9);
+ia(2,4)$
+
+/* + before intersect */
+ia(1,2) + ia(3,4) ∩ ia(2,5);
+ia(4,5)$
+
+/* * before intersect */
+2*ia(3,4) ∩ ia(2,5);
+ia(empty)$
+
+/* ^ before intersect */
+ia(2,5)^2 ∩ ia(3,4);
+4$
+
+/* + after union */
+ia(1,2) ∪ ia(3,4) + ia(2,5);
+ia(1,9)$
+
+/* - after intersect */
+ia(1,4) ∩ ia(5,6) - 3;
+ia(2,3)$
+
+/* intersect before = */
+lhs(ia(1,3) ∩ ia(2,4) = z);
+ia(2,3)$
+
+/* prints grouping */
+(x ∩ y) + z;
+z+(x ∩ y)$
+
+/* union range */
+(ia_typed("setrange(q,1,3)"), ia_typed("q ∪ ia(2,9)"));
+ia(1,9)$
+
+/* union symbols */
+x ∪ y;
+x ∪ y$
+
+/* -inf is read as minf, and -minf as inf (2026-12-19) */
+
+/* -inf end */
+ia(-inf,2);
+ia(minf,2)$
+
+/* -minf end */
+ia(2,-minf);
+ia(2,inf)$
+
+/* minf times */
+ia(minf,2)*ia(3,5);
+ia(minf,10)$
+
+/* -inf times */
+ia(-inf,2)*ia(3,5);
+ia(minf,10)$
+
+/* -inf in list */
+interval_mult([-inf,2],[3,5]);
+ia(minf,10)$
+
+/* -inf intersect */
+ia(-inf,2) ∩ ia(0,5);
+ia(0,2)$
+
+/* -inf setrange */
+(ia_typed("setrange(q,-inf,2)"), ia_typed("q + 1"));
+ia(minf,3)$
+
+/* -inf as high end */
+ia(2,-inf);
+ia(empty)$
+
+/* -inf alone */
+-inf;
+-inf$
+
+/* interval_lists: [a,b] as ia(a,b) next to + - * / ^ (2026-12-19) */
+
+/* lists on at load */
+interval_lists;
+true$
+
+/* list * */
+ia_typed("[minf,2]*[3,5]");
+ia(minf,10)$
+
+/* list * signs */
+ia_typed("[-1,2]*[3,4]");
+ia(-4,8)$
+
+/* list + */
+ia_typed("[1,2]+[3,4]");
+ia(4,6)$
+
+/* list - */
+ia_typed("[1,2]-[1,2]");
+ia(-1,1)$
+
+/* list / */
+ia_typed("[1,2]/[3,4]");
+ia(1/4,2/3)$
+
+/* list / by zero */
+ia_typed("[1,2]/[-1,1]");
+ia(minf,inf)$
+
+/* list ^ */
+ia_typed("[-1,2]^2");
+ia(0,4)$
+
+/* list and number */
+ia_typed("2*[3,5]+1");
+ia(7,11)$
+
+/* list and interval */
+ia_typed("[1,2]*ia(3,4)");
+ia(3,8)$
+
+/* list reversed */
+ia_typed("[5,1]*[3,4]");
+ia(empty)$
+
+/* list intersect */
+ia_typed("[1,3] ∩ [2,4]");
+ia(2,3)$
+
+/* list alone */
+[1,2];
+[1,2]$
+
+/* list of three */
+[1,2,3]*2;
+[2,4,6]$
+
+/* list and symbol */
+x*[1,2];
+[x,2*x]$
+
+/* lists off */
+(interval_lists: false, [1,2]*[3,4]);
+[3,8]$
+
+/* lists on again */
+(ia_typed("interval_lists: true"), ia_typed("[1,2]*[3,4]"));
+ia(3,8)$
+
+/* found by Maxima's own testsuite (Barton's report, 2026-12-19): the */
+
+/* package must not disturb Maxima's functions */
+
+/* list variable */
+(ia_typed("lv: [1,2]"), ia_typed("lv*lv"));
+ia(1,4)$
+
+/* list assigned */
+ia_typed("lw: [1,2]*[3,4]");
+ia(3,8)$
+
+/* list in sin */
+ia_typed("sin([0,0]+[0,0])");
+0$
+
+/* cf of lists */
+cf([1,3]*[1,3]);
+[1,1,3,2]$
+
+/* mean of two */
+(load(descriptive), mean([1,2]));
+3/2$
+
+/* list in function */
+(lf(a,b) := a*b, lf([1,2],[3,4]));
+[3,8]$
+
+/* matrix + list */
+matrix([1,2],[3,4])+[1,2];
+matrix([2,3],[5,6])$
+
+/* a value that is a plain Lisp list, as Maxima keeps in some of its variables */
+
+/* plain Lisp list is not an interval */
+block([l: ?read\-from\-string("(%log %sin)")], [?interval\-p(l), ?equal(?from\-max(l), l)]);
+[false, true]$
+
+/* ends that are not numbers (Barton's report of interval(p,q)^2, 2026-12-19): */
+
+/* operators leave symbols as typed; named functions, and ends that can never */
+
+/* be real, are an error with a message */
+
+/* forget named ranges */
+(?\*ranges\*: false, 0);
+0$
+
+/* symbols ^2 */
+ia(p,q)^2;
+ia(p,q)^2$
+
+/* symbols ^ia */
+ia(p,q)^ia(2,2);
+ia(p,q)^2$
+
+/* one end ^2 */
+ia(5)^2;
+ia(5)^2$
+
+/* symbols then numbers */
+subst([p=1,q=2], ia(p,q)^2);
+ia(1,4)$
+
+/* interval_mid(ia(p,q)) (error) */
+block([r: errcatch(interval_mid(ia(p,q)))], is(r = []) and integerp(ssearch("real numbers", first(error))));
+true$
+
+/* interval_add(ia(p,q),ia(1,2)) (error) */
+block([r: errcatch(interval_add(ia(p,q),ia(1,2)))], is(r = []) and integerp(ssearch("real numbers", first(error))));
+true$
+
+/* interval_add(ia(1,2),5) (error) */
+block([r: errcatch(interval_add(ia(1,2),5))], is(r = []) and integerp(ssearch("real numbers", first(error))));
+true$
+
+/* interval_sqr(ia(p,q)) (error) */
+block([r: errcatch(interval_sqr(ia(p,q)))], is(r = []) and integerp(ssearch("real numbers", first(error))));
+true$
+
+/* interval_member(p,ia(1,2)) (error) */
+block([r: errcatch(interval_member(p,ia(1,2)))], is(r = []) and integerp(ssearch("real number", first(error))));
+true$
+
+/* interval_pown(ia(1,2),1/2) (error) */
+block([r: errcatch(interval_pown(ia(1,2),1/2))], is(r = []) and integerp(ssearch("integer", first(error))));
+true$
+
+/* interval_to_text(ia(p,q)) (error) */
+block([r: errcatch(interval_to_text(ia(p,q)))], is(r = []) and integerp(ssearch("real numbers", first(error))));
+true$
+
+/* ia(%i,2) (error) */
+block([r: errcatch(ia(%i,2))], is(r = []) and integerp(ssearch("real numbers", first(error))));
+true$
+
+/* ia(1,2+3*%i) (error) */
+block([r: errcatch(ia(1,2+3*%i))], is(r = []) and integerp(ssearch("real numbers", first(error))));
+true$
+
+/* ia([1,2],3) (error) */
+block([r: errcatch(ia([1,2],3))], is(r = []) and integerp(ssearch("real numbers", first(error))));
+true$
+
+/* [x,y] is an interval once x and y have values, and a list before that */
+
+/* list unset */
+(kill(va,vb), [va,vb]*[3,4]);
+[3*va,4*vb]$
+
+/* list half set */
+(va: 1, [va,vb]*[3,4]);
+[3,4*vb]$
+
+/* list set */
+(ia_typed("vb: 2"), ia_typed("[va,vb]*[3,4]"));
+ia(3,8)$
+
+/* ia set */
+ia(va,vb)*ia(3,4);
+ia(3,8)$
+
+/* list unset again */
+(kill(va,vb), [va,vb]*[3,4]);
+[3*va,4*vb]$
+
+/* pow tight inf */
+ia(2,3)^ia(1,inf);
+ia(2,inf)$
+
+/* x: ia(1,3) is a named range, like setrange (2026-12-18) */
+
+/* assign shows */
+(ia_typed("ax: ia(1,3)"), ia_typed("ax"));
+ia(1,3)$
+
+/* assign x - x */
+ax - ax;
+0$
+
+/* assign 2x - x */
+ia_typed("2*ax - ax");
+ia(1,3)$
+
+/* assign sum */
+(ia_typed("ay: ia(5,6)"), ia_typed("ax + ay"));
+ia(6,9)$
+
+/* assign keeps dependency */
+(ia_typed("as: ax + ay"), ia_typed("as - ax"));
+ia(5,6)$
+
+/* assign from itself */
+(ia_typed("ax: ax + 1"), ia_typed("ax"));
+ia(2,4)$
+
+/* assign self x - x */
+ax - ax;
+0$
+
+/* assign number */
+(ax: 5, ax + 1);
+6$
+
+/* assign replaces value */
+(ia_typed("az: 7"), ia_typed("az: ia(0,1)"), ia_typed("az"));
+ia(0,1)$
+
+/* assign no value left */
+member(az, values);
+false$
+
+/* kill removes range */
+(ax: ia(1,3), kill(ax), ax + 1);
+ax+1$
+
+/* unsetrange removes */
+(ax: ia(1,3), unsetrange(ax), ax + 1);
+ax+1$
+
+/* function parameter is a value */
+(af(t) := t - t, af(ia(1,3)));
+ia(-2,2)$
+
+/* block local is a value */
+block([w], w: ia(1,3), w - w);
+ia(-2,2)$
+
+/* subscripted is a value */
+(aa[1]: ia(1,2), aa[1] + 1);
+ia(2,3)$
+
+/* assign symbolic ends */
+(aq: ia(a,b), aq);
+ia(a,b)$
+
+/* kill all ranges */
+(ax: ia(1,3), kill(all), load("intervalA-ops.cld.lisp"), ax + 1);
+ax+1$
+
+/* A point result, [a, a], is the number a (point-simplify); see result-value */
+
+/* in intervalA-ops.cld.lisp.  Typed ia(a,a) alone, a lone float point next to a */
+
+/* symbol, setrange and the interval_ functions stay intervals. */
+
+/* point typed alone */
+ia(1,1);
+ia(1,1)$
+
+/* point * symbol */
+ia(1,1)*x;
+x$
+
+/* point -1 * symbol */
+ia(-1,-1)*x;
+-x$
+
+/* point 0 * symbol */
+ia(0,0)*x;
+0$
+
+/* symbol + point 0 */
+x+ia(0,0);
+x$
+
+/* point and interval */
+ia(1,1)*x+ia(2,3);
+x+ia(2,3)$
+
+/* point in solve */
+solve(y = ia(1,1)*x + ia(0,0), x);
+[x = y]$
+
+/* exact point sum */
+ia(1/3,1/3)+1/6;
+1/2$
+
+/* float point float */
+string(ia(0.5,0.5)*2);
+"1.0"$
+
+/* float point rounds */
+string(ia(0.1,0.1)+0.2);
+"ia(0.3,0.30000000000000004)"$
+
+/* lone float point */
+string(ia(0.1,0.1)*x);
+"ia(0.1,0.1)*x"$
+
+/* point not exact */
+string(sin(ia(1,1)));
+"ia(0.8414709848078965,0.8414709848078966)"$
+
+/* sqrt point */
+sqrt(ia(4,4));
+2$
+
+/* point ^ point */
+ia(2,2)^ia(3,3);
+8$
+
+/* intersect at point */
+ia(1,2) ∩ ia(2,3);
+2$
+
+/* max point */
+max(ia(1,1),ia(0,1));
+1$
+
+/* bigfloat point */
+string(ia(1/2,1/2)*ia(1.0b0,1.0b0));
+"5.0b-1"$
+
+/* bigfloat not point */
+block([r], r: ia(1/3,1/3)*ia(1.0b0,1.0b0), is(?second(r) = ?third(r)));
+false$
+
+/* times one point */
+ia(1,2)*ia(1,1);
+ia(1,2)$
+
+/* point range */
+(ia_typed("px: ia(2,2)"), ia_typed("px*y"));
+2*y$
+
+/* named fn keeps */
+interval_add(ia(1,1),ia(0,0));
+ia(1,1)$
+
+/* Barton float */
+string(23.0*ia(-2,8));
+"ia(-46.0,184.0)"$
+
+/* Barton bigfloat */
+string(23.0b0*ia(-2,8));
+"ia(-4.6b1,1.84b2)"$
+
+/* An interval object is the noun %ia (suggested by Barton); it prints as */
+
+/* ia(1,2), without a quote, and reads back in.  ia(a,b) with symbols is the */
+
+/* verb $ia, so it is checked again once a and b have values. */
+
+/* noun */
+block([v], v: ia(1,2), is(?caar(v) = ?%ia));
+true$
+
+/* noun result */
+block([v], v: ia(1,2)+1, is(?caar(v) = ?%ia));
+true$
+
+/* noun empty */
+block([v], v: ia(3,1), is(?caar(v) = ?%ia));
+true$
+
+/* verb with symbols */
+block([v], v: ia(a,b), is(?caar(v) = ?%ia));
+false$
+
+/* prints no quote */
+string(string(ia(1,2)+1));
+"\"ia(2,3)\""$
+
+/* reads back */
+eval_string(string(ia(1,2)+1)) - 1;
+ia(1,2)$
+
+/* symbols get values */
+block([p:1, q:2], ev(ia(p,q)+1));
+ia(2,3)$
+
+/* A sum of sums, or a product of products, combines its intervals. */
+
+/* sum of sums */
+(ia(1,2)+x)+(ia(0,1)+y);
+y+x+ia(1,3)$
+
+/* sum minus sum */
+(ia(1,2)+x)-(ia(0,1)+y);
+-y+x+ia(0,2)$
+
+/* product of products */
+(ia(1,2)*x)*(ia(3,4)*y);
+ia(3,8)*x*y$
+
+/* An interval is real, so realpart, imagpart and conjugate know it. */
+
+/* realpart */
+realpart(ia(1,2));
+ia(1,2)$
+
+/* imagpart */
+imagpart(ia(1,2));
+0$
+
+/* conjugate */
+conjugate(ia(1,2));
+ia(1,2)$
+
+/* realpart symbols */
+realpart(ia(p,q));
+ia(p,q)$
+
+/* realpart complex */
+realpart(ia(1,2)+%i*ia(3,4));
+ia(1,2)$
+
+/* imagpart complex */
+imagpart(ia(1,2)+%i*ia(3,4));
+ia(3,4)$
+
+/* rectform product */
+rectform((ia(1,2)+%i*ia(3,4))*(ia(0,1)+%i*ia(-1,1)));
+%i*ia(-2,6)+ia(-4,6)$
+
+/* cabs */
+cabs(ia(-1,2));
+ia(0,2)$
+
+/* Like terms with interval coefficients are collected. */
+
+/* collect %i */
+%i*ia(3,4)+%i*ia(-1,1);
+%i*ia(2,5)$
+
+/* collect x */
+x+ia(0,1)*x;
+ia(1,2)*x$
+
+/* collect number */
+3*x+ia(0,1)*x;
+ia(3,4)*x$
+
+/* collect x^2 */
+ia(1,2)*x^2+ia(0,1)*x^2+x;
+ia(1,3)*x^2+x$
+
+/* collect x*y */
+ia(1,2)*x*y+ia(0,1)*y*x;
+ia(1,3)*x*y$
+
+/* collect float */
+string(ia(0.1,0.1)*x+ia(0.2,0.2)*x);
+"ia(0.3,0.30000000000000004)*x"$
+
+/* collect no interval */
+2*x+3*x;
+5*x$
+
+/* complex sum */
+(ia(1,2)+%i*ia(3,4))+(ia(0,1)+%i*ia(-1,1));
+%i*ia(2,5)+ia(1,3)$
+
+/* complex difference */
+(ia(1,2)+%i*ia(3,4))-(ia(0,1)+%i*ia(-1,1));
+%i*ia(2,5)+ia(0,2)$
+
+/* expand complex product */
+expand((ia(1,2)+%i*ia(3,4))*(ia(0,1)+%i*ia(-1,1)));
+%i*ia(-2,6)+ia(-4,6)$
+
+/* expand real product */
+expand((ia(1,2)+x)*(ia(0,1)+x));
+x^2+ia(1,3)*x+ia(0,2)$
+
+/* Complex rectangles through imagine.lsp (imagine-maxima.cld.lisp). */
+
+/* rect_add */
+rect_add(ia(1,2)+%i*ia(3,4), ia(0,1)+%i*ia(-1,1));
+%i*ia(2,5)+ia(1,3)$
+
+/* rect_sub */
+rect_sub(ia(1,2)+%i*ia(3,4), ia(0,1)+%i*ia(-1,1));
+%i*ia(2,5)+ia(0,2)$
+
+/* rect_mult */
+rect_mult(ia(1,2)+%i*ia(3,4), ia(0,1)+%i*ia(-1,1));
+%i*ia(-2,6)+ia(-4,6)$
+
+/* rect_mult i*i */
+rect_mult(%i,%i);
+-1$
+
+/* rect_div 1/i */
+rect_div(1,%i);
+-%i$
+
+/* rect_div points */
+rect_div(3+4*%i,1+2*%i);
+11/5-(2*%i)/5$
+
+/* rect_div */
+rect_div(ia(1,2)+%i*ia(3,4),1+%i);
+ia(2,3)+%i*ia(1/2,3/2)$
+
+/* rect_div float */
+string(rect_div(1.0,3));
+"ia(0.3333333333333333,0.33333333333333337)"$
+
+/* rect_div by 0 */
+rect_div(1,0);
+ia(empty)$
+
+/* rect_div B has 0 */
+rect_div(1, ia(-1,1)+%i*ia(-1,1));
+%i*ia(minf,inf)+ia(minf,inf)$
+
+/* rect_add real */
+rect_add(ia(1,2),%i);
+ia(1,2)+%i$
+
+/* rect_add(x,1) (error) */
+block([r: errcatch(rect_add(x,1))], is(r = []) and integerp(ssearch("not a complex interval", first(error))));
+true$
+
+/* forget named ranges */
+(?\*ranges\*: false, 0);
+0$

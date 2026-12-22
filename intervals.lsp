@@ -417,6 +417,6 @@ considering 'inf & 'minf."
 (t (list lb ub))
 )))
 
-(load (merge-pathnames "intervalsC.lisp" *load-truename*))
+(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))
 
 ;;; main - empty

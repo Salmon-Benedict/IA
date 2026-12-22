@@ -9,9 +9,9 @@ Claude wrote the converters and macros that migrate the CLisp code.
 
 (in-package :maxima)
 ;; The interval library: the core library (migrated from intervals.lsp) and
-;; the IEEE 1788 functions, all in intervalsC.lisp
+;; the IEEE 1788 functions, all in intervalsC.cld.lisp
 (unless (fboundp 'interval-add-tight)
-  (load (merge-pathnames "intervalsC.lisp" *load-truename*)))
+  (load (merge-pathnames "intervalsC.cld.lisp" *load-truename*)))
 
 
 ;;; An interval object is the noun ((%ia simp) lo hi): a value, not a call
@@ -135,7 +135,7 @@ end; it matters only when the result is given as a bigfloat."
      (with-bigfloat-ends
        (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2))))))
 
-;; The arithmetic uses the tight (IEEE 1788) versions in intervalsC.lisp.
+;; The arithmetic uses the tight (IEEE 1788) versions in intervalsC.cld.lisp.
 (def-wrapper $interval_add interval-add-tight)
 (def-wrapper $interval_sub interval-sub-tight)
 (def-wrapper $interval_mult interval-mult-tight)

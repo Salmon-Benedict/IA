@@ -3,17 +3,17 @@
 ;;;
 ;;; The test files are not part of this repo (https://github.com/oheim/ITF1788).
 ;;; Clone it anywhere, then from this folder:
-;;;   sbcl --script itl-tests.lisp /path/to/ITF1788/
+;;;   sbcl --script itl-tests.cld.lisp /path/to/ITF1788/
 ;;;
 ;;; exact = matches; wider = contains the expected interval but is looser;
 ;;; WRONG = misses part of it, or should be empty; error = Lisp error.
 
-(load (merge-pathnames "intervalsC.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
+(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
 
 (defparameter *itl*
   (let ((dir (second sb-ext:*posix-argv*)))
     (unless dir
-      (format t "Usage: sbcl --script itl-tests.lisp /path/to/ITF1788/~%")
+      (format t "Usage: sbcl --script itl-tests.cld.lisp /path/to/ITF1788/~%")
       (sb-ext:exit :code 1))
     (concatenate 'string (string-right-trim "/" dir) "/itl/")))
 

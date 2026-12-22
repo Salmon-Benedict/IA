@@ -1,6 +1,6 @@
-;;; imagine-maxima.lisp -- connects the complex rectangles of imagine.lsp
+;;; imagine-maxima.cld.lisp -- connects the complex rectangles of imagine.lsp
 ;;; (Stewart Breier's) to Maxima.  Written by Claude (an AI).
-;;; Loaded by intervalA-ops.lisp.
+;;; Loaded by intervalA-ops.cld.lisp.
 ;;;
 ;;; In Maxima a complex rectangle is written ia(a,b) + %i*ia(c,d): the real
 ;;; part, then the imaginary part.  A number or a real interval is a
@@ -16,16 +16,9 @@
 
 (in-package :maxima)
 
-;; imagine.lsp starts by loading intervalsC.lisp, which Maxima has loaded
-;; already; its other forms are read and evaluated here, so the library is
-;; not loaded twice.
+;; imagine.lsp loads intervalsC.cld.lisp only if it is not loaded already.
 (unless (fboundp 'rect-add)
-  (with-open-file (in (merge-pathnames "imagine.lsp" *load-truename*))
-    (let ((*package* (find-package :maxima)))
-      (loop for form = (read in nil in)
-            until (eq form in)
-            unless (and (consp form) (eq (car form) 'load))
-              do (eval form)))))
+  (load (merge-pathnames "imagine.lsp" *load-truename*)))
 
 (defun max-to-rect (e)
   "The Maxima expression E, such as ia(1,2)+%i*ia(3,4), as a cpx-rectangle;

@@ -1,9 +1,9 @@
-;;; Run the ITF1788 test suite against the IEEE 1788 functions in intervalsC.lisp.
+;;; Run the ITF1788 test suite against the IEEE 1788 functions in intervalsC.cld.lisp.
 ;;; Written by Claude (an AI).
 ;;;
 ;;; The test files are not part of this repo (https://github.com/oheim/ITF1788).
 ;;; Clone it anywhere, then from this folder:
-;;;   sbcl --script itl-1788.lisp /path/to/ITF1788/
+;;;   sbcl --script itl-1788.cld.lisp /path/to/ITF1788/
 ;;; Add  verbose  after the path to list every failure.
 ;;;
 ;;; Each test line is  operation arguments = expected ;
@@ -15,15 +15,15 @@
 ;;; error = a Lisp error;  skip = an operation or form not handled here.
 ;;; signal = the right value, but not the exception the test expects (or one
 ;;; it does not expect).
-;;; (itl-tests.lisp runs the suite's bare cases on the core library's operations.)
+;;; (itl-tests.cld.lisp runs the suite's bare cases on the core library's operations.)
 
-(load (merge-pathnames "intervalsC.lisp" *load-truename*))
+(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))
 
 (defparameter *args* (rest sb-ext:*posix-argv*))
 (defparameter *itl*
   (let ((dir (first *args*)))
     (unless dir
-      (format t "Usage: sbcl --script itl-1788.lisp /path/to/ITF1788/ [verbose]~%")
+      (format t "Usage: sbcl --script itl-1788.cld.lisp /path/to/ITF1788/ [verbose]~%")
       (sb-ext:exit :code 1))
     (concatenate 'string (string-right-trim "/" dir) "/itl/")))
 (defparameter *verbose* (member "verbose" *args* :test #'string-equal))
