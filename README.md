@@ -77,6 +77,7 @@ of Maxima's own functions fail (reported by Barton). With this version,
 - `itl-1788.cld.lisp`: runs the whole ITF1788 suite on `intervalsC.cld.lisp`
 - `json-1788.cld.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
 - `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
+- `compare-mpmath.cld.py`: compares `intervalsC.cld.lisp` with mpmath's interval arithmetic on random intervals (Python with `mpmath`, and SBCL)
 - `imagine.lsp`: complex intervals as rectangles, work in progress (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`)
 - `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`
 - `imagine-tests.cld.lisp`: tests for `imagine.lsp`
@@ -204,6 +205,15 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
   A float result is compared as text, because Maxima's test runner compares
   floats only approximately; named intervals and `[a,b]` lists are tested
   through `ia_typed("...")`, which evaluates its input as the prompt does.
+
+- 22,000 random double intervals (2,000 each for `add`, `sub`, `mult`,
+  `div`, `sqr`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`), compared with
+  the exact result (400 bits) rounded outward and with mpmath's interval
+  arithmetic (2026-12-22): every result is the tightest double interval; none
+  is too narrow. mpmath gives a wider result in 2 `sin`, 2 `cos` and 99 `tan`
+  cases. With SBCL and `mpmath` installed:
+
+      python3 compare-mpmath.cld.py
 
 - The whole ITF1788 suite on `intervalsC.cld.lisp`, and 86 further checks (`sbcl --script intervalsC-tests.cld.lisp`): see "IEEE 1788
   functions" below.
@@ -574,6 +584,12 @@ exponent took 45 seconds).
 8. [ ] ~~Mixed floats and ratios in one call~~ (done in the migration);
     ~~two-piece division~~ (done: `interval-mul-rev-to-pair`); complex
     intervals (an extra, not part of IEEE 1788; next).
+
+9. [ ] Speed of `exp`, `log`, `sin` and `tan`. Measured 2026-12-22 (µs per
+   call on doubles): `add` 2.3, `mult` 5.7, `div` 4.6, `sqrt` 25, `tan` 450,
+   `sin` 730, `exp` 4,900, `log` 4,650 (mpmath: 4 to 43; C++ Boost.Interval:
+   about 0.1). Most of the time in `exp` goes to reducing fractions (bignum
+   GCD); numbers kept as m·2^e would avoid it.
 
 ### Done
 
