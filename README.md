@@ -68,6 +68,7 @@ of Maxima's own functions fail (reported by Barton). With this version,
 - `itl-1788.lisp`: runs the whole ITF1788 suite on `intervalsC.lisp`
 - `json-1788.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
 - `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
+- `imagine.lsp`: complex intervals as rectangles, work in progress (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`); Lisp only so far, not loaded by the Maxima files
 - `intervalsC-tests.lisp`: tests for `intervalsC.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
 
 ## Use
