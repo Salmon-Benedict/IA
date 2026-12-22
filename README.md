@@ -641,6 +641,6 @@ Started by Stewart Breier, who developed it with guidance from Claude (an AI), w
 suggested some of the code, wrote most of the tests, the external test runner
 and much of the Maxima interface code.
 
-Later developments, switched to asking Claude to program, with Breier guiding it.
+Later developments, switched to asking Claude to program, with Stewart Breier guiding it.
 
 MIT License; see `LICENSE`.
