@@ -60,6 +60,8 @@
 ;;;   the exp(Y log X) case.
 ;;; - interval-hull of two empty intervals is nil (it was (nil nil)).
 ;;; - def-interval-op keeps a docstring.
+;;; - def-interval-op functions take intervals as ends or as lists:
+;;;   (interval-add a b c d) or (interval-add (a b) (c d)).
 ;;; - nums-to-interval signals UndefinedOperation (section 5) in place of
 ;;;   printing a message.
 
@@ -85,15 +87,33 @@ n: the values to check."
 (defmacro def-interval-op (name args &body body)
   "Like defun, but returns nil if any argument is nil, or any pair of
 arguments (lo hi) is not an interval.  A docstring, if the body starts with
-one, is kept as the function's docstring."
+one, is kept as the function's docstring.
+The function takes its intervals either as ends or as lists: an op written
+with args (a b c d) can be called (op a b c d) or (op (a b) (c d)), and nil
+in the list form is the empty interval."
   (let* ((doc (and (stringp (first body)) (rest body) (first body)))
-         (body (if doc (rest body) body)))
-    `(defun ,name ,args
+         (body (if doc (rest body) body))
+         (n (length args))
+         (k (/ n 2))                    ; number of intervals
+         (ps (loop repeat n collect (gensym "P")))
+         (ends-p (gensym "ENDS-P"))
+         (lists (subseq ps 0 k)))
+    `(defun ,name (,@lists &optional ,@(butlast (subseq ps k))
+                   (,(car (last ps)) nil ,ends-p))
        ,@(when doc (list doc))
-       (unless (or (some #'null (list ,@args))
-                   (loop for (lo hi) on (list ,@args) by #'cddr
-                         thereis (bad-interval-p lo hi)))
-         ,@body))))
+       (unless ,ends-p
+         (dolist (p (list ,@lists))
+           (unless (and (listp p) (or (null p) (= (length p) 2)))
+             (error "~a: ~s is not an interval (lo hi); give ~d ends or ~d interval~:p."
+                    ',name p ,n ,k))))
+       (let* ,(loop for arg in args for j from 0
+                    collect `(,arg (if ,ends-p ,(nth j ps)
+                                       (,(if (evenp j) 'first 'second)
+                                        ,(nth (floor j 2) ps)))))
+         (unless (or (some #'null (list ,@args))
+                     (loop for (lo hi) on (list ,@args) by #'cddr
+                           thereis (bad-interval-p lo hi)))
+           ,@body)))))
 
 ;;; Constructors
 

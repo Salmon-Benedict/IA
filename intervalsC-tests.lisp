@@ -191,4 +191,18 @@
   (check (format nil "point-simplify ~s" (first c))
          (apply #'point-simplify (first c)) (second c)))
 
+;; The interval ops take intervals as ends or as lists, with the same answer;
+;; nil in the list form is empty.
+(dolist (c '((interval-add (1 2) (3 4)) (interval-sub (0.1d0 0.1d0) (0.2d0 0.3d0))
+             (interval-mult (-1 2) (3 inf)) (interval-div (1 2) (-1 4))
+             (interval-sqrt (1 4)) (interval-sin (0 1)) (interval-fma (1 2) (3 4) (5 6))
+             (interval-add nil (3 4)) (interval-add (2 1) (3 4))))
+  (check (format nil "list form ~s" c)
+         (apply (first c) (rest c))
+         (apply (first c) (loop for x in (rest c)
+                                append (if x x (list nil nil))))))
+(check "list form: wrong argument is an error"
+       (handler-case (progn (interval-add 1 2) :no-error) (error () :error))
+       :error)
+
 (format t "~d ok, ~d FAIL~%" *ok* *bad*)

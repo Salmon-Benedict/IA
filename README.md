@@ -178,7 +178,7 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'
 
-- The whole ITF1788 suite on `intervalsC.lisp`, and 76 further checks (`sbcl --script intervalsC-tests.lisp`): see "IEEE 1788
+- The whole ITF1788 suite on `intervalsC.lisp`, and 86 further checks (`sbcl --script intervalsC-tests.lisp`): see "IEEE 1788
   functions" below.
 
 **Operator support**
