@@ -6,6 +6,15 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 ## Updates: please read if you use the Maxima files
 
+**2026-12-21. Intervals are real, and sums of sums combine.** `realpart`,
+`imagpart` and `conjugate` now know an interval is real: `realpart(ia(1,2))`
+is `ia(1,2)`, `imagpart(ia(1,2))` is `0`, and so
+`realpart(ia(1,2)+%i*ia(3,4))` is `ia(1,2)` and `rectform` multiplies complex
+expressions with interval parts. A sum containing other sums, such as
+`(ia(1,2)+x)+(ia(0,1)+y)`, now combines its intervals (`y+x+ia(1,3)`), and
+likewise a product of products. Still not done: `%i*ia(3,4)+%i*ia(-1,1)` is
+not collected into `%i*ia(2,5)`.
+
 **2026-12-20. Intervals are stored as the noun `%ia`** (suggested by Barton).
 Inside Maxima an interval is now `((%ia simp) a b)`, a value, rather than
 `(($ia simp) a b)`, a call to the function `ia` that could be evaluated again.
@@ -173,7 +182,7 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 362 checks for the Maxima operators, functions and named intervals, shown as
+- 373 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'

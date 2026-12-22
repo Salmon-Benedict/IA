@@ -543,6 +543,20 @@ cleared first, so that a Lisp error, which sets no message, does not pass."
 (mcheck "prints no quote"    "string(ia(1,2)+1);"                "\"ia(2,3)\"")
 (mcheck "reads back"         "eval_string(string(ia(1,2)+1)) - 1;" "ia(1,2)")
 (mcheck "symbols get values" "block([p:1, q:2], ev(ia(p,q)+1));" "ia(2,3)")
+;; A sum of sums, or a product of products, combines its intervals.
+(mcheck "sum of sums"        "(ia(1,2)+x)+(ia(0,1)+y);"          "y+x+ia(1,3)")
+(mcheck "sum minus sum"      "(ia(1,2)+x)-(ia(0,1)+y);"          "-y+x+ia(0,2)")
+(mcheck "product of products" "(ia(1,2)*x)*(ia(3,4)*y);"         "ia(3,8)*x*y")
+;; An interval is real, so realpart, imagpart and conjugate know it.
+(mcheck "realpart"           "realpart(ia(1,2));"                "ia(1,2)")
+(mcheck "imagpart"           "imagpart(ia(1,2));"                "0")
+(mcheck "conjugate"          "conjugate(ia(1,2));"               "ia(1,2)")
+(mcheck "realpart symbols"   "realpart(ia(p,q));"                "ia(p,q)")
+(mcheck "realpart complex"   "realpart(ia(1,2)+%i*ia(3,4));"     "ia(1,2)")
+(mcheck "imagpart complex"   "imagpart(ia(1,2)+%i*ia(3,4));"     "ia(3,4)")
+(mcheck "rectform product"
+        "rectform((ia(1,2)+%i*ia(3,4))*(ia(0,1)+%i*ia(-1,1)));"  "%i*ia(-2,6)+ia(-4,6)")
+(mcheck "cabs"               "cabs(ia(-1,2));"                   "ia(0,2)")
 
 (fresh)
 (show-summary)

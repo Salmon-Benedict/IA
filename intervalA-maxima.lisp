@@ -23,6 +23,12 @@ Claude wrote the converters and macros that migrate the CLisp code.
 (defprop %ia $ia noun)
 (defprop %ia $ia reversealias)
 
+;;; An interval is real: realpart(ia(1,2)) is ia(1,2), imagpart(ia(1,2)) is 0,
+;;; and conjugate leaves it alone.  So realpart(ia(1,2)+%i*ia(3,4)) is
+;;; ia(1,2).  (risplit in rpart.lisp and conjugate.lisp read real-valued.)
+(defprop %ia t real-valued)
+(defprop $ia t real-valued)
+
 ;;; How an empty interval is shown. The user sets it in Maxima:
 ;;;   interval_empty_form: interval_empty;  (default: ia(empty))
 ;;;   interval_empty_form: emptyset;

@@ -295,6 +295,18 @@ is kept: as the number 0.1, later float arithmetic would round it."
   ))
 )
 
+;;; A sum whose terms include another sum, as in (ia(1,2)+x)+(ia(0,1)+y),
+;;; is looked at as one flat sum, so that its intervals meet and combine;
+;;; likewise a product of products.  Maxima's simplus and simptimes flatten
+;;; these too, but only after the intervals have been looked for.
+(defun flatten-args (op args)
+  "ARGS, with the terms of any ARG that is itself an OP spliced in."
+  (mapcan (lambda (a)
+            (if (and (consp a) (consp (car a)) (eq (caar a) op))
+                (copy-list (cdr a))
+                (list a)))
+          args))
+
 (defun ia-plus (x w z)
 "
 - x is the expression Maxima hands you.
@@ -305,9 +317,10 @@ Pure Claude
 
   (with-bigfloat-ends
   (let ((args (lists-as-intervals
-               (if z
-                   (cdr x)
-                   (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
+               (flatten-args 'mplus
+                (if z
+                    (cdr x)
+                    (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))))
     (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simplus x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
@@ -326,9 +339,10 @@ Pure Claude
 "
   (with-bigfloat-ends
   (let ((args (lists-as-intervals
-               (if z
-                   (cdr x)
-                   (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
+               (flatten-args 'mtimes
+                (if z
+                    (cdr x)
+                    (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))))
     (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simptimes x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
