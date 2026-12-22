@@ -68,7 +68,9 @@ of Maxima's own functions fail (reported by Barton). With this version,
 - `itl-1788.lisp`: runs the whole ITF1788 suite on `intervalsC.lisp`
 - `json-1788.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
 - `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
-- `imagine.lsp`: complex intervals as rectangles, work in progress (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`); Lisp only so far, not loaded by the Maxima files
+- `imagine.lsp`: complex intervals as rectangles, work in progress (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`)
+- `imagine-maxima.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`
+- `imagine-tests.lisp`: tests for `imagine.lsp`
 - `intervalsC-tests.lisp`: tests for `intervalsC.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
 
 ## Use
@@ -185,7 +187,7 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
 
       sbcl --script itl-tests.lisp /path/to/ITF1788/
 
-- 384 checks for the Maxima operators, functions and named intervals, shown as
+- 396 checks for the Maxima operators, functions and named intervals, shown as
   command, output and expected output. Run from this folder:
 
       maxima --very-quiet --batch-string='load("ops-tests.lisp")$'

@@ -573,6 +573,20 @@ cleared first, so that a Lisp error, which sets no message, does not pass."
         "expand((ia(1,2)+%i*ia(3,4))*(ia(0,1)+%i*ia(-1,1)));"    "%i*ia(-2,6)+ia(-4,6)")
 (mcheck "expand real product"
         "expand((ia(1,2)+x)*(ia(0,1)+x));"                       "x^2+ia(1,3)*x+ia(0,2)")
+;; Complex rectangles through imagine.lsp (imagine-maxima.lisp).
+(mcheck "rect_add"   "rect_add(ia(1,2)+%i*ia(3,4), ia(0,1)+%i*ia(-1,1));"  "%i*ia(2,5)+ia(1,3)")
+(mcheck "rect_sub"   "rect_sub(ia(1,2)+%i*ia(3,4), ia(0,1)+%i*ia(-1,1));"  "%i*ia(2,5)+ia(0,2)")
+(mcheck "rect_mult"  "rect_mult(ia(1,2)+%i*ia(3,4), ia(0,1)+%i*ia(-1,1));" "%i*ia(-2,6)+ia(-4,6)")
+(mcheck "rect_mult i*i"      "rect_mult(%i,%i);"                 "-1")
+(mcheck "rect_div 1/i"       "rect_div(1,%i);"                   "-%i")
+(mcheck "rect_div points"    "rect_div(3+4*%i,1+2*%i);"          "11/5-(2*%i)/5")
+(mcheck "rect_div"           "rect_div(ia(1,2)+%i*ia(3,4),1+%i);" "ia(2,3)+%i*ia(1/2,3/2)")
+(mcheck "rect_div float"     "rect_div(1.0,3);"   "ia(0.3333333333333333,0.33333333333333337)")
+(mcheck "rect_div by 0"      "rect_div(1,0);"                    "ia(empty)")
+(mcheck "rect_div B has 0"
+        "rect_div(1, ia(-1,1)+%i*ia(-1,1));"                     "%i*ia(minf,inf)+ia(minf,inf)")
+(mcheck "rect_add real"      "rect_add(ia(1,2),%i);"             "ia(1,2)+%i")
+(ccheck "rect_add(x,1)"                  "not a complex interval")
 
 (fresh)
 (show-summary)

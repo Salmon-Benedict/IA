@@ -459,4 +459,7 @@ Pure Claude
 ;;; sin, cos, tan, abs, and the constants %pi and %e). Kept in their own file.
 (load (merge-pathnames "intervalA-maxima-2.lisp" *load-truename*))
 
+;;; Complex rectangles (imagine.lsp): rect_add, rect_sub, rect_mult, rect_div.
+(load (merge-pathnames "imagine-maxima.lisp" *load-truename*))
+
 (format t "~&interval_lists: true~%")
