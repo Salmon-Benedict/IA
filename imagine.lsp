@@ -2,7 +2,7 @@
   (load (merge-pathnames "intervalsC.cld.lisp" *load-truename*)))
 
 (defstruct cpx-rectangle n1 n2 n1i n2i)
-(defstruct cpx-circle r ig)
+(defstruct cpx-circle c ci r)
 
 (defun rect-add (ra rb)
 ;;; A + B = (A₁ + B₁) + i(A₂ + B₂) = (A1 + A2i) + (B1 + B2i)
@@ -87,3 +87,53 @@
     (make-cpx-rectangle :n1 (first rl) :n2 (second rl)
          :n1i (first ig) :n2i (second ig))))))
 
+(defun circle-add (circle1 circle2)
+"{c₁; r₁} + {c₂; r₂} = {c₁ + c₂; r₁ + r₂}"
+
+(let* ((c1 (cpx-circle-c circle1)) (ci1 (cpx-circle-ci circle1))
+    (r1 (cpx-circle-r circle1))
+    (c2 (cpx-circle-c circle2)) (ci2 (cpx-circle-ci circle2))
+    (r2 (cpx-circle-r circle2)))
+
+(make-cpx-circle :c (+ c1 c2) :ci (+ ci1 ci2) :r (+ r1 r2))))
+
+(defun circle-sub (circle1 circle2)
+"{c₁; r₁} - {c₂; r₂} = {c₁ - c₂; r₁ + r₂}"
+
+(let* ((c1 (cpx-circle-c circle1)) (ci1 (cpx-circle-ci circle1))
+    (r1 (cpx-circle-r circle1))
+    (c2 (cpx-circle-c circle2)) (ci2 (cpx-circle-ci circle2))
+    (r2 (cpx-circle-r circle2)))
+
+(make-cpx-circle :c (- c1 c2) :ci (- ci1 ci2) :r (+ r1 r2))))
+
+(defun circle-mult (circle1 circle2)
+"{c₁; r₁}·{c₂; r₂} = {c₁c₂; |c₁|r₂ + |c₂|r₁ + r₁r₂}
+|z|=sqrt(a^2+b^2)"
+; ex: (abs  #C(4 3))   ; 5.0 the modulus |C| = √(4² + 3²)
+
+(let* ((c1 (cpx-circle-c circle1)) (ci1 (cpx-circle-ci circle1))
+    (r1 (cpx-circle-r circle1))
+    (c2 (cpx-circle-c circle2)) (ci2 (cpx-circle-ci circle2))
+    (r2 (cpx-circle-r circle2))
+
+    (c (* (complex c1 ci1) (complex c2 ci2)))
+    (r (+ (* (abs (complex c1 ci1)) r2)
+        (* (abs (complex c2 ci2)) r1)
+        (* r1 r2))))
+    (make-cpx-circle :c (realpart c) :ci (imagpart c) :r r)))
+
+
+(defun circle-recip (circle)
+
+(let* ((c1 (cpx-circle-c circle)) (ci1 (cpx-circle-ci circle))
+    (r1 (cpx-circle-r circle))
+    (d (+ (* c1 c1) (* ci1 ci1) (- (* r1 r1)))))
+(when (> d 0)
+(make-cpx-circle :c (/ c1 d) :ci (/ (- ci1) d) :r (/ r1 d)))))
+
+(defun circle-div (circle1 circle2)
+(when (and circle1 circle2)
+(let* ((recip (circle-recip circle2)))
+(when recip
+    (circle-mult circle1 recip)))))

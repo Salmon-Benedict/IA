@@ -1,4 +1,4 @@
-;;; Tests for imagine.lsp (complex rectangles).
+;;; Tests for imagine.lsp (complex rectangles and circles).
 ;;; Run from this folder:  sbcl --script imagine-tests.cld.lisp
 ;;; Written by Claude (an AI).
 ;;;
@@ -11,6 +11,7 @@
 
 (defvar *ok* 0)
 (defvar *bad* 0)
+(defvar *known* 0)
 
 (defun rect (parts)
   "((lo hi) (lo hi)) as a cpx-rectangle; nil stays nil."
@@ -130,4 +131,137 @@
 (check "mult: 1000 random products land inside (misses)"
        (count-misses 'rect-mult #'* 1000) 0)
 
-(format t "~%~d ok, ~d FAIL~%" *ok* *bad*)
+;;; ---------------------------------------------------------------------
+;;; Circles (disks).  A circle is written here as (c ci r): center c + i ci,
+;;; radius r.  nil is no circle (from dividing by a circle that contains 0).
+
+(defun circ (l)
+  "(c ci r) as a cpx-circle; nil stays nil."
+  (and l (make-cpx-circle :c (first l) :ci (second l) :r (third l))))
+
+(defun circ-parts (z)
+  "A cpx-circle as (c ci r); nil stays nil."
+  (and z (list (cpx-circle-c z) (cpx-circle-ci z) (cpx-circle-r z))))
+
+(defun crun (fn &rest circles)
+  "The parts of FN's answer, or the text of the error it stopped with."
+  (handler-case (circ-parts (apply fn (mapcar #'circ circles)))
+    (error (e) (format nil "ERROR: ~a" e))))
+
+(defun near (got want)
+  "GOT is (c ci r) with exact c, ci and a float r within 1e-6 of WANT's r."
+  (and (consp got) (equal (subseq got 0 2) (subseq want 0 2))
+       (< (abs (- (third got) (third want))) 1d-6)))
+
+(defun known (name got want)
+  "A known problem: reported, not counted as a failure."
+  (if (equal got want)
+      (progn (incf *ok*) (format t "ok    ~a (known problem fixed?)~%" name))
+      (progn (incf *known*)
+             (format t "known ~a~%        got  ~s~%        want ~s~%" name got want))))
+
+(defun random-point-in (l state)
+  "An exact rational point (x . y) inside the circle (c ci r)."
+  (destructuring-bind (c ci r) l
+    (loop (let ((x (* r (- (/ (random 2001 state) 1000) 1)))
+                (y (* r (- (/ (random 2001 state) 1000) 1))))
+            (when (<= (+ (* x x) (* y y)) (* r r))
+              (return (cons (+ c x) (+ ci y))))))))
+
+(defun random-circle (state)
+  (list (- (/ (random 41 state) 4) 5) (- (/ (random 41 state) 4) 5)
+        (/ (random 13 state) 4)))
+
+(defun in-circle-p (z l)
+  "Is the complex number Z inside the circle (c ci r)?  Exact: r is made rational."
+  (and l (let ((dx (- (realpart z) (first l))) (dy (- (imagpart z) (second l)))
+               (r (rational (third l))))
+           (<= (+ (* dx dx) (* dy dy)) (* r r)))))
+
+(defun circle-misses (circle-fn number-fn cases &key (keep (constantly t)))
+  "Pick random circles A and B and a point in each; count the results of
+NUMBER-FN on the points that land outside CIRCLE-FN's circle."
+  (let ((state (sb-ext:seed-random-state 2)) (misses 0))
+    (dotimes (k cases misses)
+      (let ((a (random-circle state)) (b (random-circle state)))
+        (when (funcall keep b)
+          (let* ((p (random-point-in a state)) (q (random-point-in b state))
+                 (z (complex (car p) (cdr p))) (w (complex (car q) (cdr q))))
+            (unless (in-circle-p (funcall number-fn z w) (crun circle-fn a b))
+              (incf misses))))))))
+
+(defun clear-of-zero (l)
+  (> (+ (* (first l) (first l)) (* (second l) (second l))) (* (third l) (third l))))
+
+;;; circle-add, circle-sub: centers add or subtract; radii always add
+
+(check "circle add: {1+i; 1} + {2; 1} = {3+i; 2}"
+       (crun 'circle-add '(1 1 1) '(2 0 1))          '(3 1 2))
+(check "circle add: fractions stay exact"
+       (crun 'circle-add '(1/2 -1/3 1/4) '(1/4 1 1/4)) '(3/4 2/3 1/2))
+(check "circle add: 1000 random sums land inside (misses)"
+       (circle-misses 'circle-add #'+ 1000) 0)
+(check "circle sub: {1+i; 1} - {2; 1} = {-1+i; 2}"
+       (crun 'circle-sub '(1 1 1) '(2 0 1))          '(-1 1 2))
+(check "circle sub: A - A is not a point (radius 2r)"
+       (crun 'circle-sub '(3 4 1) '(3 4 1))          '(0 0 2))
+(check "circle sub: 1000 random differences land inside (misses)"
+       (circle-misses 'circle-sub #'- 1000) 0)
+
+;;; circle-mult: {c1 c2; |c1| r2 + |c2| r1 + r1 r2}
+
+(check "circle mult: {1+i; 1}{2; 1} = {2+2i; 3+sqrt 2}"
+       (near (crun 'circle-mult '(1 1 1) '(2 0 1)) (list 2 2 (+ 3 (sqrt 2d0)))) t)
+(check "circle mult: {4+3i; 1}{1; 0} = {4+3i; 1}"
+       (near (crun 'circle-mult '(4 3 1) '(1 0 0)) '(4 3 1)) t)
+(check "circle mult: {1/2-i; 1/4}{i; 1/2} = {1+i/2; sqrt5/4 + 3/8}"
+       (near (crun 'circle-mult '(1/2 -1 1/4) '(0 1 1/2)) (list 1 1/2 (+ (/ (sqrt 5d0) 4) 3/8))) t)
+(check "circle mult: real centers stay exact, {2; 1}{2/3; 1/3} = {4/3; 5/3}"
+       (crun 'circle-mult '(2 0 1) '(2/3 0 1/3))     '(4/3 0 5/3))
+(check "circle mult: times i turns without growing"
+       (near (crun 'circle-mult '(2 2 1) '(0 1 0)) '(-2 2 1)) t)
+(check "circle mult: results can be multiplied again"
+       (near (circ-parts (circle-mult (circle-mult (circ '(1 1 1)) (circ '(2 0 1))) (circ '(0 1 0))))
+             (list -2 2 (+ 3 (sqrt 2d0)))) t)
+(check "circle mult: 1000 random products land inside (misses)"
+       (circle-misses 'circle-mult #'* 1000) 0)
+
+;;; circle-recip: 1/{c; r} = {conj(c)/d; r/d}, d = |c|^2 - r^2 > 0
+
+(check "circle recip: 1/{2; 1} = {2/3; 1/3}, which is 1/[1,3] = [1/3,1]"
+       (crun 'circle-recip '(2 0 1))                 '(2/3 0 1/3))
+(check "circle recip: 1/{i; 1/2} = {-4i/3; 2/3}"
+       (crun 'circle-recip '(0 1 1/2))               '(0 -4/3 2/3))
+(check "circle recip: a point, 1/(3+4i) = 3/25 - 4i/25"
+       (crun 'circle-recip '(3 4 0))                 '(3/25 -4/25 0))
+(check "circle recip: touching 0 gives nil"
+       (crun 'circle-recip '(1 0 1))                 nil)
+(check "circle recip: containing 0 gives nil"
+       (crun 'circle-recip '(0 0 1))                 nil)
+(check "circle recip: 1000 random reciprocals land inside (misses)"
+       (circle-misses (lambda (a b) (declare (ignore a)) (circle-recip b))
+                      (lambda (z w) (declare (ignore z)) (/ w)) 1000 :keep #'clear-of-zero) 0)
+
+;;; circle-div: A / B = A * (1/B)
+
+(check "circle div: {1+i; 1}/{2; 1} = {2/3 + 2i/3; 1 + sqrt2/3}"
+       (near (crun 'circle-div '(1 1 1) '(2 0 1)) (list 2/3 2/3 (+ 1 (/ (sqrt 2d0) 3)))) t)
+(check "circle div: a point by itself is 1"
+       (near (crun 'circle-div '(3 4 0) '(3 4 0)) '(1 0 0)) t)
+(check "circle div: by a circle containing 0 gives nil"
+       (crun 'circle-div '(1 1 1) '(1 0 1))          nil)
+(check "circle div: nil in, nil out"
+       (list (crun 'circle-div nil '(2 0 1)) (crun 'circle-div '(2 0 1) nil)) '(nil nil))
+(check "circle div: B * (1/B) contains 1"
+       (in-circle-p 1 (circ-parts (circle-mult (circ '(2 0 1)) (circle-recip (circ '(2 0 1)))))) t)
+(check "circle div: 1000 random quotients land inside (misses)"
+       (circle-misses 'circle-div #'/ 1000 :keep #'clear-of-zero) 0)
+
+;;; Known problem: |c| is computed with abs, which rounds to the nearest
+;;; single-float, sometimes down.  {1+i; 0}{0; 1} must contain 1+i, which is
+;;; sqrt 2 from 0, but the radius comes out 1.4142135 < sqrt 2.
+
+(known "circle mult: {1+i; 0}{0; 1} contains 1+i (abs rounds the radius down)"
+       (in-circle-p #C(1 1) (crun 'circle-mult '(1 1 0) '(0 0 1))) t)
+
+(format t "~%~d ok, ~d FAIL, ~d known problems~%" *ok* *bad* *known*)

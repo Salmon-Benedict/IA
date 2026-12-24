@@ -78,9 +78,9 @@ of Maxima's own functions fail (reported by Barton). With this version,
 - `json-1788.cld.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
 - `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
 - `compare-mpmath.cld.py`: compares `intervalsC.cld.lisp` with mpmath's interval arithmetic on random intervals (Python with `mpmath`, and SBCL)
-- `imagine.lsp`: complex intervals as rectangles, work in progress (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`)
+- `imagine.lsp`: complex intervals as rectangles (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`) and as circles, written {center; radius} (`circle-add`, `circle-sub`, `circle-mult`, `circle-recip`, `circle-div`); work in progress
 - `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`
-- `imagine-tests.cld.lisp`: tests for `imagine.lsp`
+- `imagine-tests.cld.lisp`: tests for `imagine.lsp`: 55 checks of rectangles and circles, and 1 known problem (`sbcl --script imagine-tests.cld.lisp`)
 - `intervalsC-tests.cld.lisp`: tests for `intervalsC.cld.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
 
 ## Use
@@ -214,6 +214,13 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
   cases. With SBCL and `mpmath` installed:
 
       python3 compare-mpmath.cld.py
+
+- 55 checks for the rectangles and circles of `imagine.lsp`
+  (`sbcl --script imagine-tests.cld.lisp`), including 1000 random points
+  for each operation, which must land inside the answer. One known problem:
+  `circle-mult` takes |c| with `abs`, which rounds to the nearest float,
+  sometimes down, so `{1+i; 0}·{0; 1}` comes out with radius 1.4142135 < √2
+  and misses the point 1+i.
 
 - The whole ITF1788 suite on `intervalsC.cld.lisp`, and 86 further checks (`sbcl --script intervalsC-tests.cld.lisp`): see "IEEE 1788
   functions" below.
@@ -590,6 +597,10 @@ exponent took 45 seconds).
    `sin` 730, `exp` 4,900, `log` 4,650 (mpmath: 4 to 43; C++ Boost.Interval:
    about 0.1). Most of the time in `exp` goes to reducing fractions (bignum
    GCD); numbers kept as m·2^e would avoid it.
+
+10. [ ] Circles that are sure to contain the answer: in `circle-mult`, a
+    radius rounded up instead of `abs` (|a|+|b|, which is exact, or the upper
+    end of `interval-sqrt`). See the known problem in `imagine-tests.cld.lisp`.
 
 ### Done
 

@@ -9,3 +9,5 @@ n: the values to check."
   (defun any (c &rest args)
   "Returns t if any parameters match condition c, otherwise nil."
     (if (some (lambda (x) (equal x c)) args) t nil))
+
+
