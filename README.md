@@ -80,7 +80,7 @@ of Maxima's own functions fail (reported by Barton). With this version,
 - `compare-mpmath.cld.py`: compares `intervalsC.cld.lisp` with mpmath's interval arithmetic on random intervals (Python with `mpmath`, and SBCL)
 - `imagine.lsp`: complex intervals as rectangles (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`) and as circles, written {center; radius} (`circle-add`, `circle-sub`, `circle-mult`, `circle-recip`, `circle-div`); work in progress
 - `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`
-- `imagine-tests.cld.lisp`: tests for `imagine.lsp`: 55 checks of rectangles and circles, and 1 known problem (`sbcl --script imagine-tests.cld.lisp`)
+- `imagine-tests.cld.lisp`: tests for `imagine.lsp`: 58 checks of rectangles and circles, and 1 known problem (`sbcl --script imagine-tests.cld.lisp`)
 - `intervalsC-tests.cld.lisp`: tests for `intervalsC.cld.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
 
 ## Use
@@ -215,7 +215,7 @@ powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions 
 
       python3 compare-mpmath.cld.py
 
-- 55 checks for the rectangles and circles of `imagine.lsp`
+- 58 checks for the rectangles and circles of `imagine.lsp`
   (`sbcl --script imagine-tests.cld.lisp`), including 1000 random points
   for each operation, which must land inside the answer. One known problem:
   `circle-mult` takes |c| with `abs`, which rounds to the nearest float,

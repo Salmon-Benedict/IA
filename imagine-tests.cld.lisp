@@ -257,6 +257,19 @@ NUMBER-FN on the points that land outside CIRCLE-FN's circle."
 (check "circle div: 1000 random quotients land inside (misses)"
        (circle-misses 'circle-div #'/ 1000 :keep #'clear-of-zero) 0)
 
+;;; nil in, nil out: every circle operation passes no-circle along
+
+(check "circle add, sub, mult: nil in, nil out"
+       (loop for f in '(circle-add circle-sub circle-mult)
+             collect (list (crun f nil '(2 0 1)) (crun f '(2 0 1) nil) (crun f nil nil)))
+       '((nil nil nil) (nil nil nil) (nil nil nil)))
+(check "circle recip: nil in, nil out"
+       (crun 'circle-recip nil)                      nil)
+(check "circle chain: {1; 1} + 1/{0; 1} is nil, not an error"
+       (handler-case (circ-parts (circle-add (circ '(1 0 1)) (circle-recip (circ '(0 0 1)))))
+         (error (e) (format nil "ERROR: ~a" e)))
+       nil)
+
 ;;; Known problem: |c| is computed with abs, which rounds to the nearest
 ;;; single-float, sometimes down.  {1+i; 0}{0; 1} must contain 1+i, which is
 ;;; sqrt 2 from 0, but the radius comes out 1.4142135 < sqrt 2.
