@@ -15,20 +15,34 @@ suggested some of the code, and wrote most of the tests.
   ((and (numberp lo) (numberp hi) (> lo hi)) t)
   (t nil)))
 
+(defun flatten-intervals (intervals)
+  "Flattens intervals, which may contain lists."
+  (cond ((null intervals) nil)
+  ((listp (first intervals))
+    (list* (first (first intervals)) (second (first intervals))
+    (flatten-intervals (rest intervals))))
+    ; non-list element
+  (t (cons (first intervals) (flatten-intervals (rest intervals)))))) 
+
 (defmacro def-interval-op (name args &body body)
   "Like defun, but returns nil if any argument is nil.
   Handles rounding.
   With strong input from Claude."
-  `(defun ,name ,args
+
+  `(defun ,name (&rest all)
       ; for function description.
      ,@(when (stringp (first body)) (list (first body)))
+    ; For flattening interval lists
+    (if (not (equal (length all) ,(length args)))  
+    (setq all (flatten-intervals all)))
+      (destructuring-bind ,args all
     (let ((*input-type* (typein (list ,@args)))
       ,@(mapcar (lambda (v) `(,v (exact ,v))) args))
      (unless (or (some #'null (list ,@args))
      (loop for (lo hi) on (list ,@args) by #'cddr
       thereis (and hi (bad-interval-p lo hi))))
            (let ((result (progn ,@body)))
-     (when result (widen (first result) (second result))))))))
+     (when result (widen (first result) (second result)))))))))
 
 ;;; Constructors
 

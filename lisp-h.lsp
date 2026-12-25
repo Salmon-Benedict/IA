@@ -18,5 +18,7 @@ n: the values to check."
 
   (defun decfloat (q)
     (multiple-value-bind (m e s) (integer-decode-float q)
-       (declare (ignore s))
-        (scale-float (float (1- m) 1d0) e)))
+      (declare (ignore s))
+      (cond ((and (= m  (expt 2 52)) (> e -1074))
+        (scale-float (float (1- (* 2 m)) 1d0) (1- e)))
+        (t (scale-float (float (1- m) 1d0) e)))))
