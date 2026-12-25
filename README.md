@@ -4,7 +4,7 @@ My goal with IA is to develop it in Lisp, following the IEEE 1788
 guidelines. This is a partial implementation and does not claim conformance.
 You may consider it an "On the road to. . .IEEE 1788."
 
-The project is in a transition state, where many of the functions are written
+The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
