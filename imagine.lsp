@@ -110,12 +110,17 @@
 
 (make-cpx-circle :c (- c1 c2) :ci (- ci1 ci2) :r (+ r1 r2)))))
 
+
 (defun circle-mult (circle1 circle2)
-"{c₁; r₁}·{c₂; r₂} = {c₁c₂; |c₁|r₂ + |c₂|r₁ + r₁r₂}
-|z|=sqrt(a^2+b^2)"
-; ex: (abs  #C(4 3))   ; 5.0 the modulus |C| = √(4² + 3²)
-; Because abs rounds to the nearest single-float, circle-mult
-; can return a radius slightly too small.
+"{c₁; r₁}·{c₂; r₂} = {c₁c₂; |c₁|r₂ + |c₂|r₁ + r₁r₂}"
+
+(defun abs-up (a b)
+"Absolute value rounding.
+|z|=sqrt(a^2+b^2)
+|C| = √(4² + 3²)"
+
+(exact-root-new (+ (sqr a) (sqr b))
+    (sqrt-high (+ (sqr a) (sqr b)))))
 
 (when (and circle1 circle2)
 (let* ((c1 (cpx-circle-c circle1)) (ci1 (cpx-circle-ci circle1))
@@ -124,8 +129,8 @@
     (r2 (cpx-circle-r circle2))
 
     (c (* (complex c1 ci1) (complex c2 ci2)))
-    (r (+ (* (abs (complex c1 ci1)) r2)
-        (* (abs (complex c2 ci2)) r1)
+    (r (+ (* (abs-up c1 ci1) r2)
+        (* (abs-up c2 ci2) r1)
         (* r1 r2))))
     (make-cpx-circle :c (realpart c) :ci (imagpart c) :r r))))
 

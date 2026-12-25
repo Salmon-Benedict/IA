@@ -19,6 +19,11 @@ n: the values to check."
   (defun decfloat (q)
     (multiple-value-bind (m e s) (integer-decode-float q)
       (declare (ignore s))
-      (cond ((and (= m  (expt 2 52)) (> e -1074))
+      (cond ((and (= m  (expt 2 52)) (> e -1074)) ; lower bound
         (scale-float (float (1- (* 2 m)) 1d0) (1- e)))
         (t (scale-float (float (1- m) 1d0) e)))))
+  
+  (defun sqr (a) (expt a 2))
+  (defun perfect-square-p (a)
+  (and (= (sqr (isqrt (numerator a))) (numerator a))
+    (= (sqr (isqrt (denominator a))) (denominator a))))

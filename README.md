@@ -78,7 +78,7 @@ of Maxima's own functions fail (reported by Barton). With this version,
 
 - `ia.cld.lisp`: loads IA: `intervalsC.cld.lisp`, then `intervals.lsp`, whose functions replace the scaffolding's of the same name. Everything else loads it.
 - `ia-report.cld.lisp`: lists which functions are Stewart Breier's and which are still scaffolding (`sbcl --script ia-report.cld.lisp`)
-- `intervals.lsp`, `lisp-h.lsp`: Stewart Breier's core library (developed with SBCL), loaded after the scaffolding, so its functions are the ones in use. Since 2026-12-24 its operations (defined with `def-interval-op`) turn their inputs into exact rationals, compute exactly, and round the answer outward once to the type that came in: exact in, exact out; singles or doubles in, doubles out (`type-rank`, `typein`, `exact`, `round-up`, `round-down`, and `incfloat`/`decfloat` in `lisp-h.lsp`). Answers that go through `log` and `exp` (`X^Y` with a non-integer exponent) are doubles even for exact inputs. Operations take their intervals as ends, `(interval-add 1 2 3 4)`, or as lists, `(interval-add '(1 2) '(3 4))` (`flatten-intervals`). Bigfloats are still to do.
+- `intervals.lsp`, `lisp-h.lsp`: Stewart Breier's core library (developed with SBCL), loaded after the scaffolding, so its functions are the ones in use. Since 2026-12-24 its operations (defined with `def-interval-op`) turn their inputs into exact rationals, compute exactly, and round the answer outward once to the type that came in: exact in, exact out; singles or doubles in, doubles out (`type-rank`, `typein`, `exact`, `round-up`, `round-down`, and `incfloat`/`decfloat` in `lisp-h.lsp`). Answers that go through `log` and `exp` (`X^Y` with a non-integer exponent) are doubles even for exact inputs. Operations take their intervals as ends, `(interval-add 1 2 3 4)`, or as lists, `(interval-add '(1 2) '(3 4))` (`flatten-intervals`). `interval-sqrt` is his too (2026-12-25): the low end rounded down and the high end rounded up (`sqrt-low`, `sqrt-high`), exact roots of perfect squares (`perfect-square-p`, `exact-root-new`), and the negative part of an interval ignored, as IEEE 1788 says. Bigfloats are still to do.
 - `intervalsC.cld.lisp`: Claude's library, now the scaffolding. Its section 0 is the core library from `intervals.lsp` and `lisp-h.lsp`, migrated and corrected on 2026-12-18; the rest is the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below).
 - `intervalA-maxima.cld.lisp`: named functions for Maxima
 - `intervalA-ops.cld.lisp`: operator support (`+`, `-`, `*`, `/` and whole-number powers work) and named intervals
@@ -91,8 +91,8 @@ of Maxima's own functions fail (reported by Barton). With this version,
 - `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
 - `compare-mpmath.cld.py`: compares `intervalsC.cld.lisp` with mpmath's interval arithmetic on random intervals (Python with `mpmath`, and SBCL)
 - `imagine.lsp`: complex intervals as rectangles (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`) and as circles, written {center; radius} (`circle-add`, `circle-sub`, `circle-mult`, `circle-recip`, `circle-div`); work in progress
-- `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`
-- `imagine-tests.cld.lisp`: tests for `imagine.lsp`: 58 checks of rectangles and circles, and 1 known problem (`sbcl --script imagine-tests.cld.lisp`)
+- `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`; and the circles as disks, written `disk(c, r)` (every z with |z - c| <= r), with `disk_add`, `disk_sub`, `disk_mult`, `disk_recip` and `disk_div`: `disk_recip(disk(2, 1))` is `disk(2/3, 1/3)`. A number is a disk of radius 0; dividing by a disk that contains or touches 0 gives the empty interval, as `rect_div` does
+- `imagine-tests.cld.lisp`: tests for `imagine.lsp`: 60 checks of rectangles and circles, and 1 known problem (`sbcl --script imagine-tests.cld.lisp`)
 - `intervalsC-tests.cld.lisp`: tests for `intervalsC.cld.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
 
 ## Use
@@ -219,8 +219,8 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script itl-tests.cld.lisp /path/to/ITF1788/
 
-- 405 checks for the Maxima operators, functions, named intervals and complex
-  rectangles, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
+- 438 checks for the Maxima operators, functions, named intervals, complex
+  rectangles and disks, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
 
       maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
 
@@ -237,12 +237,13 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       python3 compare-mpmath.cld.py
 
-- 58 checks for the rectangles and circles of `imagine.lsp`
+- 60 checks for the rectangles and circles of `imagine.lsp`
   (`sbcl --script imagine-tests.cld.lisp`), including 1000 random points
-  for each operation, which must land inside the answer. One known problem:
-  `circle-mult` takes |c| with `abs`, which rounds to the nearest float,
-  sometimes down, so `{1+i; 0}·{0; 1}` comes out with radius 1.4142135 < √2
-  and misses the point 1+i.
+  for each operation, which must land inside the answer. Since 2026-12-25
+  `circle-mult` takes |c| rounded up (`abs-up`, through `interval-sqrt`), so
+  `{1+i; 0}·{0; 1}` contains the point 1+i and |3+4i| is exactly 5; before,
+  `abs` rounded |c| to the nearest float, sometimes down. One known problem:
+  a center with float parts is an error in `circle-mult`.
 
 - The whole ITF1788 suite on `intervalsC.cld.lisp`, and 86 further checks (`sbcl --script intervalsC-tests.cld.lisp`): see "IEEE 1788
   functions" below.
@@ -620,9 +621,10 @@ exponent took 45 seconds).
    about 0.1). Most of the time in `exp` goes to reducing fractions (bignum
    GCD); numbers kept as m·2^e would avoid it.
 
-10. [ ] Circles that are sure to contain the answer: in `circle-mult`, a
-    radius rounded up instead of `abs` (|a|+|b|, which is exact, or the upper
-    end of `interval-sqrt`). See the known problem in `imagine-tests.cld.lisp`.
+10. [x] Circles that are sure to contain the answer: in `circle-mult`, |c|
+    rounded up (`abs-up`, the upper end of `interval-sqrt`) instead of `abs`
+    (done 2026-12-25). Still open: centers with float parts (see the known
+    problem in `imagine-tests.cld.lisp`).
 
 ### Done
 

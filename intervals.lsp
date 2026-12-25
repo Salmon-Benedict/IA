@@ -171,7 +171,7 @@ For + - * /"
 
 (defun bigfloat-p (x)
 
-(and (consp x) (eq (caar x) 'bigfloat)))
+(and (consp x) (consp (car x)) (eq (caar x) 'bigfloat)))
 
 (defun bigfloat-way-in (bf)
 ;;; Converts a big float coming in from maxima.
@@ -501,5 +501,35 @@ considering 'inf & 'minf."
 ((> lb ub) nil)
 (t (list lb ub))
 )))
+
+(defun sqrt-low (a)
+
+(let
+((result (sqrt (float a 1d0))))
+(cond ((> (sqr (rational result)) a) (decfloat result))
+  (t result))))
+
+(defun sqrt-high (a)
+
+(if (eq a 'inf) 'inf
+(let
+((result (sqrt (float a 1d0))))
+(cond ((< (sqr (rational result)) a) (incfloat result))
+  (t result)))))
+
+(defun exact-root-new (original result)
+(if (inf-p result) result
+(if (perfect-square-p original)
+      (/ (isqrt (numerator original)) (isqrt (denominator original)))
+   result)))
+
+(def-interval-op interval-sqrt (a b)
+
+; no imaginary handling.
+(cond ((and (realp b) (< b 0)) (return-from interval-sqrt nil))
+      ((eq a 'minf) (setf a 0))
+      ((< a 0) (setf a 0)))
+      (list (exact-root-new a (sqrt-low a))
+        (exact-root-new b (sqrt-high b))))
 
 ;;; main - empty

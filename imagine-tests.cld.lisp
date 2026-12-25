@@ -271,11 +271,20 @@ NUMBER-FN on the points that land outside CIRCLE-FN's circle."
          (error (e) (format nil "ERROR: ~a" e)))
        nil)
 
-;;; Known problem: |c| is computed with abs, which rounds to the nearest
-;;; single-float, sometimes down.  {1+i; 0}{0; 1} must contain 1+i, which is
-;;; sqrt 2 from 0, but the radius comes out 1.4142135 < sqrt 2.
+;;; |c| rounded up (abs-up, 2026-12-25).  Before, |c| was computed with abs,
+;;; which rounds to the nearest single-float, sometimes down: {1+i; 0}{0; 1}
+;;; must contain 1+i, which is sqrt 2 from 0, but the radius came out
+;;; 1.4142135 < sqrt 2.
 
-(known "circle mult: {1+i; 0}{0; 1} contains 1+i (abs rounds the radius down)"
+(check "circle mult: {1+i; 0}{0; 1} contains 1+i (|c| rounded up)"
        (in-circle-p #C(1 1) (crun 'circle-mult '(1 1 0) '(0 0 1))) t)
+(check "circle mult: |3+4i| is exactly 5, so {3+4i; 1}{1; 1} has radius 7"
+       (crun 'circle-mult '(3 4 1) '(1 0 1))          '(3 4 7))
+
+;;; Known problem: a center with float parts.  abs-up squares and adds the
+;;; floats (already rounded), and perfect-square-p refuses the float sum.
+
+(known "circle mult: a float center, {0.5+0.25i; 0}{1; 1}"
+       (and (consp (crun 'circle-mult '(0.5d0 0.25d0 0) '(1 0 1))) t) t)
 
 (format t "~%~d ok, ~d FAIL, ~d known problems~%" *ok* *bad* *known*)

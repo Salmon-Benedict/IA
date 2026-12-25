@@ -1,6 +1,7 @@
 /* rtest_ia.mac -- tests for the interval package in Maxima: the operators
  * + - * / ^, the functions of intervals, named intervals (setrange), lists
- * as intervals, the noun %ia, and the complex rectangles (rect_add ...).
+ * as intervals, the noun %ia, the complex rectangles (rect_add ...) and the
+ * complex disks (disk_add ...).
  * Part of Stewart Breier's interval package.  Written by Claude (an AI).
  *
  * Run from this folder:
@@ -1728,6 +1729,138 @@ ia(1,2)+%i$
 
 /* rect_add(x,1) (error) */
 block([r: errcatch(rect_add(x,1))], is(r = []) and integerp(ssearch("not a complex interval", first(error))));
+true$
+
+/* Complex disks (circles) through imagine.lsp (imagine-maxima.cld.lisp).
+ * disk(c, r) is every z with |z - c| <= r.  A number is a disk of radius 0;
+ * no disk (division by a disk that contains or touches 0) is ia(empty). */
+
+/* disk stays as typed */
+disk(1+%i, 1/2);
+disk(1+%i, 1/2)$
+
+/* disk prints so that it reads back */
+string(disk(1+%i, 1/2));
+"disk(%i+1,1/2)"$
+
+/* disk float center and radius */
+string(disk(0.5+0.25*%i, 0.5));
+"disk(0.25*%i+0.5,0.5)"$
+
+/* disk_add by hand: centers add, radii add */
+disk_add(disk(1+%i, 1/2), disk(2-3*%i, 1/4));
+disk(3-2*%i, 3/4)$
+
+/* disk_sub by hand: centers subtract, radii add */
+disk_sub(disk(1+%i, 1/2), disk(2-3*%i, 1/4));
+disk(-1+4*%i, 3/4)$
+
+/* disk_mult real centers: exact */
+disk_mult(disk(2, 1/2), disk(3, 1/4));
+disk(6, 17/8)$
+
+/* disk_mult complex centers: |3+4i| is exactly 5 (abs-up) */
+disk_mult(disk(3+4*%i, 1), disk(1, 1));
+disk(3+4*%i, 7)$
+
+/* disk_mult i*i */
+disk_mult(disk(%i, 1/2), disk(%i, 1/2));
+disk(-1, 5/4)$
+
+/* disk_recip by hand */
+disk_recip(disk(2, 1));
+disk(2/3, 1/3)$
+
+/* disk_recip complex center */
+disk_recip(disk(1+%i, 1));
+disk(1-%i, 1)$
+
+/* disk_recip of a number */
+disk_recip(4);
+disk(1/4, 0)$
+
+/* disk_div by hand: A*(1/B) */
+disk_div(disk(1, 1/2), disk(2, 1));
+disk(2/3, 5/6)$
+
+/* disk_div points */
+disk_div(3+4*%i, 1+2*%i);
+disk(11/5-2*%i/5, 0.0)$
+
+/* disk_add numbers: radius 0 */
+disk_add(1, 2);
+disk(3, 0)$
+
+/* disk_add complex number */
+disk_add(disk(1, 1/2), 1+%i);
+disk(2+%i, 1/2)$
+
+/* disk_sub number first */
+disk_sub(5, disk(1, 1));
+disk(4, 1)$
+
+/* disk_add floats */
+string(disk_add(disk(0.1, 0.5), 0.2));
+"disk(0.30000000000000004,0.5)"$
+
+/* disk_recip contains 0: no disk */
+disk_recip(disk(1, 2));
+ia(empty)$
+
+/* disk_recip touches 0 exactly: no disk */
+disk_recip(disk(3+4*%i, 5));
+ia(empty)$
+
+/* disk_recip of 0: no disk */
+disk_recip(0);
+ia(empty)$
+
+/* disk_div by a disk with 0: no disk */
+disk_div(1, disk(1/2, 1/2));
+ia(empty)$
+
+/* no disk passes through */
+disk_add(disk_recip(0), 3);
+ia(empty)$
+
+/* no disk as emptyset */
+block([interval_empty_form: emptyset], [disk_recip(0), disk_mult(emptyset, 2)]);
+[emptyset, emptyset]$
+
+/* disk exact center from a rational complex */
+disk_sub(disk((1+%i)/2, 1/3), disk(1/2, 1/6));
+disk(%i/2, 1/2)$
+
+/* disk(x,1) (error) */
+block([r: errcatch(disk(x, 1))], is(r = []) and integerp(ssearch("the center must be", first(error))));
+true$
+
+/* disk(1,-1) (error) */
+block([r: errcatch(disk(1, -1))], is(r = []) and integerp(ssearch("the radius must be", first(error))));
+true$
+
+/* disk(1,%i) (error) */
+block([r: errcatch(disk(1, %i))], is(r = []) and integerp(ssearch("the radius must be", first(error))));
+true$
+
+/* disk(%pi,1) (error) */
+block([r: errcatch(disk(%pi, 1))], is(r = []) and integerp(ssearch("the center must be", first(error))));
+true$
+
+/* disk(1.0b0,1) (error) */
+block([r: errcatch(disk(1.0b0, 1))], is(r = []) and integerp(ssearch("the center must be", first(error))));
+true$
+
+/* disk(1) (error) */
+block([r: errcatch(disk(1))], is(r = []) and integerp(ssearch("arguments", first(error))));
+true$
+
+/* disk_add(x,1) (error) */
+block([r: errcatch(disk_add(x, 1))], is(r = []) and integerp(ssearch("is not a disk", first(error))));
+true$
+
+/* disk_add(ia(1,2),1) (error) */
+block([r: errcatch(disk_add(ia(1,2), 1))], is(r = []) and integerp(ssearch("is not a disk", first(error))));
 true$
 
 /* forget named ranges */
