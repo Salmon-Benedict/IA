@@ -106,8 +106,7 @@ Loading only `intervalA-maxima.cld.lisp` gives the named functions, such as
 
 ## Progress report
 
-Progress has been made with the operators: `+`, `-`, `*`, `/`, whole-number
-powers (`X^3`, `X^(-2)`, ...) and interval exponents (`X^Y`), and the functions `sqrt`, `exp`, `log`, `abs`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2` and the constants `%pi` and `%e` on intervals. In Maxima these now use the tight IEEE 1788 functions of `intervalsC.cld.lisp`. Current work is on complex interval shapes.
+Current work is on updating my files so that they take over the Claude scaffolding.
 
 **Core library** (section 0 of `intervalsC.cld.lisp`, from `intervals.lsp`)
 
