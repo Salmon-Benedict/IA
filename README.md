@@ -9,6 +9,16 @@ by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
 
+**2026-12-24. Stewart Breier's code replaces Claude's, function by function.**
+Everything now loads IA through `ia.cld.lisp`, which loads Claude's
+`intervalsC.cld.lisp` first, as scaffolding, and then `intervals.lsp`. In Lisp
+the definition loaded last wins, so a function in `intervals.lsp` replaces the
+one of the same name everywhere, including in Maxima. `sbcl --script
+ia-report.cld.lisp` lists which functions are his and which are still
+scaffolding. His `+ - * /`, powers, hull and intersection now compute
+exactly with rationals and round outward once at the end: the tightest double
+interval for float inputs, the exact answer for exact inputs (see "Testing").
+
 **2026-12-21. Files renamed: load `intervalA-ops.cld.lisp`.** The files Claude
 writes now end in `.cld.lisp` (they ended in `.lisp`), so in Maxima use
 `load("intervalA-ops.cld.lisp")$`. The Maxima tests are now `rtest_ia.mac`,
@@ -66,8 +76,10 @@ of Maxima's own functions fail (reported by Barton). With this version,
 
 ## Files
 
-- `intervalsC.cld.lisp`: the library. Its section 0 is the core library from `intervals.lsp` and `lisp-h.lsp`, migrated and corrected on 2026-12-18; the rest is the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below). Everything else loads it.
-- `intervals.lsp`, `lisp-h.lsp`: the original core library (developed with SBCL), kept as written except for later additions (`point-simplify`, `any`) and the path to `intervalsC.cld.lisp`; the program no longer loads them
+- `ia.cld.lisp`: loads IA: `intervalsC.cld.lisp`, then `intervals.lsp`, whose functions replace the scaffolding's of the same name. Everything else loads it.
+- `ia-report.cld.lisp`: lists which functions are Stewart Breier's and which are still scaffolding (`sbcl --script ia-report.cld.lisp`)
+- `intervals.lsp`, `lisp-h.lsp`: Stewart Breier's core library (developed with SBCL), loaded after the scaffolding, so its functions are the ones in use. Since 2026-12-24 its operations (defined with `def-interval-op`) turn their inputs into exact rationals, compute exactly, and round the answer outward once to the type that came in: exact in, exact out; singles or doubles in, doubles out (`type-rank`, `typein`, `exact`, `round-up`, `round-down`, and `incfloat`/`decfloat` in `lisp-h.lsp`). Answers that go through `log` and `exp` (`X^Y` with a non-integer exponent) are doubles even for exact inputs. Bigfloats are still to do.
+- `intervalsC.cld.lisp`: Claude's library, now the scaffolding. Its section 0 is the core library from `intervals.lsp` and `lisp-h.lsp`, migrated and corrected on 2026-12-18; the rest is the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below).
 - `intervalA-maxima.cld.lisp`: named functions for Maxima
 - `intervalA-ops.cld.lisp`: operator support (`+`, `-`, `*`, `/` and whole-number powers work) and named intervals
 - `intervalA-maxima-2.cld.lisp`: interval exponents, `sqrt`, `exp`, `log`, `abs`, the trigonometric and hyperbolic functions and their inverses, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2`, the constants `%pi`, `%e`, and the other IEEE 1788 operations as named functions in Maxima (loaded by `intervalA-ops.cld.lisp`)
@@ -180,7 +192,24 @@ Current work is on updating my files so that they take over the Claude scaffoldi
 
 **Testing**
 
-- 227 passing checks for the library
+Since 2026-12-24 the tests run on `intervals.lsp`'s functions where it has
+them, and on the scaffolding elsewhere. Results on 2026-12-24, with the exact
+rounding in `intervals.lsp`: IA-tests 232 ok, 0 FAIL; the MPFR cases all exact;
+the 559 ITF1788 cases all exact; the whole ITF1788 suite 9,117 exact, 2 wider
+(the power-of-two step in `decfloat`, below) and the 18 known narrower; imagine-tests
+58 ok; `rtest_ia.mac` 399/406; `intervalsC-tests.cld.lisp` 80 ok, 6 FAIL.
+Still open:
+- The list form, `(interval-add '(1 2) '(3 4))`, which `intervals.lsp`'s
+  `def-interval-op` does not take yet. `rect-div` uses it, so `rect_div` fails
+  in Maxima (6 Maxima checks), and so do 6 checks in `intervalsC-tests`.
+- `decfloat` steps one double too far just below a power of two, so `1 - tiny`
+  rounds down to 0.9999999999999998 instead of 0.99999999999999989: still
+  contains the answer, one double wider than the tightest (2 ITF1788 cases).
+- One Maxima check (reading `(%log %sin)` as a Lisp list) fails; not yet traced.
+
+The counts below were measured on the scaffolding alone, before 2026-12-24.
+
+- 227 passing checks for the library (232 since 2026-12-24)
 - 2,383 cases whose expected answers were computed by
   [MPFR](https://www.mpfr.org/) (through `gmpy2`), independently of this
   library: 34 functions on random, very large, very small, unbounded and

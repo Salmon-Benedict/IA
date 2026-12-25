@@ -11,7 +11,7 @@
 ;;; WRONG = misses part of it, or is narrower than the tightest answer;
 ;;; error = a Lisp error;  skip = a function or precision not handled here.
 
-(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))
+(load (merge-pathnames "ia.cld.lisp" *load-truename*))
 
 (defparameter *args* (rest sb-ext:*posix-argv*))
 (defparameter *verbose* (member "verbose" *args* :test #'string-equal))

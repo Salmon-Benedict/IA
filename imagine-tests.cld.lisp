@@ -7,6 +7,7 @@
 
 ;; the library's harmless warnings while loading are hidden
 (let ((*error-output* (make-broadcast-stream)))
+  (load (merge-pathnames "ia.cld.lisp" *load-truename*))
   (load (merge-pathnames "imagine.lsp" *load-truename*)))
 
 (defvar *ok* 0)

@@ -10,4 +10,13 @@ n: the values to check."
   "Returns t if any parameters match condition c, otherwise nil."
     (if (some (lambda (x) (equal x c)) args) t nil))
 
+  (defun incfloat (q)
+    (multiple-value-bind (m e s) (integer-decode-float q)
+       (declare (ignore s))
+       (if (= q most-positive-double-float) 'inf
+        (scale-float (float (1+ m) 1d0) e))))
 
+  (defun decfloat (q)
+    (multiple-value-bind (m e s) (integer-decode-float q)
+       (declare (ignore s))
+        (scale-float (float (1- m) 1d0) e)))

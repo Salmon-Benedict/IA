@@ -61,7 +61,7 @@ def make_cases(n):
 
 
 LISP_RUNNER = r'''
-(load (merge-pathnames "intervalsC.cld.lisp" "@DIR@"))
+(load (merge-pathnames "ia.cld.lisp" "@DIR@"))
 (defun d (r) (coerce r 'double-float))
 (defun out (x) (cond ((null x) "nil") ((symbolp x) (string-downcase (symbol-name x)))
                      (t (format nil "~a" (rational x)))))

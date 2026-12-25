@@ -15,7 +15,7 @@ The numerical work is in intervalsC.cld.lisp.
 
 (in-package :maxima)
 (unless (fboundp 'interval-add-tight)
-  (load (merge-pathnames "intervalsC.cld.lisp" *load-truename*)))
+  (load (merge-pathnames "ia.cld.lisp" *load-truename*)))
 
 ;;; Constants. %pi and %e have no exact interval form, so they stay symbols
 ;;; until they meet an interval; then they stand in as the two adjacent doubles

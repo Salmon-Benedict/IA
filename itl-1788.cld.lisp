@@ -17,7 +17,7 @@
 ;;; it does not expect).
 ;;; (itl-tests.cld.lisp runs the suite's bare cases on the core library's operations.)
 
-(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))
+(load (merge-pathnames "ia.cld.lisp" *load-truename*))
 
 (defparameter *args* (rest sb-ext:*posix-argv*))
 (defparameter *itl*

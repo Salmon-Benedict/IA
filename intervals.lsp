@@ -17,13 +17,18 @@ suggested some of the code, and wrote most of the tests.
 
 (defmacro def-interval-op (name args &body body)
   "Like defun, but returns nil if any argument is nil.
-  Works with most functions. Some don't need it.
-  By Claude."
+  Handles rounding.
+  With strong input from Claude."
   `(defun ,name ,args
+      ; for function description.
+     ,@(when (stringp (first body)) (list (first body)))
+    (let ((*input-type* (typein (list ,@args)))
+      ,@(mapcar (lambda (v) `(,v (exact ,v))) args))
      (unless (or (some #'null (list ,@args))
      (loop for (lo hi) on (list ,@args) by #'cddr
-      thereis (bad-interval-p lo hi)))
-       ,@body)))
+      thereis (and hi (bad-interval-p lo hi))))
+           (let ((result (progn ,@body)))
+     (when result (widen (first result) (second result))))))))
 
 ;;; Constructors
 
@@ -38,6 +43,69 @@ suggested some of the code, and wrote most of the tests.
   (t (list lo hi))))
 
 ;;; Rounding
+;;; Type-in -> rational for working on -> Type-out same as type-in
+(defvar *input-type* 0)
+
+(defun type-rank (n)
+(typecase n
+(rational 0)
+(single-float 2)
+(double-float 2)
+((satisfies bigfloat-p) 3)
+(t 0)
+))
+
+(defun typein (data &optional (datatype 0))
+  
+  (cond ((null data) datatype)
+  ((bigfloat-p (first data)) 3)
+  ((< (type-rank (first data)) datatype) (typein (rest data) datatype))
+  (t (typein (rest data) (type-rank (first data))))))
+
+(defun exact (data)
+
+  (let ((n (type-rank data)))
+  (cond ((= n 3) (bigfloat-way-in data))
+  ((>= n 1) (rational data))
+  (t data))))
+
+(defun round-up (q)
+  
+  (if (= *input-type* 2)
+  (cond ((eq q 'inf) 'inf)
+    ((eq q 'minf) 'minf)
+    ((eql q 0) 0d0)
+    ((< q 0) (- (round-down (- q)))) ; -
+    ; close to 0
+    ((and (> q 0) (< q least-positive-double-float))
+      least-positive-double-float)
+    ; greater than
+    ((> q most-positive-double-float) 'inf)
+    (t
+      (let ((result (float q 1d0)))
+      (cond ((>= result q) result)
+        (t (incfloat result))))))
+  q))
+
+(defun round-down (q)
+  
+  (if (= *input-type* 2)
+  (cond ((eq q 'minf) 'minf)
+    ((eq q 'inf) 'inf)
+    ((eql q 0) 0d0)
+    ; below -max: nothing smaller but minf
+    ((< q (- most-positive-double-float)) 'minf)    
+    ((< q 0) (- (round-up (- q)))) ; -
+    ; close to 0
+    ((and (> q 0) (< q least-positive-double-float))
+      0d0)
+    ; less than
+    ((> q most-positive-double-float) most-positive-double-float)
+    (t
+      (let ((result (float q 1d0)))
+      (cond ((<= result q) result)
+        (t (decfloat result))))))
+  q))
 
 (defun widen-by (q)
 "Returns the margin that a rounding will be widened by."
@@ -48,7 +116,7 @@ suggested some of the code, and wrote most of the tests.
 (double-float (max least-positive-double-float
               (* (abs q) 2 double-float-epsilon)))))
 
-(defun round-up (q)
+(defun round-up-old (q)
 
 "Note, Check for overflow: M - (q + margin) < 0; M - margin < q; 
 M - margin > q, no overflow"
@@ -65,7 +133,7 @@ M - margin > q, no overflow"
 (t q))
 ))
 
-(defun round-down (q)
+(defun round-down-old (q)
 
 (let ((margin (widen-by q)) (M (typecase q 
   (double-float most-positive-double-float)
@@ -148,6 +216,7 @@ For + - * /"
 
 ;; Interval Exponents
 
+#|
 (defun interval-sqr (n1 n2)
 ;;; Vestigial. Replaced by interval-expt.
 
@@ -169,8 +238,8 @@ For + - * /"
     (widen 0 (max r1 p2))
   (widen (min r1 p2) (max r1 p2)))
 ))))
-
-(defun interval-expt (n1 n2 e)
+|#
+(def-interval-op interval-expt (n1 n2 e)
 
 (cond
 ((or (null n1) (null n2)) nil)
@@ -279,8 +348,9 @@ x, y: numbers, or 'inf / 'minf. Infinite values are read as limits:
     (let ((m (interval-mult c d (first l) (second l))))
       (when m (interval-exp (first m) (second m)))))))))
 
-"The complex approach, unfinished"
 #|
+"The complex approach, unfinished"
+
 (def-interval-op interval-interval (a b c d)
   "X^Y = { x^y : x in X, y in Y }
   [lo hi] from set."
@@ -316,7 +386,7 @@ x, y: numbers, or 'inf / 'minf. Infinite values are read as limits:
 (t (+ a b))))
 
 (def-interval-op interval-add (a b c d)    
-; [a,b] + [c,d]
+" [a,b] + [c,d]"
 
 (widen (add-infinity a c) (add-infinity b d)))
 
@@ -395,6 +465,7 @@ considering 'inf & 'minf."
 ; guard
 ((bad-interval-p a b) nil)
 ((bad-interval-p c d) nil)
+((and (null a) (null c)) nil)
 ((null a) (list c d))
 ((null c) (list a b))
 (t (list (min-i a c) (max-i b d)))))
@@ -416,7 +487,5 @@ considering 'inf & 'minf."
 ((> lb ub) nil)
 (t (list lb ub))
 )))
-
-(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))
 
 ;;; main - empty

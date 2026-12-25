@@ -6,10 +6,20 @@ Run from this directory:
   sbcl --noinform --non-interactive --load IA-tests.cld.lisp
 |#
 
-(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
+(load (merge-pathnames "ia.cld.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
 
-(defun check (name got want)
+(defvar *ok* 0)
+(defvar *bad* 0)
+
+(defun check-result (name got want)
+  (if (equal got want) (incf *ok*) (incf *bad*))
   (format t "~A: ~A ~A~%" name (if (equal got want) "ok  " "FAIL") got))
+
+(defmacro check (name got want)
+  "An error while computing GOT is reported as a FAIL, and the run goes on."
+  `(check-result ,name
+                 (handler-case ,got (error (e) (format nil "ERROR: ~a" e)))
+                 ,want))
 
 (check "[-4, 5]"      (interval-sqr -4 5)       '(0 25))
 (check "[-4, -2]"     (interval-sqr -4 -2)      '(4 16))
@@ -95,7 +105,19 @@ Run from this directory:
          (list (= (rational (first r)) (rational (rat-double x 'down)))
                (= (rational (second r)) (rational (rat-double x 'up)))))
        '(t t))
+;; type in, same type out (decided 2026-12-24), except that singles give
+;; doubles: exact -> exact, singles or doubles -> doubles.  A single is exactly
+;; a double, and the sum or product of two singles is exactly a double too.
 (check "single floats give doubles" (interval-add 0.5 0.5 0.25 0.25) '(0.75d0 0.75d0))
+(check "single sum is exact in doubles"
+       (interval-add 0.1f0 0.1f0 0.2f0 0.2f0) '(0.30000000447034836d0 0.30000000447034836d0))
+(check "single product is exact in doubles"
+       (interval-mult 0.1f0 0.1f0 0.1f0 0.1f0) '(0.010000000298023226d0 0.010000000298023226d0))
+(check "ratio and single give neighbouring doubles"
+       (interval-add 1/3 1/3 0.5f0 0.5f0) '(0.8333333333333333d0 0.8333333333333334d0))
+(check "single and double give doubles" (interval-add 0.5f0 0.5f0 0.25d0 0.25d0) '(0.75d0 0.75d0))
+(check "tiny single product is a double, not 0"
+       (interval-mult 1f-30 1f-30 1f-30 1f-30) '(1.0000000063421537d-60 1.0000000063421537d-60))
 
 ;;; rounding: results must contain the exact answer
 (check "add contains"
@@ -171,7 +193,7 @@ Run from this directory:
 (check "bad half empty lo" (bad-interval-p nil 5)        t)
 (check "bad half empty hi" (bad-interval-p 5 nil)        t)
 
-;;; the largest single float: results are doubles, so no overflow
+;;; the largest single float doubled: the answer is a double, so no overflow
 (check "max single doubled"
        (interval-mult most-positive-single-float most-positive-single-float 2.0 2.0)
        (let ((x (* 2 (rational most-positive-single-float)))) (list (cl:float x 1d0) (cl:float x 1d0))))
@@ -276,7 +298,8 @@ Run from this directory:
   (let ((*standard-output* (make-broadcast-stream))) (interval-interval a b c d)))
 
 ;; Exponents that are not whole numbers, or infinite ends, go through
-;; exp(Y * log X), which gives float enclosures. Those results must contain
+;; exp(Y * log X), which gives float enclosures, even when the inputs are exact
+;; (decided 2026-12-24: answers through log and exp have float accuracy). Those results must contain
 ;; the exact answer WANT and be within 1e-12 of it (relative): t or nil.
 (defun encloses-tightly-p (got want)
   (flet ((near (g w) (or (eq g w)
@@ -325,7 +348,7 @@ Run from this directory:
 (check "ii [0,0]^[-inf,-1/2]" (quiet-ii 0 0 'minf -1/2)    nil)
 (check "ii [0,0]^[-1,-1]"     (quiet-ii 0 0 -1 -1)         nil)
 ;; infinite high exponent: x^inf is 0, 1 or inf as x <, =, > 1
-(check "ii [1,2]^[1,inf]"     (quiet-ii 1 2 1 'inf)        '(1 inf))
+(check "ii [1,2]^[1,inf]"     (ii-near 1 2 1 'inf '(1 inf))  t)
 (check "ii [2,3]^[1,inf]" (ii-near 2 3 1 'inf '(2 inf)) t)
 (check "ii [1/2,9/10]^[1,inf]" (ii-near 1/2 9/10 1 'inf '(0 9/10)) t)
 (check "ii [1/2,2]^[1,inf]"   (quiet-ii 1/2 2 1 'inf)      '(0 inf))
@@ -337,7 +360,7 @@ Run from this directory:
 (check "ii [1/2,2]^[-inf,1]"  (quiet-ii 1/2 2 'minf 1)     '(0 inf))
 (check "ii [1,1]^[-inf,1]"    (quiet-ii 1 1 'minf 1)       '(1 1))
 (check "ii [2,3]^[-inf,-1]" (ii-near 2 3 'minf -1 '(0 1/2)) t)
-(check "ii [2,3]^[-inf,0]"    (quiet-ii 2 3 'minf 0)       '(0 1))
+(check "ii [2,3]^[-inf,0]"    (ii-near 2 3 'minf 0 '(0 1))   t)
 ;; both exponent ends infinite
 (check "ii [2,3]^[-inf,inf]"  (quiet-ii 2 3 'minf 'inf)    '(0 inf))
 (check "ii [1/2,2]^[-inf,inf]" (quiet-ii 1/2 2 'minf 'inf) '(0 inf))
@@ -348,7 +371,7 @@ Run from this directory:
 ;; infinite base
 (check "ii [2,inf]^[1,2]" (ii-near 2 'inf 1 2 '(2 inf)) t)
 (check "ii [2,inf]^[-2,-1]" (ii-near 2 'inf -2 -1 '(0 1/2)) t)
-(check "ii [2,inf]^[0,2]"     (quiet-ii 2 'inf 0 2)        '(1 inf))
+(check "ii [2,inf]^[0,2]"     (ii-near 2 'inf 0 2 '(1 inf))  t)
 (check "ii [2,inf]^[-inf,1]"  (quiet-ii 2 'inf 'minf 1)    '(0 inf))
 (check "ii [2,inf]^[1,inf]" (ii-near 2 'inf 1 'inf '(2 inf)) t)
 (check "ii [2,inf]^[-inf,inf]" (quiet-ii 2 'inf 'minf 'inf) '(0 inf))
@@ -375,7 +398,7 @@ Run from this directory:
          (<= (* (rational (first r)) (rational (first r))) 2) t)
   (check "ii [2,3]^[1/2,inf] high end" (second r) 'inf))
 ;; a base starting at 0 and a positive exponent keeps an exact 0 low end
-(check "ii [0,3]^[1/2,3/2] low end" (first (quiet-ii 0 3 1/2 3/2)) 0)
+(check "ii [0,3]^[1/2,3/2] low end" (zerop (first (quiet-ii 0 3 1/2 3/2))) t)
 
 ;; random integer and ratio endpoints with whole-number exponents must equal
 ;; the hull of the exact corners
@@ -387,3 +410,5 @@ Run from this directory:
            (want (list (reduce #'min corners) (reduce #'max corners))))
       (unless (equal (quiet-ii a b c d) want) (incf bad))))
   (check "ii exact corners, 500 random" bad 0))
+
+(format t "~%~d ok, ~d FAIL~%" *ok* *bad*)

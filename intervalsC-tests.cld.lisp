@@ -3,11 +3,17 @@
 ;;; Run:  sbcl --script intervalsC-tests.cld.lisp
 ;;; Written by Claude (an AI).
 
-(load (merge-pathnames "intervalsC.cld.lisp" *load-truename*))
+(load (merge-pathnames "ia.cld.lisp" *load-truename*))
 
 (defvar *ok* 0)
 (defvar *bad* 0)
-(defun check (name got want)
+(defmacro check (name got want)
+  "An error while computing GOT is reported as a FAIL, and the run goes on."
+  `(check-result ,name
+                 (handler-case ,got (error (e) (format nil "ERROR: ~a" e)))
+                 ,want))
+
+(defun check-result (name got want)
   (if (equal got want)
       (incf *ok*)
       (progn (incf *bad*) (format t "FAIL ~a~%  got  ~s~%  want ~s~%" name got want))))

@@ -8,10 +8,11 @@ Claude wrote the converters and macros that migrate the CLisp code.
 (defvar $interval-empty_form '$interval_empty)
 
 (in-package :maxima)
-;; The interval library: the core library (migrated from intervals.lsp) and
-;; the IEEE 1788 functions, all in intervalsC.cld.lisp
+;; The interval library, through ia.cld.lisp: intervalsC.cld.lisp (the core
+;; library and the IEEE 1788 functions), then intervals.lsp, whose functions
+;; replace the ones of the same name
 (unless (fboundp 'interval-add-tight)
-  (load (merge-pathnames "intervalsC.cld.lisp" *load-truename*)))
+  (load (merge-pathnames "ia.cld.lisp" *load-truename*)))
 
 
 ;;; An interval object is the noun ((%ia simp) lo hi): a value, not a call
