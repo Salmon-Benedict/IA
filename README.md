@@ -4,6 +4,10 @@ My goal with IA is to develop it in Lisp, following the IEEE 1788
 guidelines. This is a partial implementation and does not claim conformance.
 You may consider it an "On the road to. . .IEEE 1788."
 
+It integrates with Maxima, and allows the use of operators, + - / * ^ and ∩.
+
+See the [Examples](#examples).
+
 ## Test Suite
 
 Run these from the project folder, or give the path to each file. Each test
@@ -84,6 +88,74 @@ It needs Python 3 and `pip install mpmath`.
 It lists which functions are Stewart Breier's and which are still Claude's
 scaffolding. The section "Testing" under "Progress report" describes what
 each suite checks.
+
+## Examples
+
+### In Maxima
+
+Load the bridge once; it loads everything else:
+
+    load("intervalA-ops.cld.lisp")$
+
+Arithmetic on intervals. Exact numbers stay exact:
+
+    ia(1,2) + ia(3,4);           /* ia(4,6) */
+    ia(1,2) * ia(-3,4);          /* ia(-6,8) */
+    1/ia(2,4);                   /* ia(1/4,1/2) */
+    ia(-2,3)^2;                  /* ia(0,9) */
+
+Floats are rounded outward, so the true answer is always inside:
+
+    ia(0.1,0.2) + ia(0.3,0.4);   /* ia(0.39999999999999997,0.6000000000000001) */
+    sqrt(ia(2,2));               /* ia(1.414213562373095,1.4142135623730951) */
+    sqrt(ia(4,9));               /* ia(2,3), exact */
+
+Functions:
+
+    exp(ia(0,1));                /* ia(1,2.7182818284590455) */
+    sin(ia(0,%pi));              /* ia(-3.216245299353273e-16,1.0) */
+
+A named interval is the same number each time it appears, so `x - x` is 0;
+two separate intervals are not:
+
+    x: ia(1,3)$
+    x - x;                       /* 0 */
+    ia(1,3) - ia(1,3);           /* ia(-2,2) */
+
+Reversed ends give the empty interval, with a message:
+
+    ia(3,1);                     /* ia(empty) */
+
+Complex disks, {center; radius}:
+
+    disk_mult(disk(3+4*%i,1), disk(1,1));   /* disk(4*%i+3,7) */
+
+### In Lisp
+
+Load the library (and `imagine.lsp` for the complex shapes):
+
+    (load "ia.cld.lisp")
+    (load "imagine.lsp")
+
+An interval is a list `(lo hi)`; `nil` is empty, `inf` and `minf` are
+infinite ends. Operations take the ends, or the intervals as lists:
+
+    (interval-add 1 2 3 4)               ; (4 6)
+    (interval-add '(1 2) '(3 4))         ; (4 6)
+    (interval-mult 1 2 -3 4)             ; (-6 8)
+    (interval-div 1 1 3 3)               ; (1/3 1/3)
+    (interval-add 0.1d0 0.1d0 0.2d0 0.2d0)
+                                         ; (0.3d0 0.30000000000000004d0)
+    (interval-sqrt 2 2)                  ; (1.414213562373095d0 1.4142135623730951d0)
+    (interval-sqrt -4 9)                 ; (0 3), the negative part ignored
+    (interval-sqrt -4 -1)                ; NIL, empty
+    (interval-div 1 2 'minf 'inf)        ; (MINF INF)
+
+A circle {1+i; 0} times {0; 1}:
+
+    (circle-mult (make-cpx-circle :c 1 :ci 1 :r 0)
+                 (make-cpx-circle :c 0 :ci 0 :r 1))
+    ; #S(CPX-CIRCLE :C 0 :CI 0 :R 1.4142135623730951d0)
 
 The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
