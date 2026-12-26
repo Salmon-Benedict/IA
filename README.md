@@ -4,6 +4,87 @@ My goal with IA is to develop it in Lisp, following the IEEE 1788
 guidelines. This is a partial implementation and does not claim conformance.
 You may consider it an "On the road to. . .IEEE 1788."
 
+## Test Suite
+
+Run these from the project folder, or give the path to each file. Each test
+prints a line per check or operation, then a summary.
+
+You need:
+
+- SBCL: https://www.sbcl.org/
+- Maxima, for the Maxima tests: https://maxima.sourceforge.io/
+
+### Main tests
+
+**The library**
+
+    sbcl --noinform --non-interactive --load IA-tests.cld.lisp
+
+A good run ends with `232 ok, 0 FAIL`.
+
+**The IEEE 1788 functions**
+
+    sbcl --script intervalsC-tests.cld.lisp
+
+A good run ends with `86 ok, 0 FAIL`.
+
+**Complex rectangles and circles**
+
+    sbcl --script imagine-tests.cld.lisp
+
+A good run ends with `60 ok, 0 FAIL, 1 known problems`.
+
+**2,383 cases whose answers were computed by MPFR**
+
+    sbcl --script json-1788.cld.lisp
+
+A good run ends with `TOTAL 2383`, and 0 in the other columns.
+
+Source of the answers: MPFR, https://www.mpfr.org/
+
+**The Maxima interface**
+
+    maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
+
+A good run ends with `438/438 tests passed`.
+
+### Optional tests (extra downloads)
+
+**The 559 basic ITF1788 cases**
+
+    sbcl --script itl-tests.cld.lisp /path/to/ITF1788/
+
+A good run has 0 wider and 0 WRONG in every row.
+
+**The whole ITF1788 suite**
+
+    sbcl --script itl-1788.cld.lisp /path/to/ITF1788/
+
+A good run ends with `TOTAL 9119` exact and 0 WRONG.
+
+Source: the ITF1788 test suite, https://github.com/oheim/ITF1788
+
+Download or clone it, then give its folder, ending in `/`, as above.
+
+**A comparison with mpmath on 22,000 random intervals**
+
+    python3 compare-mpmath.cld.py
+
+A good run ends with `No result from this library is too narrow.` It takes
+about 35 seconds.
+
+Source: mpmath, https://mpmath.org/
+
+It needs Python 3 and `pip install mpmath`.
+
+### Progress report (not a test)
+
+    sbcl --script ia-report.cld.lisp
+
+It lists which functions are Stewart Breier's and which are still Claude's
+scaffolding. The section "Testing" under "Progress report" describes what
+each suite checks.
+
 The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
@@ -197,7 +278,7 @@ them, and on the scaffolding elsewhere. Results on 2026-12-25, with the exact
 rounding in `intervals.lsp`: IA-tests 232 ok, 0 FAIL; `intervalsC-tests.cld.lisp`
 86 ok, 0 FAIL; the MPFR cases all exact; the 559 ITF1788 cases all exact; the
 whole ITF1788 suite 9,119 exact, 0 wider, 0 wrong, and the 18 known narrower
-(the same as the scaffolding alone); imagine-tests 58 ok; `rtest_ia.mac`
+(the same as the scaffolding alone); imagine-tests 60 ok; `rtest_ia.mac`
 405/406. Still open: one Maxima check (reading `(%log %sin)` as a Lisp list)
 fails; not yet traced.
 
