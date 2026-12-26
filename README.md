@@ -10,6 +10,20 @@ See the [Examples](#examples).
 
 ## Test Suite
 
+### Try it out in Maxima
+
+Start Maxima, load the bridge (give the full path if you are not in the
+project folder), and try a sum:
+
+    load("intervalA-ops.cld.lisp")$
+    ia(1,2) + ia(3,4);           /* ia(4,6) */
+
+Or, in one line from the project folder:
+
+    maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ ia(1,2) + ia(3,4);'
+
+### Running the tests
+
 Run these from the project folder, or give the path to each file. Each test
 prints a line per check or operation, then a summary.
 
@@ -125,6 +139,18 @@ two separate intervals are not:
 Reversed ends give the empty interval, with a message:
 
     ia(3,1);                     /* ia(empty) */
+
+Powers whose exponent is itself an interval expression:
+
+    ia(2,3)^ia(-1,2);                  /* ia(1/3,9), exact */
+    ia(2,2)^(1/2 + ia(0,1));           /* ia(1.414213562373095,2.8284271247461903), [√2, 2√2] */
+    ia(0.5,2)^(sin(ia(0,%pi)) + 1);    /* ia(0.25,4.0) */
+
+The number e as a limit, (1 + 1/n)^n with n = 1,000,000. The answer is
+the narrowest pair of doubles around the true value, 2.71828046931937688…:
+
+    (1 + 1/ia(1000000,1000000))^ia(1000000,1000000);
+                                 /* ia(2.7182804693193767,2.718280469319377) */
 
 Complex disks, {center; radius}:
 
