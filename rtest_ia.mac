@@ -1863,6 +1863,29 @@ true$
 block([r: errcatch(disk_add(ia(1,2), 1))], is(r = []) and integerp(ssearch("is not a disk", first(error))));
 true$
 
+/* A held ia(a, b) is checked again after subst, which simplifies but does
+   not evaluate (Barton): a complex end is the same error as typed */
+block([r: errcatch(subst(b=5.0, ia(0, asin(b))))], is(r = []) and integerp(ssearch("real numbers", first(error))));
+true$
+
+block([r: errcatch(subst(b=%i, ia(0, b)))], is(r = []));
+true$
+
+is(subst(b=0.5, ia(0, b)) = ia(0, 0.5));
+true$
+
+interval_mid(subst(b=1/2, ia(0, b)));
+1/4$
+
+subst(b=3, ia(b, 1));
+ia(empty)$
+
+subst(a=1, ia(a, b));
+ia(1, b)$
+
+subst([a=1, b=2], ia(a, b));
+ia(1, 2)$
+
 /* forget named ranges */
 (?\*ranges\*: false, 0);
 0$

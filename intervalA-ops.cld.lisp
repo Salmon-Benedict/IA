@@ -214,6 +214,18 @@ the empty interval); no arguments, or more than two, is an error."
              (if result (make-interval lo hi) (empty-max))))
           (t (list '($ia simp) a b)))))))
 
+;;; A held ia(a, b), kept as typed because an end was not yet a number, is
+;;; checked again whenever Maxima simplifies it.  subst simplifies but does
+;;; not evaluate, so without this, subst(b=5.0, ia(0, asin(b))) gave an
+;;; interval with the complex end asin(5.0), unchecked (reported by Barton).
+;;; Now the result is what typing it gives: a real interval, the empty
+;;; interval with a message, or the "ends must be real" error.
+(defun simp-ia-held (form y z)
+  (declare (ignore y))
+  (apply #'$ia (mapcar #'(lambda (e) (simpcheck e z)) (cdr form))))
+
+(setf (get '$ia 'operators) 'simp-ia-held)
+
 (defun interval-pair (x)
 (cond ((interval-p x)
        (if (equal (cdr x) '($empty)) (list nil nil) (mapcar #'from-max (cdr x))))

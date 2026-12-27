@@ -64,7 +64,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
 
-A good run ends with `438/438 tests passed`.
+A good run ends with `445/445 tests passed`.
 
 ### Optional tests (extra downloads)
 
@@ -398,7 +398,7 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script itl-tests.cld.lisp /path/to/ITF1788/
 
-- 438 checks for the Maxima operators, functions, named intervals, complex
+- 445 checks for the Maxima operators, functions, named intervals, complex
   rectangles and disks, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
 
       maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
