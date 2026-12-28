@@ -3,7 +3,7 @@
 ;;; Run:  sbcl --script intervalsC-tests.cld.lisp
 ;;; Written by Claude (an AI).
 
-(load (merge-pathnames "ia.cld.lisp" *load-truename*))
+(load (merge-pathnames "../Claude-code/ia.cld.lisp" *load-truename*))
 
 (defvar *ok* 0)
 (defvar *bad* 0)

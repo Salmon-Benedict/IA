@@ -6,7 +6,7 @@ Run from this directory:
   sbcl --noinform --non-interactive --load IA-tests.cld.lisp
 |#
 
-(load (merge-pathnames "ia.cld.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
+(load (merge-pathnames "../Claude-code/ia.cld.lisp" *load-truename*))   ; the library (core migrated from intervals.lsp)
 
 (defvar *ok* 0)
 (defvar *bad* 0)

@@ -18,7 +18,7 @@
 
 ;; imagine.lsp loads intervalsC.cld.lisp only if it is not loaded already.
 (unless (fboundp 'rect-add)
-  (load (merge-pathnames "imagine.lsp" *load-truename*)))
+  (load (merge-pathnames "../SJB-code/imagine.lsp" *load-truename*)))
 
 (defun max-to-rect (e)
   "The Maxima expression E, such as ia(1,2)+%i*ia(3,4), as a cpx-rectangle;

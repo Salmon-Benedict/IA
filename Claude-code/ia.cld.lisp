@@ -34,4 +34,4 @@ type is implementation-specific, so it is looked up by name."
   (let ((here *load-truename*))
     (handler-bind ((warning #'ia-muffle-redefinition))
       (load (merge-pathnames "intervalsC.cld.lisp" here))
-      (load (merge-pathnames "intervals.lsp" here)))))
+      (load (merge-pathnames "../SJB-code/intervals.lsp" here)))))

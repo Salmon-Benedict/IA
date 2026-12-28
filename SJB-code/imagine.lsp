@@ -1,5 +1,5 @@
 (unless (fboundp 'interval-add-tight)
-  (load (merge-pathnames "intervalsC.cld.lisp" *load-truename*)))
+  (load (merge-pathnames "../Claude-code/intervalsC.cld.lisp" *load-truename*)))
 
 (defstruct cpx-rectangle n1 n2 n1i n2i)
 (defstruct cpx-circle c ci r)

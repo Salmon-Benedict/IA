@@ -14,7 +14,7 @@
 ;;;; name, so they follow along and are only counted.  The rest are helpers,
 ;;;; which you need not replace one for one.
 
-(defparameter *yours* '("lisp-h.lsp" "intervals.lsp"))
+(defparameter *yours* '("../SJB-code/lisp-h.lsp" "../SJB-code/intervals.lsp"))
 (defparameter *scaffolding* "intervalsC.cld.lisp")
 
 (defparameter *defining-forms*
@@ -75,7 +75,8 @@ in order, without repeats."
        (public-yours (remove-if-not (lambda (n) (member n yours :test #'string=))
                                     public)))
   (format t "IA: your functions and the scaffolding~%")
-  (format t "Your files: ~{~a~^, ~}.  Scaffolding: ~a.~%" *yours* *scaffolding*)
+  (format t "Your files: ~{~a~^, ~}.  Scaffolding: ~a.~%"
+          (mapcar #'file-namestring *yours*) *scaffolding*)
   (format t "~%Public operations: ~d of ~d are yours.~%"
           (length public-yours) (length (remove-duplicates public :test #'string=)))
   (show "Yours, replacing scaffolding" replaced)

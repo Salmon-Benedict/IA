@@ -45,25 +45,25 @@ You need:
 
 **The library**
 
-    sbcl --noinform --non-interactive --load IA-tests.cld.lisp
+    sbcl --noinform --non-interactive --load tests/IA-tests.cld.lisp
 
 A good run ends with `232 ok, 0 FAIL`.
 
 **The IEEE 1788 functions**
 
-    sbcl --script intervalsC-tests.cld.lisp
+    sbcl --script tests/intervalsC-tests.cld.lisp
 
 A good run ends with `86 ok, 0 FAIL`.
 
 **Complex rectangles and circles**
 
-    sbcl --script imagine-tests.cld.lisp
+    sbcl --script tests/imagine-tests.cld.lisp
 
 A good run ends with `60 ok, 0 FAIL, 1 known problems`.
 
 **2,383 cases whose answers were computed by MPFR**
 
-    sbcl --script json-1788.cld.lisp
+    sbcl --script tests/json-1788.cld.lisp
 
 A good run ends with `TOTAL 2383`, and 0 in the other columns.
 
@@ -71,7 +71,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
 **The Maxima interface**
 
-    maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
+    maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
 A good run ends with `471/471 tests passed`.
 
@@ -79,13 +79,13 @@ A good run ends with `471/471 tests passed`.
 
 **The 559 basic ITF1788 cases**
 
-    sbcl --script itl-tests.cld.lisp /path/to/ITF1788/
+    sbcl --script tests/itl-tests.cld.lisp /path/to/ITF1788/
 
 A good run has 0 wider and 0 WRONG in every row.
 
 **The whole ITF1788 suite**
 
-    sbcl --script itl-1788.cld.lisp /path/to/ITF1788/
+    sbcl --script tests/itl-1788.cld.lisp /path/to/ITF1788/
 
 A good run ends with `TOTAL 9119` exact and 0 WRONG.
 
@@ -95,7 +95,7 @@ Download or clone it, then give its folder, ending in `/`, as above.
 
 **A comparison with mpmath on 22,000 random intervals**
 
-    python3 compare-mpmath.cld.py
+    python3 tests/compare-mpmath.cld.py
 
 A good run ends with `No result from this library is too narrow.` It takes
 about 35 seconds.
@@ -106,7 +106,7 @@ It needs Python 3 and `pip install mpmath`.
 
 ### Progress report (not a test)
 
-    sbcl --script ia-report.cld.lisp
+    sbcl --script Claude-code/ia-report.cld.lisp
 
 It lists which functions are Stewart Breier's and which are still Claude's
 scaffolding. The section "Testing" under "Progress report" describes what
@@ -169,8 +169,8 @@ Complex disks, {center; radius}:
 
 Load the library (and `imagine.lsp` for the complex shapes):
 
-    (load "ia.cld.lisp")
-    (load "imagine.lsp")
+    (load "Claude-code/ia.cld.lisp")
+    (load "SJB-code/imagine.lsp")
 
 An interval is a list `(lo hi)`; `nil` is empty, `inf` and `minf` are
 infinite ends. Operations take the ends, or the intervals as lists:
@@ -196,6 +196,13 @@ The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
+
+**2026-12-27. Files moved into folders.** Stewart Breier's `.lsp` files are
+now in `SJB-code/`, Claude's `.cld.lisp` files in `Claude-code/`, and the tests
+in `tests/`; the start file `IAstart.cld.lisp` stays in the top folder (see
+"Files"). In Maxima, load IA with `load("IAstart.cld.lisp")$`; if you loaded
+`intervalA-ops.cld.lisp` directly, it is now `Claude-code/intervalA-ops.cld.lisp`.
+The test commands now start with `tests/` (see "Test Suite").
 
 **2026-12-27. The switch `ia_ops`.** `ia_ops: false$` gives back Maxima's own
 operators and functions, as if this package were not loaded; `ia_ops: true$`
@@ -279,32 +286,44 @@ of Maxima's own functions fail (reported by Barton). With this version,
 
 ## Files
 
-- `ia.cld.lisp`: loads IA: `intervalsC.cld.lisp`, then `intervals.lsp`, whose functions replace the scaffolding's of the same name. Everything else loads it.
+The top folder:
+
 - `IAstart.cld.lisp`: the start file: `load("IAstart.cld.lisp")$` in Maxima loads everything IA needs
-- `ia-report.cld.lisp`: lists which functions are Stewart Breier's and which are still scaffolding (`sbcl --script ia-report.cld.lisp`)
+- `README.md`, `LICENSE` (MIT), `references.txt`
+
+`SJB-code/`: Stewart Breier's code:
+
 - `intervals.lsp`, `lisp-h.lsp`: Stewart Breier's core library (developed with SBCL), loaded after the scaffolding, so its functions are the ones in use. Since 2026-12-24 its operations (defined with `def-interval-op`) turn their inputs into exact rationals, compute exactly, and round the answer outward once to the type that came in: exact in, exact out; singles or doubles in, doubles out (`type-rank`, `typein`, `exact`, `round-up`, `round-down`, and `incfloat`/`decfloat` in `lisp-h.lsp`). Answers that go through `log` and `exp` (`X^Y` with a non-integer exponent) are doubles even for exact inputs. Operations take their intervals as ends, `(interval-add 1 2 3 4)`, or as lists, `(interval-add '(1 2) '(3 4))` (`flatten-intervals`). `interval-sqrt` is his too (2026-12-25): the low end rounded down and the high end rounded up (`sqrt-low`, `sqrt-high`), exact roots of perfect squares (`perfect-square-p`, `exact-root-new`), and the negative part of an interval ignored, as IEEE 1788 says. Bigfloats are still to do.
+- `imagine.lsp`: complex intervals as rectangles (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`) and as circles, written {center; radius} (`circle-add`, `circle-sub`, `circle-mult`, `circle-recip`, `circle-div`); work in progress
+
+`Claude-code/`: Claude's code:
+
+- `ia.cld.lisp`: loads IA: `intervalsC.cld.lisp`, then `intervals.lsp`, whose functions replace the scaffolding's of the same name. Everything else loads it.
 - `intervalsC.cld.lisp`: Claude's library, now the scaffolding. Its section 0 is the core library from `intervals.lsp` and `lisp-h.lsp`, migrated and corrected on 2026-12-18; the rest is the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below).
 - `intervalA-maxima.cld.lisp`: named functions for Maxima
 - `intervalA-ops.cld.lisp`: operator support (`+`, `-`, `*`, `/` and whole-number powers work) and named intervals
 - `intervalA-maxima-2.cld.lisp`: interval exponents, `sqrt`, `exp`, `log`, `abs`, the trigonometric and hyperbolic functions and their inverses, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2`, the constants `%pi`, `%e`, and the other IEEE 1788 operations as named functions in Maxima (loaded by `intervalA-ops.cld.lisp`)
+- `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`; and the circles as disks, written `disk(c, r)` (every z with |z - c| <= r), with `disk_add`, `disk_sub`, `disk_mult`, `disk_recip` and `disk_div`: `disk_recip(disk(2, 1))` is `disk(2/3, 1/3)`. A number is a disk of radius 0; dividing by a disk that contains or touches 0 gives the empty interval, as `rect_div` does
+- `ia-report.cld.lisp`: lists which functions are Stewart Breier's and which are still scaffolding (`sbcl --script Claude-code/ia-report.cld.lisp`)
+
+`tests/`: the tests (written by Claude):
+
 - `IA-tests.cld.lisp`: tests for the library
+- `intervalsC-tests.cld.lisp`: tests for `intervalsC.cld.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
+- `imagine-tests.cld.lisp`: tests for `imagine.lsp`: 60 checks of rectangles and circles, and 1 known problem (`sbcl --script tests/imagine-tests.cld.lisp`)
 - `rtest_ia.mac`: tests for the Maxima operators, functions, named intervals and complex rectangles, in Maxima's test format
-- `itl-tests.cld.lisp`: runs the external ITF1788 test cases on the library's operations
-- `itl-1788.cld.lisp`: runs the whole ITF1788 suite on `intervalsC.cld.lisp`
 - `json-1788.cld.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
 - `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
+- `itl-tests.cld.lisp`: runs the external ITF1788 test cases on the library's operations
+- `itl-1788.cld.lisp`: runs the whole ITF1788 suite on `intervalsC.cld.lisp`
 - `compare-mpmath.cld.py`: compares `intervalsC.cld.lisp` with mpmath's interval arithmetic on random intervals (Python with `mpmath`, and SBCL)
-- `imagine.lsp`: complex intervals as rectangles (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`) and as circles, written {center; radius} (`circle-add`, `circle-sub`, `circle-mult`, `circle-recip`, `circle-div`); work in progress
-- `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`; and the circles as disks, written `disk(c, r)` (every z with |z - c| <= r), with `disk_add`, `disk_sub`, `disk_mult`, `disk_recip` and `disk_div`: `disk_recip(disk(2, 1))` is `disk(2/3, 1/3)`. A number is a disk of radius 0; dividing by a disk that contains or touches 0 gives the empty interval, as `rect_div` does
-- `imagine-tests.cld.lisp`: tests for `imagine.lsp`: 60 checks of rectangles and circles, and 1 known problem (`sbcl --script imagine-tests.cld.lisp`)
-- `intervalsC-tests.cld.lisp`: tests for `intervalsC.cld.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
 
 ## Use
 
 The files load each other from their own folder, so you can run these from
 anywhere; give the path to the file if you are not in the project folder.
 
-    sbcl --noinform --non-interactive --load IA-tests.cld.lisp
+    sbcl --noinform --non-interactive --load tests/IA-tests.cld.lisp
 
 In Maxima, load `IAstart.cld.lisp`, which loads `intervalA-ops.cld.lisp` and,
 through it, the other Maxima files. Then the operators, the functions and the
@@ -426,18 +445,18 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
   (2026-12-18). Not covered: `fma`, decorations, reverse operations, and the
   rounding, comparison and set operations, which ITF1788 tests.
 
-      sbcl --script json-1788.cld.lisp
+      sbcl --script tests/json-1788.cld.lisp
 
 - 559 cases from the [ITF1788 test suite](https://github.com/oheim/ITF1788)
   (bare `add`, `sub`, `mul`, `div`, `recip`, `sqr`, `intersection`,
   `convexHull`): all 559 exact (411 before the migration of 2026-12-18). With a local copy of the suite:
 
-      sbcl --script itl-tests.cld.lisp /path/to/ITF1788/
+      sbcl --script tests/itl-tests.cld.lisp /path/to/ITF1788/
 
 - 471 checks for the Maxima operators, functions, named intervals, complex
   rectangles and disks, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
 
-      maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
+      maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
   A float result is compared as text, because Maxima's test runner compares
   floats only approximately; named intervals and `[a,b]` lists are tested
@@ -450,17 +469,17 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
   is too narrow. mpmath gives a wider result in 2 `sin`, 2 `cos` and 99 `tan`
   cases. With SBCL and `mpmath` installed:
 
-      python3 compare-mpmath.cld.py
+      python3 tests/compare-mpmath.cld.py
 
 - 60 checks for the rectangles and circles of `imagine.lsp`
-  (`sbcl --script imagine-tests.cld.lisp`), including 1000 random points
+  (`sbcl --script tests/imagine-tests.cld.lisp`), including 1000 random points
   for each operation, which must land inside the answer. Since 2026-12-25
   `circle-mult` takes |c| rounded up (`abs-up`, through `interval-sqrt`), so
   `{1+i; 0}·{0; 1}` contains the point 1+i and |3+4i| is exactly 5; before,
   `abs` rounded |c| to the nearest float, sometimes down. One known problem:
   a center with float parts is an error in `circle-mult`.
 
-- The whole ITF1788 suite on `intervalsC.cld.lisp`, and 86 further checks (`sbcl --script intervalsC-tests.cld.lisp`): see "IEEE 1788
+- The whole ITF1788 suite on `intervalsC.cld.lisp`, and 86 further checks (`sbcl --script tests/intervalsC-tests.cld.lisp`): see "IEEE 1788
   functions" below.
 
 **Operator support**
@@ -468,7 +487,7 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 - `+`, `-`, `*`, `/`, whole-number powers and interval exponents work on
   intervals, numbers and symbols:
 
-      load("./intervalA-ops.cld.lisp")$
+      load("IAstart.cld.lisp")$
       ia(1,2) + ia(3,4);    /* ia(4,6) */
       ia(1,2) + a;                /* a + ia(1,2) */
       ia(5,7) - ia(1,2);    /* ia(3,6) */
@@ -673,7 +692,7 @@ math library.
 **Testing.** `itl-1788.cld.lisp` runs all 19 files of the
 [ITF1788 test suite](https://github.com/oheim/ITF1788) (about 9,500 cases):
 
-    sbcl --script itl-1788.cld.lisp /path/to/ITF1788/
+    sbcl --script tests/itl-1788.cld.lisp /path/to/ITF1788/
 
 Results: 9,119 exact, 18 narrower than the expected answer, 0 wider, 0 wrong,
 0 Lisp errors. The 74 cases that expect an exception raise it, except one,

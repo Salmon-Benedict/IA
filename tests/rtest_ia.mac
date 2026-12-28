@@ -5,7 +5,8 @@
  * Part of Stewart Breier's interval package.  Written by Claude (an AI).
  *
  * Run from this folder:
- *   maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
+ *   maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
+ *   (from the IA folder)
  *
  * The format is Maxima's own: an input, then its expected result.  Two
  * things differ from a plain rtest file:
@@ -1455,7 +1456,7 @@ ia_typed("aq - aq");
 0$
 
 /* kill all ranges */
-(ax: ia(1,3), kill(all), load("intervalA-ops.cld.lisp"), ax + 1);
+(ax: ia(1,3), kill(all), load("IAstart.cld.lisp"), ax + 1);
 ax+1$
 
 /* A point result, [a, a], is the number a (point-simplify); see result-value */
