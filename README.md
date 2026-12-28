@@ -6,7 +6,9 @@ You may consider it an "On the road to. . .IEEE 1788."
 
 It integrates with Maxima, and allows the use of operators, + - / * ^ and ∩.
 
-See the [Examples](#examples).
+See the [Examples](#examples). For two experiments with intervals inside
+Maxima's own simplifier, see [Prototypes: intervals in Maxima's
+core](#prototypes-intervals-in-maximas-core).
 
 ## Test Suite
 
@@ -339,6 +341,7 @@ The top folder:
 - `intervalA-ops.cld.lisp`: operator support (`+`, `-`, `*`, `/` and whole-number powers work) and named intervals
 - `intervalA-maxima-2.cld.lisp`: interval exponents, `sqrt`, `exp`, `log`, `abs`, the trigonometric and hyperbolic functions and their inverses, `floor`, `ceiling`, `signum`, `max`, `min`, `atan2`, the constants `%pi`, `%e`, and the other IEEE 1788 operations as named functions in Maxima (loaded by `intervalA-ops.cld.lisp`)
 - `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`; and the circles as disks, written `disk(c, r)` (every z with |z - c| <= r), with `disk_add`, `disk_sub`, `disk_mult`, `disk_recip` and `disk_div`: `disk_recip(disk(2, 1))` is `disk(2/3, 1/3)`. A number is a disk of radius 0; dividing by a disk that contains or touches 0 gives the empty interval, as `rect_div` does
+- `maxima-core-intervals.cld.lisp`, `ia-core.cld.lisp`: prototypes 1 and 2, optional and not loaded by `IAstart.cld.lisp` (see "Prototypes" below)
 - `ia-report.cld.lisp`: lists which functions are Stewart Breier's and which are still scaffolding (`sbcl --script Claude-code/ia-report.cld.lisp`)
 
 `tests/`: the tests (written by Claude):
@@ -857,6 +860,50 @@ exponent took 45 seconds).
   end can be one double too wide (it still contains the true value).
 - A float infinity is understood only by `interval-from-nums`; use `inf` and
   `minf` elsewhere.
+
+## Prototypes: intervals in Maxima's core
+
+IA normally works as a package on top of Maxima: it replaces Maxima's
+simplifiers for `+`, `*` and `^` with its own (`ia-plus`, `ia-times`,
+`ia-expt-2`). R. Fateman suggested (2026-12-27) trying the other way round:
+let Maxima's own simplifier treat an interval as a kind of number, and call
+IA only for the arithmetic. Two prototypes try this. Neither is loaded by
+`IAstart.cld.lisp`; each is loaded after it, by hand.
+
+**Prototype 1: `Claude-code/maxima-core-intervals.cld.lisp`.** Runs on an
+ordinary Maxima. It adds intervals to Maxima's `mnump` (its test for "is this
+a number?") and reloads Maxima's simplifier so that it sees the change. `+`
+and `*` then work, but every other use of `mnump` sees intervals too, and
+some read an interval as a fraction: `ia(1,2)^2` gives `1/4`. It is kept to
+show why `mnump` should be left alone.
+
+**Prototype 2: `Claude-code/ia-core.cld.lisp`.** Leaves `mnump` alone.
+Instead, a proposed change to Maxima's source (`src/mutils.lisp` and
+`src/simp.lisp`) lets a package register an operator as "number-like":
+
+    (register-number-like '%ia :add f :times g :expt h)
+
+Maxima's own `simplus`, `simptimes` and `simpexpt` then add, multiply and
+raise such forms as they do numbers, calling the package's functions for the
+arithmetic. With it, `ia(1,2)^2` is `ia(1,4)`, and 438 of the 464 tests in
+`tests/rtest_ia.mac` pass. The other 26 are things IA's own hooks do and the
+core route does not: `emptyset`, `%pi` joined into an interval, lists as
+intervals, and `ia(1,1)*x` as `x`. Maxima's own test suite gives the same
+results with the change as without it, at the same speed.
+
+Prototype 2 needs a Maxima built with that change. The change is not part of
+any Maxima release and is not published here: it is to be proposed to the
+Maxima project on its mailing list, and a link will be added once it is
+posted. On an ordinary Maxima, `ia-core.cld.lisp` says so and changes
+nothing.
+
+To try it, in a Maxima built with the change, from the IA folder:
+
+    load("IAstart.cld.lisp")$
+    load("Claude-code/ia-core.cld.lisp")$
+    ia(1,2)^2;                   /* ia(1,4) */
+
+`ia_ops: false$` and `ia_ops: true$` switch it off and on, as usual.
 
 ## To do
 
