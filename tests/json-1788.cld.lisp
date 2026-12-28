@@ -22,9 +22,15 @@
 ;;; A small JSON reader.  Objects become alists with string keys, arrays
 ;;; become lists, and numbers stay as their text, so none is rounded here.
 
-(defun skip-space (in) (peek-char t in))
+(defun skip-space (in)
+  "Skip white space in the stream IN; return the next character without reading
+it."
+  (peek-char t in))
 
 (defun read-json (in)
+  "Read one JSON value from the stream IN: an object as an alist (key . value),
+an array as a list, a string, true as t, false and null as nil, and a number
+as its text."
   (case (skip-space in)
     (#\{ (read-json-items in #\} (lambda ()
                                    (skip-space in)
@@ -55,13 +61,17 @@
                        ((char/= c #\,) (error "JSON: unexpected ~s" c)))))))
 
 (defun read-json-string (in)
+  "Read a JSON string from IN, from its opening quote to its closing one; a
+backslash takes the next character literally."
   (unless (char= (read-char in) #\") (error "JSON: string expected"))
   (with-output-to-string (out)
     (loop for c = (read-char in)
           until (char= c #\")
           do (write-char (if (char= c #\\) (read-char in) c) out))))
 
-(defun field (key object) (cdr (assoc key object :test #'string=)))
+(defun field (key object)
+  "The value under KEY in the JSON object OBJECT (an alist)."
+  (cdr (assoc key object :test #'string=)))
 
 ;;; Values
 
@@ -82,6 +92,7 @@
 ;;; Judging
 
 (defun end<= (x y)
+  "x <= y for ends that may be inf or minf."
   (or (eq x 'minf) (eq y 'inf) (and (numberp x) (numberp y) (<= x y))))
 
 (defun within-p (a b)
@@ -89,6 +100,9 @@
   (and (end<= (first b) (first a)) (end<= (second a) (second b))))
 
 (defun judge (ours tight accurate)
+  "Compare our interval OURS with the expected tightest one TIGHT and, if
+given, the accurate one ACCURATE: :exact (equal to TIGHT), :accurate (inside
+ACCURATE), :wider (encloses TIGHT), or :wrong."
   (let ((ours (or ours (list nil nil))))
     (cond ((and (null (first ours)) (null (first tight))) :exact)
           ((or (null (first ours)) (null (first tight))) :wrong)

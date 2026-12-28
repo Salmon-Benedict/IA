@@ -44,8 +44,14 @@ Written by Claude (an AI) for Stewart Breier's interval package.
     (let ((r (apply fn (append (interval-pair x) (interval-pair y)))))
       (result-value (first r) (second r)))))
 
-(defun ia-core-add (x y) (ia-core-binary #'interval-add-tight x y))
-(defun ia-core-times (x y) (ia-core-binary #'interval-mult-tight x y))
+(defun ia-core-add (x y)
+  "X + Y, one an interval and the other an interval or a number, for Maxima's
+simplifier (the add function registered for %ia)."
+  (ia-core-binary #'interval-add-tight x y))
+(defun ia-core-times (x y)
+  "X * Y, one an interval and the other an interval or a number, for Maxima's
+simplifier (the times function registered for %ia)."
+  (ia-core-binary #'interval-mult-tight x y))
 
 (defvar *ia-core-in-expt* nil
   "True while IA's power code runs, so that its own fallback to Maxima's

@@ -125,6 +125,8 @@ The same as the 1788 interval-from-nums (section 5)."
 ;;; Bigfloats (Maxima's form: ((bigfloat simp precision) mantissa exponent))
 
 (defun bigfloat-p (x)
+  "Is X a Maxima bigfloat, ((bigfloat ...) mantissa exponent)? Scaffolding:
+intervals.lsp has its own."
   (and (consp x) (consp (car x)) (eq (caar x) 'bigfloat)))
 
 (defun bigfloat-way-in (bf)
@@ -153,6 +155,8 @@ the default) or down, with PRECISION bits."
 ;;; Handling +/- infinity for min/max
 
 (defun max-i (a b)
+  "The larger of A and B, where either may be inf or minf. Scaffolding:
+intervals.lsp has its own."
   (cond ((eq a 'minf) b)
         ((eq b 'minf) a)
         ((member 'inf (list a b)) 'inf)
@@ -160,6 +164,8 @@ the default) or down, with PRECISION bits."
         (t b)))
 
 (defun min-i (a b)
+  "The smaller of A and B, where either may be inf or minf. Scaffolding:
+intervals.lsp has its own."
   (cond ((eq a 'inf) b)
         ((eq b 'inf) a)
         ((member 'minf (list a b)) 'minf)
@@ -235,6 +241,8 @@ base below 0 is otherwise empty, and one crossing 0 is clipped to start at 0;
 ;;; Interval arithmetic: + - * /
 
 (defun add-infinity (a b)
+  "A + B where either may be inf or minf (minf wins over inf). Scaffolding:
+intervals.lsp has its own."
   (cond ((member 'minf (list a b)) 'minf)
         ((member 'inf (list a b)) 'inf)
         (t (+ a b))))
@@ -245,6 +253,7 @@ base below 0 is otherwise empty, and one crossing 0 is clipped to start at 0;
               (fl-p a b c d)))
 
 (defun flip-sign (a)
+  "-A, with inf and minf swapped. Scaffolding: intervals.lsp has its own."
   (cond ((eq a 'inf) 'minf)
         ((eq a 'minf) 'inf)
         (t (- a))))
@@ -254,6 +263,8 @@ base below 0 is otherwise empty, and one crossing 0 is clipped to start at 0;
   (interval-add a b (flip-sign d) (flip-sign c)))
 
 (defun sign-of (x)
+  "1 for inf or a number >= 0, -1 for minf or a negative number. Scaffolding:
+intervals.lsp has its own."
   (cond ((eq x 'inf) 1)
         ((eq x 'minf) -1)
         ((minusp x) -1)
@@ -331,6 +342,8 @@ one); otherwise the interval (a b).  Empty (nil nil) stays nil."
         (t (list a b))))
 
 (def-interval-op interval-intersect (a b c d)
+  "[a,b] intersected with [c,d] (1788 intersection); nil when they do not meet.
+Scaffolding: intervals.lsp has its own."
   (let ((lb (max-i a c)) (ub (min-i b d)))
     (cond ((eq lb 'inf) nil)
           ((eq ub 'minf) nil)
@@ -401,12 +414,24 @@ to the smallest subnormal as they should.  A double Q comes back unchanged."
 
 ;;; Brackets (lo . hi)
 
-(defun hp-pt (q) (cons q q))
-(defun hp-round (b p) (cons (hp-rd (car b) p) (hp-ru (cdr b) p)))
-(defun hp-neg (b) (cons (- (cdr b)) (- (car b))))
-(defun hp+ (x y p) (hp-round (cons (+ (car x) (car y)) (+ (cdr x) (cdr y))) p))
-(defun hp- (x y p) (hp-round (cons (- (car x) (cdr y)) (- (cdr x) (car y))) p))
+(defun hp-pt (q)
+  "The bracket (q . q) of the exact rational Q."
+  (cons q q))
+(defun hp-round (b p)
+  "The bracket B with its ends rounded outward to P significant bits."
+  (cons (hp-rd (car b) p) (hp-ru (cdr b) p)))
+(defun hp-neg (b)
+  "The bracket of -x for x in the bracket B."
+  (cons (- (cdr b)) (- (car b))))
+(defun hp+ (x y p)
+  "The bracket of x + y for x in X and y in Y, rounded outward to P bits."
+  (hp-round (cons (+ (car x) (car y)) (+ (cdr x) (cdr y))) p))
+(defun hp- (x y p)
+  "The bracket of x - y for x in X and y in Y, rounded outward to P bits."
+  (hp-round (cons (- (car x) (cdr y)) (- (cdr x) (car y))) p))
 (defun hp* (x y p)
+  "The bracket of x * y for x in X and y in Y (the extremes are at the
+corners), rounded outward to P bits."
   (let ((c (list (* (car x) (car y)) (* (car x) (cdr y))
                  (* (cdr x) (car y)) (* (cdr x) (cdr y)))))
     (hp-round (cons (reduce #'min c) (reduce #'max c)) p)))
@@ -434,7 +459,10 @@ to the smallest subnormal as they should.  A double Q comes back unchanged."
              (r (isqrt n)))
         (/ (if (< (* r r) n) (1+ r) r) (expt 2 k)))))
 
-(defun hp-sqrt (b p) (cons (hp-sqrt-dn (car b) p) (hp-sqrt-up (cdr b) p)))
+(defun hp-sqrt (b p)
+  "The bracket of sqrt(x) for x in the bracket B (ends >= 0), rounded outward
+to P bits."
+  (cons (hp-sqrt-dn (car b) p) (hp-sqrt-up (cdr b) p)))
 
 ;;; The driver
 
@@ -617,6 +645,9 @@ decreasing terms, so the rest is at most the next term."
           (if (zerop a) 1 (min 1 (cdr (hp-cos-taylor (hp-rd a p) p)))))))
 
 (defun hp-sin (x p)
+  "A bracket of sin(x) for the exact rational X, at P bits: X is reduced by
+multiples of pi/2, then the quadrant picks sin or cos of the remainder and
+its sign."
   (if (zerop x) (hp-pt 0)
       (multiple-value-bind (k r) (hp-reduce-half-pi x p)
         (case (mod k 4)
@@ -624,6 +655,9 @@ decreasing terms, so the rest is at most the next term."
           (2 (hp-neg (hp-sin-r r p))) (t (hp-neg (hp-cos-r r p)))))))
 
 (defun hp-cos (x p)
+  "A bracket of cos(x) for the exact rational X, at P bits: X is reduced by
+multiples of pi/2, then the quadrant picks cos or sin of the remainder and
+its sign."
   (if (zerop x) (hp-pt 1)
       (multiple-value-bind (k r) (hp-reduce-half-pi x p)
         (case (mod k 4)
@@ -680,7 +714,9 @@ with decreasing terms, so the rest is at most the next term."
 (defparameter *hp-huge* (cons (expt 2 1100) (expt 2 1101))
   "Stand-in for a value above every double.")
 
-(defun hp-exp* (x p) (hp-exp-b (hp-pt x) p))
+(defun hp-exp* (x p)
+  "A bracket of exp(x) for the exact rational X, at P bits."
+  (hp-exp-b (hp-pt x) p))
 
 (defun hp-asin (x p)
   "asin x, |x| <= 1: atan(x / sqrt(1 - x^2)).  Odd and increasing."
@@ -792,7 +828,10 @@ log(x + sqrt(x^2+1)).  Odd and increasing."
                (setf lo (hp-rd (+ lo (car term)) p) hi (hp-ru (+ hi (cdr term)) p))))))
         (t (let ((e (hp-exp x (+ p 10)))) (hp-round (cons (1- (car e)) (1- (cdr e))) p)))))
 
-(defun hp-log1p* (x p) (if (zerop x) (hp-pt 0) (hp-log1p x p)))
+(defun hp-log1p* (x p)
+  "A bracket of log(1 + x) for the exact rational X, at P bits; exactly 0 at x
+= 0."
+  (if (zerop x) (hp-pt 0) (hp-log1p x p)))
 
 (defun power-of-p (x base)
   "k if the rational x is exactly base^k (k an integer), else nil."
@@ -812,7 +851,9 @@ log(x + sqrt(x^2+1)).  Odd and increasing."
         (t (let ((q (+ p 20 (integer-length (floor (abs x))))))
              (hp-exp-b (hp-scale (hp-ln2 q) x q) p)))))
 
-(defun hp-ln10 (p) (hp-log 10 p))
+(defun hp-ln10 (p)
+  "A bracket of log(10), at P bits."
+  (hp-log 10 p))
 
 (defun hp-exp10 (x p)
   "10^x: exact for an integer x; else e^(x log 10)."
@@ -859,7 +900,9 @@ enough to form), else e^(y log x)."
   (let ((r (rational-sqrt x)))
     (if r (hp-pt r) (hp-round (hp-sqrt (hp-pt x) (+ p 4)) p))))
 
-(defun hp-hypot (x y p) (hp-sqrt* (+ (* x x) (* y y)) p))
+(defun hp-hypot (x y p)
+  "A bracket of sqrt(x^2 + y^2) for exact rationals X and Y, at P bits."
+  (hp-sqrt* (+ (* x x) (* y y)) p))
 
 (defun hp-rsqrt (x p)
   "1/sqrt(x), x > 0, exact when it is rational."
@@ -1074,6 +1117,8 @@ double in direction DIR.  Symbols (inf, minf) and doubles pass through."
   (if (and fl (rationalp v)) (rat-double v dir) v))
 
 (defun round-pair (lo hi fl)
+  "The interval (lo hi) as a result: with float inputs (FL), exact rational
+ends are rounded outward to doubles, LO down and HI up."
   (list (fin lo 'down fl) (fin hi 'up fl)))
 
 (defun x< (x y)
@@ -1083,21 +1128,39 @@ double in direction DIR.  Symbols (inf, minf) and doubles pass through."
         ((or (eq x 'inf) (eq y 'minf)) nil)
         (t (< x y))))
 
-(defun x<= (x y) (not (x< y x)))
-(defun x= (x y) (and (x<= x y) (x<= y x)))
-(defun xmin (x y) (if (x< y x) y x))
-(defun xmax (x y) (if (x< x y) y x))
+(defun x<= (x y)
+  "x <= y for endpoints that may be inf or minf."
+  (not (x< y x)))
+(defun x= (x y)
+  "x = y for endpoints that may be inf or minf."
+  (and (x<= x y) (x<= y x)))
+(defun xmin (x y)
+  "The smaller of two endpoints that may be inf or minf."
+  (if (x< y x) y x))
+(defun xmax (x y)
+  "The larger of two endpoints that may be inf or minf."
+  (if (x< x y) y x))
 
 (defun const-dn (fn &rest args)
   "Rounded-down value of a constant bracket function such as hp-pi."
   (rat-double (car (apply fn (append args (list 200)))) 'down))
 (defun const-up (fn &rest args)
+  "The double just above a constant: FN is a bracket function of the precision
+(such as hp-pi), called at 200 bits with ARGS first. Not used at present."
   (rat-double (cdr (apply fn (append args (list 200)))) 'up))
 
-(defun half-pi-dn () (rat-double (/ (car (hp-pi 200)) 2) 'down))
-(defun half-pi-up () (rat-double (/ (cdr (hp-pi 200)) 2) 'up))
-(defun pi-dn () (rat-double (car (hp-pi 200)) 'down))
-(defun pi-up () (rat-double (cdr (hp-pi 200)) 'up))
+(defun half-pi-dn ()
+  "The largest double <= pi/2. Not used at present."
+  (rat-double (/ (car (hp-pi 200)) 2) 'down))
+(defun half-pi-up ()
+  "The smallest double >= pi/2 (the limit of atan at inf)."
+  (rat-double (/ (cdr (hp-pi 200)) 2) 'up))
+(defun pi-dn ()
+  "The largest double <= pi. Not used at present."
+  (rat-double (car (hp-pi 200)) 'down))
+(defun pi-up ()
+  "The smallest double >= pi. Not used at present."
+  (rat-double (cdr (hp-pi 200)) 'up))
 
 (defun increasing (fn a b lim-lo lim-hi fl)
   "f over [a,b] for an increasing f; LIM-LO and LIM-HI are f(minf), f(inf).
@@ -1176,7 +1239,9 @@ Perfect squares give exact rationals: (4 9) -> (2 3).  (minf 4) -> (0 2)."
     (values (if (and (x<= a 0) (x<= 0 b)) 0 (xmin aa bb))
             (xmax aa bb))))
 
-(defun opposite (dir) (if (eq dir 'down) 'up 'down))
+(defun opposite (dir)
+  "The other rounding direction: up for down, down for up."
+  (if (eq dir 'down) 'up 'down))
 
 (defun pown-at (v n dir)
   "v^n for an exact endpoint v (or inf / minf) and an integer n /= 0, rounded
@@ -1388,6 +1453,7 @@ extremes at corners (a corner at the origin is left out)."
 ;;; Hyperbolic
 
 (def-interval-op interval-sinh (a b)
+  "sinh over [a,b] (1788 sinh); sinh is increasing, with limits minf and inf."
   (increasing #'hp-sinh a b 'minf 'inf (fl-p a b)))
 
 (def-interval-op interval-cosh (a b)
@@ -1396,9 +1462,12 @@ extremes at corners (a corner at the origin is left out)."
     (round-pair (pdn #'hp-cosh lo) (if (eq hi 'inf) 'inf (pup #'hp-cosh hi)) (fl-p a b))))
 
 (def-interval-op interval-tanh (a b)
+  "tanh over [a,b] (1788 tanh); tanh is increasing, with limits -1 and 1."
   (increasing #'hp-tanh a b -1 1 (fl-p a b)))
 
 (def-interval-op interval-asinh (a b)
+  "asinh over [a,b] (1788 asinh); asinh is increasing, with limits minf and
+inf."
   (increasing #'hp-asinh a b 'minf 'inf (fl-p a b)))
 
 (def-interval-op interval-acosh (a b)
@@ -1434,11 +1503,22 @@ extremes at corners (a corner at the origin is left out)."
          (if (symbolp b) b (funcall f (rational b)))
          fl)))
 
-(def-interval-op interval-floor (a b) (step-fn #'floor a b))
-(def-interval-op interval-ceil (a b) (step-fn #'ceiling a b))
-(def-interval-op interval-trunc (a b) (step-fn #'truncate a b))
-(def-interval-op interval-round-ties-to-even (a b) (step-fn #'round a b))
+(def-interval-op interval-floor (a b)
+  "floor over [a,b] (1788 floor)."
+  (step-fn #'floor a b))
+(def-interval-op interval-ceil (a b)
+  "ceiling over [a,b] (1788 ceil)."
+  (step-fn #'ceiling a b))
+(def-interval-op interval-trunc (a b)
+  "truncation toward 0 over [a,b] (1788 trunc)."
+  (step-fn #'truncate a b))
+(def-interval-op interval-round-ties-to-even (a b)
+  "Rounding to the nearest integer, ties to even, over [a,b] (1788
+roundTiesToEven); Lisp's round does ties to even."
+  (step-fn #'round a b))
 (def-interval-op interval-round-ties-to-away (a b)
+  "Rounding to the nearest integer, ties away from 0, over [a,b] (1788
+roundTiesToAway)."
   (step-fn (lambda (x) (if (minusp x) (- (floor (+ (- x) 1/2))) (floor (+ x 1/2))))
            a b))
 (def-interval-op interval-sign (a b)
@@ -1447,27 +1527,43 @@ extremes at corners (a corner at the origin is left out)."
            (if (eq a 'minf) -1 a) (if (eq b 'inf) 1 b)))
 
 (def-interval-op interval-neg (a b)
+  "-[a,b] = [-b,-a] (1788 neg)."
   (list (flip-sign b) (flip-sign a)))
 
 (def-interval-op interval-pos (a b)
+  "+[a,b] = [a,b] (1788 pos)."
   (list a b))
 
 (def-interval-op interval-min (a b c d)
+  "min(x, y) for x in [a,b], y in [c,d] (1788 min): [min(a,c), min(b,d)]."
   (list (xmin a c) (xmin b d)))
 
 (def-interval-op interval-max (a b c d)
+  "max(x, y) for x in [a,b], y in [c,d] (1788 max): [max(a,c), max(b,d)]."
   (list (xmax a c) (xmax b d)))
 
 ;;; Tight + - * /.  Since the migration (section 0) the library's own
 ;;; functions are tight, so these names call them; they are kept because the
 ;;; Maxima interface and itl-1788.cld.lisp use them.
 
-(defun interval-add-tight (a b c d) (interval-add a b c d))
-(defun interval-sub-tight (a b c d) (interval-sub a b c d))
-(defun interval-mult-tight (a b c d) (interval-multiply a b c d))
-(defun interval-recip-tight (c d) (interval-recip c d))
-(defun interval-div-tight (a b c d) (interval-div a b c d))
-(defun interval-sqr-tight (a b) (interval-sqr a b))
+(defun interval-add-tight (a b c d)
+  "[a,b] + [c,d]; the same as interval-add, which is tight."
+  (interval-add a b c d))
+(defun interval-sub-tight (a b c d)
+  "[a,b] - [c,d]; the same as interval-sub, which is tight."
+  (interval-sub a b c d))
+(defun interval-mult-tight (a b c d)
+  "[a,b] * [c,d]; the same as interval-multiply, which is tight."
+  (interval-multiply a b c d))
+(defun interval-recip-tight (c d)
+  "1/[c,d]; the same as interval-recip, which is tight."
+  (interval-recip c d))
+(defun interval-div-tight (a b c d)
+  "[a,b] / [c,d]; the same as interval-div, which is tight."
+  (interval-div a b c d))
+(defun interval-sqr-tight (a b)
+  "[a,b]^2; the same as interval-sqr, which is tight."
+  (interval-sqr a b))
 
 ;; Exact helpers, used by interval-fma and the reverse operations
 (defun ex-add (x y) (add-infinity (ex x) (ex y)))
@@ -1559,10 +1655,16 @@ up with float ends).  Unbounded -> inf; empty -> nan."
 
 ;;; Boolean functions (1788 sections 10.5.10 and 10.6.2)
 
-(defun interval-empty-p (a b) (declare (ignore b)) (null a))
-(defun interval-entire-p (a b) (and (eq a 'minf) (eq b 'inf)))
+(defun interval-empty-p (a b)
+  "Is [a,b] the empty interval (A nil)? (1788 isEmpty)"
+  (declare (ignore b)) (null a))
+(defun interval-entire-p (a b)
+  "Is [a,b] the whole real line, [minf, inf]? (1788 isEntire)"
+  (and (eq a 'minf) (eq b 'inf)))
 
 (defun interval-equal-p (a b c d)
+  "Are [a,b] and [c,d] the same set? Two empty intervals are equal. (1788
+equal)"
   (cond ((and (null a) (null c)) t)
         ((or (null a) (null c)) nil)
         (t (and (x= a c) (x= b d)))))
@@ -1595,6 +1697,8 @@ up with float ends).  Unbounded -> inf; empty -> nan."
         (t (and (strict<= c a 'minf) (strict<= b d 'inf)))))
 
 (defun interval-strict-less-p (a b c d)
+  "1788 strictLess: a < c and b < d, where infinite ends count as equal to
+themselves. Two empty intervals are strictly less."
   (cond ((and (null a) (null c)) t)
         ((or (null a) (null c)) nil)
         (t (and (strict<= a c 'minf) (strict<= b d 'inf)))))
@@ -1605,6 +1709,8 @@ up with float ends).  Unbounded -> inf; empty -> nan."
   (or (null a) (null c) (x< b c)))
 
 (defun interval-disjoint-p (a b c d)
+  "Do [a,b] and [c,d] have no point in common? True if either is empty. (1788
+disjoint)"
   (or (null a) (null c) (x< b c) (x< d a)))
 
 (defun interval-common-p (a b)
@@ -1612,6 +1718,7 @@ up with float ends).  Unbounded -> inf; empty -> nan."
   (and a (not (inf-p a b))))
 
 (defun interval-singleton-p (a b)
+  "Is [a,b] a single point, a = b? (1788 isSingleton)"
   (and a (x= a b)))
 
 (defun interval-member-p (x a b)
@@ -1673,10 +1780,17 @@ is nan or both infinities appear; inf / minf if one does."
           (t (let ((s (reduce #'+ (mapcar #'rational vals))))
                (if (some #'floatp xs) (rat-double-nearest s) s))))))
 
-(defun interval-sum (xs) (exact-reduce xs #'identity))
+(defun interval-sum (xs)
+  "The exact sum of the list XS of numbers, inf, minf and nan (1788 sum), as
+exact-reduce gives it."
+  (exact-reduce xs #'identity))
 (defun interval-sum-abs (xs)
+  "The exact sum of |x| over the list XS (1788 sumAbs); an infinite x counts as
+inf, nan stays nan."
   (exact-reduce xs (lambda (x) (if (symbolp x) (if (eq x 'nan) 'nan 'inf) (abs (rational x))))))
 (defun interval-sum-sqr (xs)
+  "The exact sum of x^2 over the list XS (1788 sumSquare); an infinite x counts
+as inf, nan stays nan."
   (exact-reduce xs (lambda (x) (if (symbolp x) (if (eq x 'nan) 'nan 'inf)
                                    (let ((r (rational x))) (* r r))))))
 (defun interval-dot (xs ys)
@@ -1706,6 +1820,8 @@ Lists of different lengths give nan, signalling UndefinedOperation."
 ;;; taken; transcendental ends are rounded outward (to the tightest doubles).
 
 (defun e-bracket (e p)
+  "A bracket for the piece end E at P bits: E's own function of P for a
+transcendental end, else the point (e . e)."
   (if (functionp e) (funcall e p) (cons e e)))
 
 (defun e-cmp (x e)
@@ -1883,8 +1999,13 @@ level sets are given by FAMILIES-OF (a level -> list of (phi period))."
           ((< (e-cmp-ends hi lo) 0) nil)
           (t (round-pair (e-round lo 'down) (e-round hi 'up) fl)))))
 
-(defun two-pi (p) (hp-scale (hp-pi p) 2 p))
-(defun one-pi (p) (hp-pi p))
+(defun two-pi (p)
+  "A bracket of 2 pi at P bits: the period added to the families of sin and
+cos."
+  (hp-scale (hp-pi p) 2 p))
+(defun one-pi (p)
+  "A bracket of pi at P bits: the period added to the family of tan."
+  (hp-pi p))
 
 (defun sin-families (c)
   "sin x = c: x = asin c + 2 k pi, or pi - asin c + 2 k pi."
@@ -2204,6 +2325,8 @@ reversed, but which make an interval once rounded to doubles."))
 for; the result is empty."))
 
 (defun exception-name (c)
+  "The 1788 name of the interval exception C, as text: UndefinedOperation,
+PossiblyUndefinedOperation, IntvlPartOfNaI or IntervalException."
   (typecase c
     (possibly-undefined-operation "PossiblyUndefinedOperation")
     (undefined-operation "UndefinedOperation")
@@ -2217,11 +2340,19 @@ for; the result is empty."))
 
 (defparameter *dec-order* '(ill trv def dac com))
 
-(defun dec-rank (d) (position d *dec-order*))
-(defun dec-min (d1 d2) (if (< (dec-rank d1) (dec-rank d2)) d1 d2))
+(defun dec-rank (d)
+  "The position of the decoration D in *dec-order*, from ill (0) to com (4)."
+  (position d *dec-order*))
+(defun dec-min (d1 d2)
+  "The weaker of the decorations D1 and D2."
+  (if (< (dec-rank d1) (dec-rank d2)) d1 d2))
 
-(defun nai () (list nil nil 'ill))
-(defun nai-p (x) (eq (third x) 'ill))
+(defun nai ()
+  "NaI, Not an Interval: the empty interval with decoration ill."
+  (list nil nil 'ill))
+(defun nai-p (x)
+  "Is the decorated interval X NaI (decoration ill)?"
+  (eq (third x) 'ill))
 
 (defun new-dec (lo hi)
   "The decorated interval for a bare one: com if bounded, dac if unbounded,
@@ -2246,7 +2377,9 @@ signalling IntvlPartOfNaI."
         ((null (first x)) nil)
         (t (list (first x) (second x)))))
 
-(defun decoration-part (x) (third x))
+(defun decoration-part (x)
+  "The decoration of the decorated interval X, (lo hi dec)."
+  (third x))
 
 (defun valid-ends-p (lo hi)
   "Can lo, hi make an interval?  Numbers or infinities, lo not inf, hi not
@@ -2303,7 +2436,10 @@ arguments (such as the integer of pown)."
      (let ((k (or (position-if-not #'listp args) (length args))))
        (d-call #',bare ,local (subseq args 0 k) (nthcdr k args)))))
 
-(defun com-if (test) (if test 'com 'trv))
+(defun com-if (test)
+  "The decoration com if TEST holds, else trv: for an operation that is defined
+and continuous on the input only when TEST holds."
+  (if test 'com 'trv))
 
 (defun step-dec (f jump-p a b)
   "Local decoration of a step function: def if its value changes across X;
@@ -2315,15 +2451,24 @@ its restriction to X is), else com."
           ((funcall jump-p (ex a) (ex b)) 'dac)
           (t 'com))))
 
-(defun integer-in-p (a b) (and (numberp a) (numberp b) (<= (ceiling a) (floor b))))
+(defun integer-in-p (a b)
+  "Does [a,b] contain an integer? Ends must be finite numbers."
+  (and (numberp a) (numberp b) (<= (ceiling a) (floor b))))
 (defun nonzero-integer-in-p (a b)
+  "Does [a,b] contain a nonzero integer? Ends must be finite numbers."
   (and (numberp a) (numberp b)
        (let ((l (ceiling a)) (h (floor b))) (and (<= l h) (not (= l h 0))))))
 (defun half-integer-in-p (a b)
+  "Does [a,b] contain a half integer, n + 1/2? Ends must be finite numbers.
+These are the points where rounding ties to away jumps."
   (and (numberp a) (numberp b) (<= (ceiling (- a 1/2)) (floor (- b 1/2)))))
 
-(defun round-away (x) (if (minusp x) (- (floor (+ (- x) 1/2))) (floor (+ x 1/2))))
-(defun sign-of-x (x) (cond ((plusp x) 1) ((minusp x) -1) (t 0)))
+(defun round-away (x)
+  "X rounded to the nearest integer, ties away from 0."
+  (if (minusp x) (- (floor (+ (- x) 1/2))) (floor (+ x 1/2))))
+(defun sign-of-x (x)
+  "The sign of the number X: 1, -1 or 0."
+  (cond ((plusp x) 1) ((minusp x) -1) (t 0)))
 
 (def-dec d-interval-pos interval-pos 1 'com)
 (def-dec d-interval-neg interval-neg 1 'com)
@@ -2620,6 +2765,8 @@ right side of Q.  Plain notation for moderate sizes, else 1.234e56."
                            (and (> (length ds) 1) (subseq ds 1)) e)))))))
 
 (defun end-text (v digits dir)
+  "Text for one end V: Inf, -Inf, or V rounded to DIGITS significant digits in
+direction DIR, as decimal-text gives it."
   (cond ((eq v 'inf) "Inf")
         ((eq v 'minf) "-Inf")
         (t (decimal-text (rational v) digits dir))))
@@ -2675,6 +2822,8 @@ interval is wide (so that r stays below 100)."
 ;;; reads back with exact-to-interval to the very same interval.
 
 (defun rational-exact-text (q)
+  "Exact text for Q: Inf, -Inf, a double in hexadecimal (0x1.8p+1), an integer,
+or a fraction n/d."
   (cond ((eq q 'inf) "Inf")
         ((eq q 'minf) "-Inf")
         ((floatp q)
@@ -2769,6 +2918,7 @@ text), signalling UndefinedOperation."
           (t (* sign (scale-float (cl:float (+ frac (ash 1 52)) 1d0) (- exp 1075)))))))
 
 (defun octets (n count)
+  "The COUNT low bytes of the integer N, most significant first."
   (loop for i from (1- count) downto 0 collect (ldb (byte 8 (* 8 i)) n)))
 
 (defparameter *dec-octets* '((ill . 0) (trv . 4) (def . 8) (dac . 12) (com . 16)))

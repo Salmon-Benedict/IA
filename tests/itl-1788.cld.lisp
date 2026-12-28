@@ -30,7 +30,9 @@
 
 ;;; Reading the values
 
-(defun parse-hex (s)            ; [-]0X1.ABCP+n  ->  exact rational
+(defun parse-hex (s)
+  "The exact rational of a hexadecimal float written [-]0x1.abcp+n, as in the
+test files."
   (let* ((neg (char= (char s 0) #\-))
          (start (+ 2 (if (member (char s 0) '(#\- #\+)) 1 0)))
          (p (position #\p s :test #'char-equal))
@@ -41,7 +43,8 @@
          (ex (parse-integer s :start (1+ p))))
     (* (if neg -1 1) mant (expt 16 (- places)) (expt 2 ex))))
 
-(defun parse-decimal (s)        ; exact rational of a decimal like -1.5e-3
+(defun parse-decimal (s)
+  "The exact rational of a decimal number written like -1.5e-3."
   (let* ((s (string-left-trim "+" s))
          (neg (and (plusp (length s)) (char= (char s 0) #\-)))
          (s (string-left-trim "-" s))
@@ -63,7 +66,9 @@
           ((search "0x" s :test #'char-equal) (cl:float (parse-hex s) 1d0))
           (t (cl:float (parse-decimal s) 1d0)))))
 
-(defun parse-interval (s)       ; text inside [ ]
+(defun parse-interval (s)
+  "The interval written inside [ ]: empty, entire, nai, a pair lo,hi, or one
+value v for [v,v]."
   (let ((s (string-trim " " s)))
     (cond ((string-equal s "empty") (list nil nil))
           ((string-equal s "entire") (list 'minf 'inf))
@@ -106,6 +111,7 @@
                    (setf i e))))))))
 
 (defun split-commas (s)
+  "The pieces of the string S between commas."
   (loop for start = 0 then (1+ pos)
         for pos = (position #\, s :start start)
         collect (subseq s start pos)
@@ -113,11 +119,18 @@
 
 ;;; Judging
 
-(defun le (x y) (or (eq x 'minf) (eq y 'inf)
+(defun le (x y)
+  "x <= y for test ends that may be inf or minf."
+  (or (eq x 'minf) (eq y 'inf)
                     (and (numberp x) (numberp y) (<= x y))))
-(defun same (x y) (if (and (numberp x) (numberp y)) (= x y) (eq x y)))
+(defun same (x y)
+  "Are the test ends X and Y equal (numbers by =, inf and minf by eq)?"
+  (if (and (numberp x) (numberp y)) (= x y) (eq x y)))
 
 (defun judge-interval (ours want)
+  "Compare our interval OURS with the expected WANT: :exact, :wider (encloses
+it), :narrower (inside it, so wrong for an enclosure but listed apart), or
+:wrong."
   (let ((w-empty (null (first want)))
         (o-empty (or (null ours) (null (first ours)))))
     (cond ((and w-empty o-empty) :exact)
@@ -128,6 +141,8 @@
           (t :wrong))))
 
 (defun judge-value (ours want)
+  "Compare our value OURS (number, boolean or symbol) with the expected WANT:
+:exact or :wrong."
   (cond ((and (numberp ours) (numberp want)) (if (= ours want) :exact :wrong))
         ((equal ours want) :exact)
         (t :wrong)))
@@ -140,9 +155,12 @@
 
 (defparameter *ops* nil)
 (defmacro op (name fn args result)
+  "Add the operation NAME to the table *ops*: its function FN, argument kinds
+ARGS and result kind RESULT."
   `(push (list ,name ,fn ',args ',result) *ops*))
 
 (defun boolean-word (w)
+  "true as t, false as nil; any other word as :none."
   (cond ((string-equal w "true") t) ((string-equal w "false") nil) (t :none)))
 
 (defun want-value (tok)
@@ -152,7 +170,10 @@
           ((ignore-errors (parse-num w)))
           (t (intern (string-upcase w) :keyword)))))
 
-(defun dec-symbol (text) (intern (string-upcase text) (symbol-package 'nai)))
+(defun dec-symbol (text)
+  "The decoration named by TEXT (com, dac, def, trv, ill) as the library's
+symbol."
+  (intern (string-upcase text) (symbol-package 'nai)))
 
 (defun dec-arg (tok)
   "A decorated interval (lo hi dec) from a token; [nai] -> NaI; no suffix ->
@@ -177,6 +198,7 @@ judge-interval, and the decoration must match (else WRONG)."
 
 (defparameter *dops* nil "Decorated versions: name, function, kinds, result.")
 (defmacro dop (name fn args result)
+  "Add the decorated operation NAME to the table *dops*, as op does for *ops*."
   `(push (list ,name ,fn ',args ',result) *dops*))
 
 (defun decorated-entry (entry)
@@ -228,12 +250,18 @@ gives NaN or false)."
 (defparameter *samples* (make-hash-table :test #'equal))
 
 (defun record (name result line)
+  "Count RESULT for the operation NAME, and keep the test line LINE as an
+example of a failure (the first three, or all with *verbose*)."
   (incf (gethash (list name result) *tally* 0))
   (when (and (member result '(:wrong :error :narrower :signal))
              (or *verbose* (< (length (gethash name *samples*)) 3)))
     (push line (gethash name *samples*))))
 
 (defun run-line (text)
+  "Run one test line of the ITF1788 files, 'name args = expected [signal
+Name]': find the operation (decorated if the line has decorations), call it,
+judge the result, check that the expected exception was signalled, and
+record the outcome."
   (let* ((eqpos (search " = " text))
          (lhs (subseq text 0 eqpos))
          (rhs (string-right-trim "; " (subseq text (+ eqpos 3))))

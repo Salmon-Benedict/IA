@@ -197,6 +197,11 @@ by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
 
+**2026-12-28. Claude's files are commented.** Every function in the
+`.cld.lisp` files (library, Maxima interface and test runners) now has a
+docstring saying what it does; nothing else changed, and all the tests give
+the same results.
+
 **2026-12-27. In Lisp, `interval-mult` is now `interval-multiply`.**
 Maxima's `orthopoly` package has its own `interval-mult`, with other
 arguments, so whichever loaded second broke the other. IA and `orthopoly` now

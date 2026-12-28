@@ -59,6 +59,11 @@ returns nil."
 (defvar *ia-hooked-functions* nil)
 
 (defmacro def-ia-function (name op fn)
+  "Hook the one-argument Maxima function OP (such as %sin) so that OP of a
+numeric interval is computed by the library function FN, which takes the
+ends (lo hi). OP of ia(a,b) with symbol ends stays as typed; anything else
+goes to OP's original simplifier, which is saved first. NAME is the new
+simplifier; it is recorded in *ia-hooked-functions* for ia_ops."
   `(progn
      (unless (get ',op 'ia-original-operators)
        (setf (get ',op 'ia-original-operators) (get ',op 'operators)))
@@ -101,6 +106,10 @@ returns nil."
 ;;; number or %pi / %e, and at least one is an interval.
 
 (defmacro def-ia-function-n (name op fn &optional arity)
+  "Like def-ia-function, for a Maxima function OP of several arguments (max,
+min, atan2): when at least one argument is an interval and all are usable,
+the library function FN of two intervals is applied left to right over them.
+ARITY, if given, is the number of arguments required."
   `(progn
      (unless (get ',op 'ia-original-operators)
        (setf (get ',op 'ia-original-operators) (get ',op 'operators)))
@@ -363,10 +372,13 @@ the form m?r."
         (cons (list (caar x) 'simp) args))))
 
 (defun ia-intersect (x w z)
+  "Maxima's simplifier for A ∩ B: the intersection, by interval-intersect."
   (declare (ignore w))
   (ia-set-op #'interval-intersect x z))
 
 (defun ia-union (x w z)
+  "Maxima's simplifier for A ∪ B: the hull (the smallest interval holding
+both), by interval-hull."
   (declare (ignore w))
   (ia-set-op #'interval-hull x z))
 

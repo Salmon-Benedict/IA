@@ -12,6 +12,8 @@ Run from this directory:
 (defvar *bad* 0)
 
 (defun check-result (name got want)
+  "Count the check NAME as passed if GOT equals WANT, else as failed, and
+report it."
   (if (equal got want) (incf *ok*) (incf *bad*))
   (format t "~A: ~A ~A~%" name (if (equal got want) "ok  " "FAIL") got))
 
@@ -317,6 +319,8 @@ Run from this directory:
          (near (second got) (second want)))))
 
 (defun ii-near (a b c d want)
+  "Does interval-interval of [a,b] and [c,d] (with its messages silenced)
+enclose WANT tightly?"
   (encloses-tightly-p (quiet-ii a b c d) want))
 
 ;; point exponent

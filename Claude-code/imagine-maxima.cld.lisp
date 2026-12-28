@@ -44,6 +44,9 @@ nil (empty) is the empty interval."
            (mul '$%i (result-value (cpx-rectangle-n1i r) (cpx-rectangle-n2i r))))))
 
 (defmacro def-rect-function (name fn)
+  "Define the Maxima function NAME of two complex rectangles, ia(a,b) +
+%i*ia(c,d): it converts both to cpx-rectangles, applies imagine.lsp's FN,
+and converts the result back."
   `(defun ,name (a b)
      (with-bigfloat-ends
        (rect-to-max (,fn (max-to-rect a) (max-to-rect b))))))

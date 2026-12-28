@@ -14,6 +14,8 @@
                  ,want))
 
 (defun check-result (name got want)
+  "Count the check NAME as passed if GOT equals WANT, else as failed, and
+report it."
   (if (equal got want)
       (incf *ok*)
       (progn (incf *bad*) (format t "FAIL ~a~%  got  ~s~%  want ~s~%" name got want))))
@@ -148,6 +150,8 @@
 ;;; fRev(C, X) contains x.  C is f(x) itself, or that widened on one side.
 
 (defun random-x (state)
+  "A random nonzero double for the tests: moderate, tiny or huge, of either
+sign, or a whole number."
   (let ((x (case (random 4 state)
              (0 (- (random 20d0 state) 10))
              (1 (scale-float (- (random 2d0 state) 1) (- (random 120 state) 60)))

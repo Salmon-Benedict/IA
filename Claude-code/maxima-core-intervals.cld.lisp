@@ -84,9 +84,13 @@ interval ((%ia simp) lo hi)."
 (defvar *core-timesk* #'timesk)
 
 (defun core-interval-p (x)
+  "Is X an interval ((%ia ...) lo hi)?"
   (and (consp x) (consp (car x)) (eq (caar x) '%ia)))
 
 (defun addk (x y)
+  "Maxima's ADDK (adds two numbers) with intervals added first: an interval
+with an interval or a number is added by interval-add-tight; anything else
+goes to Maxima's own ADDK, saved in *core-addk*."
   (if (or (core-interval-p x) (core-interval-p y))
       (with-bigfloat-ends
         (let ((r (apply #'interval-add-tight
@@ -95,6 +99,9 @@ interval ((%ia simp) lo hi)."
       (funcall *core-addk* x y)))
 
 (defun timesk (x y)
+  "Maxima's TIMESK (multiplies two numbers) with intervals first: an interval
+with an interval or a number is multiplied by interval-mult-tight; anything
+else goes to Maxima's own TIMESK, saved in *core-timesk*."
   (if (or (core-interval-p x) (core-interval-p y))
       (with-bigfloat-ends
         (let ((r (apply #'interval-mult-tight

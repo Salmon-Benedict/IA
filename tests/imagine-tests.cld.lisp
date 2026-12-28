@@ -30,6 +30,8 @@
     (error (e) (format nil "ERROR: ~a" e))))
 
 (defun check (name got want)
+  "Count the check NAME as passed if GOT equals WANT, else as failed; on
+failure, print both."
   (let ((ok (equal got want)))
     (if ok (incf *ok*) (incf *bad*))
     (format t "~:[FAIL~;ok  ~]  ~a~%" ok name)
@@ -73,11 +75,17 @@
   (+ (first part) (* (- (second part) (first part)) (/ (random 13 state) 12))))
 
 (defun inside-p (z parts)
+  "Is the complex number Z inside the rectangle PARTS, ((re-lo re-hi) (im-lo
+im-hi))? False when PARTS is empty."
   (and (consp parts)
        (<= (first (first parts))  (realpart z) (second (first parts)))
        (<= (first (second parts)) (imagpart z) (second (second parts)))))
 
 (defun count-misses (rect-fn number-fn cases)
+  "Check RECT-FN against NUMBER-FN on CASES random rectangle pairs (seeded, so
+repeatable): for complex numbers z and w picked inside the two rectangles,
+NUMBER-FN(z, w) must lie inside RECT-FN's rectangle. Returns how many times
+it did not."
   (let ((state (sb-ext:seed-random-state 1)) (misses 0))
     (dotimes (k cases misses)
       (let* ((r (list (random-part state) (random-part state)))
@@ -170,6 +178,8 @@
               (return (cons (+ c x) (+ ci y))))))))
 
 (defun random-circle (state)
+  "A random circle (center-re center-im radius): center parts from -5 to 5 and
+radius from 0 to 3, in steps of 1/4."
   (list (- (/ (random 41 state) 4) 5) (- (/ (random 41 state) 4) 5)
         (/ (random 13 state) 4)))
 
@@ -192,6 +202,7 @@ NUMBER-FN on the points that land outside CIRCLE-FN's circle."
               (incf misses))))))))
 
 (defun clear-of-zero (l)
+  "Does the circle L, (center-re center-im radius), leave out 0?"
   (> (+ (* (first l) (first l)) (* (second l) (second l))) (* (third l) (third l))))
 
 ;;; circle-add, circle-sub: centers add or subtract; radii always add

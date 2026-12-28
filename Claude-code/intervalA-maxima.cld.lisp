@@ -72,6 +72,10 @@ result."
       ($minf 'inf))))
 
 (defun from-max (x)
+  "The Maxima value X as a library end: inf and minf (also -inf, -minf) as the
+symbols inf and minf, empty or emptyset as nil, a rational ((rat) n d) as
+the Lisp ratio n/d, a bigfloat as an exact rational (and bigfloat ends are
+noted for the result). Anything else is returned as it is."
   (cond ((eq x '$inf) 'inf)
         ((or (eq x '$empty) (eq x '$emptyset)) nil)
         ((eq x '$minf) 'minf)
@@ -83,6 +87,8 @@ result."
         (t x)))
 
 (defun to-max (q)
+  "The library end Q as a Maxima value: inf and minf as $inf and $minf, a Lisp
+ratio as Maxima's ((rat) n d)."
   (cond ((eq q 'inf) '$inf)
         ((eq q 'minf) '$minf)
         ((typep q 'ratio) (list '(rat simp) (numerator q) (denominator q)))
@@ -123,6 +129,9 @@ end; it matters only when the result is given as a bigfloat."
   (if (or (atom x) (equal (cdr x) '($empty))) nil (from-max (nth n x))))
 
 (defmacro def-wrapper (name fn)
+  "Define the Maxima function NAME of two intervals, interval_add and the like:
+it checks both arguments, calls the library function FN with their four
+ends, and returns ia(lo,hi)."
   `(defun ,name (x y)
      (check-ends ',name x)
      (check-ends ',name y)
@@ -131,6 +140,9 @@ end; it matters only when the result is given as a bigfloat."
                          (wrapper-end y 1) (wrapper-end y 2))))))
 
 (defmacro def-wrapper-unary (name fn)
+  "Define the Maxima function NAME of one interval, interval_sqr and the like:
+it checks the argument, calls the library function FN with its two ends, and
+returns ia(lo,hi)."
   `(defun ,name (x)
      (check-ends ',name x)
      (with-bigfloat-ends

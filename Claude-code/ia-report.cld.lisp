@@ -22,6 +22,7 @@
   "Forms whose second element is the name of a function or macro.")
 
 (defun here (file)
+  "FILE, as a path next to this file."
   (merge-pathnames file (or *load-truename* *default-pathname-defaults*)))
 
 (defun names-in (file)
@@ -47,9 +48,12 @@ in order, without repeats."
     (nreverse names)))
 
 (defun public-p (name)
+  "Is NAME (a string) a public operation, one whose name starts with interval-?"
   (eql 0 (search "interval-" name)))
 
 (defun decorated-p (name)
+  "Is NAME (a string) a decorated operation, one whose name starts with
+d-interval-?"
   (eql 0 (search "d-interval-" name)))
 
 (defun alias-p (name)
@@ -58,6 +62,7 @@ in order, without repeats."
     (and (> n 6) (string= "-tight" name :start2 (- n 6)))))
 
 (defun show (title names)
+  "Print TITLE with the number of NAMES, then the names, wrapped."
   (format t "~%~a (~d)~%" title (length names))
   (if names
       (format t "~{  ~<~%  ~1:;~a~>~^ ~}~%" names)

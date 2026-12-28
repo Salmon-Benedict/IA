@@ -17,7 +17,9 @@
       (sb-ext:exit :code 1))
     (concatenate 'string (string-right-trim "/" dir) "/itl/")))
 
-(defun parse-hex (s)            ; [-]0X1.ABCP+n  ->  exact rational
+(defun parse-hex (s)
+  "The exact rational of a hexadecimal float written [-]0x1.abcp+n, as in the
+test files."
   (let* ((neg (char= (char s 0) #\-))
          (start (+ 2 (if (member (char s 0) '(#\- #\+)) 1 0)))
          (p (position #\p s :test #'char-equal))
@@ -29,6 +31,8 @@
     (* (if neg -1 1) mant (expt 16 (- places)) (expt 2 ex))))
 
 (defun parse-num (s)
+  "One end as written in the test files: infinity, -infinity, a hexadecimal
+float, or a decimal; as inf, minf or a double."
   (let ((s (string-trim " " s)))
     (cond ((string-equal s "infinity") 'inf)
           ((string-equal s "+infinity") 'inf)
@@ -37,23 +41,31 @@
           (t (let ((*read-default-float-format* 'double-float) (*read-eval* nil))
                (coerce (read-from-string s) 'double-float))))))
 
-(defun parse-interval (s)       ; text inside [ ]
+(defun parse-interval (s)
+  "The interval written inside [ ]: empty, entire, or a pair lo,hi."
   (cond ((string-equal s "empty") (list nil nil))
         ((string-equal s "entire") (list 'minf 'inf))
         (t (let ((c (position #\, s)))
              (list (parse-num (subseq s 0 c)) (parse-num (subseq s (1+ c))))))))
 
 (defun intervals-in (line)
+  "All the intervals [ ... ] in the text LINE, in order."
   (loop for open = (position #\[ line) then (position #\[ line :start close)
         while open
         for close = (position #\] line :start open)
         collect (parse-interval (string-trim " " (subseq line (1+ open) close)))))
 
-(defun le (x y) (or (eq x 'minf) (eq y 'inf)
+(defun le (x y)
+  "x <= y for test ends that may be inf or minf."
+  (or (eq x 'minf) (eq y 'inf)
                     (and (numberp x) (numberp y) (<= x y))))
-(defun same (x y) (if (and (numberp x) (numberp y)) (= x y) (eq x y)))
+(defun same (x y)
+  "Are the test ends X and Y equal (numbers by =, inf and minf by eq)?"
+  (if (and (numberp x) (numberp y)) (= x y) (eq x y)))
 
 (defun judge (ours want)
+  "Compare our interval with the expected one: :exact, :wider (encloses it) or
+:wrong."
   (let ((w-empty (null (first want)))
         (o-empty (or (null ours) (null (first ours)))))
     (cond ((and w-empty o-empty) :exact)

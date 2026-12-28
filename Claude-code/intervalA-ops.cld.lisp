@@ -6,7 +6,6 @@ Starter skeleton written by Claude (an AI).
 |#
 
 (in-package :maxima)
-;(load "intervalA-maxima.cld.lisp")   ; also loads intervals.lsp
 (load (merge-pathnames "intervalA-maxima.cld.lisp" *load-truename*))
 
 (defvar *ranges* nil)
@@ -107,6 +106,8 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
   "Maxima's own special form for kill, saved once.")
 
 (defun ia-kill (l)
+  "kill, with the named ranges removed too: kill(all) forgets every range,
+kill(x) the range of x. Then Maxima's own kill runs."
   (dolist (a (cdr l))
     (cond ((eq a '$all) (setf *ranges* nil))
           ((symbolp a) (setf *ranges* (remove a *ranges* :key #'second)))))
@@ -131,13 +132,13 @@ again, so that ia(p,q) is ia(1,2) once p: 1 and q: 2."
       (list (first r) (second r) (meval (third r)))
       r))
 
-" Apply the named ranges after Maxima has simplified the whole input.
- calling one of Maxima's internal functions!"
+;;; Named ranges are applied after Maxima has evaluated and simplified the
+;;; whole input line.  This replaces one of Maxima's internal functions,
+;;; toplevel-macsyma-eval (the step that evaluates each input); Maxima's own
+;;; version is kept here, so that ia_ops: false can put it back.
 
-(defvar *orig-toplevel* #'toplevel-macsyma-eval)
-"Apply the named ranges after Maxima has simplified the whole input.
- calling one of Maxima's internal functions!
- Claude!"
+(defvar *orig-toplevel* #'toplevel-macsyma-eval
+  "Maxima's own toplevel-macsyma-eval, saved before IA replaces it.")
 
 (defvar *lists-now* nil
   "True while evaluating typed input in which [a,b] may mean an interval.")
@@ -162,6 +163,10 @@ arithmetic of their own, so a line that calls one is left alone."
            (every #'typed-arithmetic-p (cdr x)))))
 
 (defun toplevel-macsyma-eval (x)
+  "IA's version of the step that evaluates each input line: typed subst calls
+see through named ranges (typed-subst), lists [a,b] may be intervals while
+the line is only arithmetic (*lists-now*), and the named ranges are applied
+to the result ($ival)."
   (let ((*lists-now* (typed-arithmetic-p x)))
     ($ival (funcall *orig-toplevel* (typed-subst x)))))
 
@@ -308,10 +313,12 @@ the empty interval); no arguments, or more than two, is an error."
 (setf (get '$interval 'operators) 'simp-interval-name)
 
 (defun interval-pair (x)
-(cond ((interval-p x)
-       (if (equal (cdr x) '($empty)) (list nil nil) (mapcar #'from-max (cdr x))))
-      ((constant-pair x))
-      (t (list (from-max x) (from-max x)))))
+  "X as the library's (lo hi): an interval's ends, (nil nil) for the empty
+interval, a constant's enclosure (%pi, %e), or a number as the point (x x)."
+  (cond ((interval-p x)
+         (if (equal (cdr x) '($empty)) (list nil nil) (mapcar #'from-max (cdr x))))
+        ((constant-pair x))
+        (t (list (from-max x) (from-max x)))))
 
 (defvar *constant-enclosures* nil
 "Constants that may stand in as intervals once an interval is present, as
@@ -369,10 +376,12 @@ interval, with a message."
       args))
 
 (defun combine-terms (ia-fn terms)
-
+  "TERMS with the numbers and intervals among them combined into one by
+IA-FN (interval-add-tight or interval-mult-tight), put first, followed by
+the other terms as they were."
   (let ((vars (remove-if #'operand-p terms))
-    (consts (remove-if-not #'operand-p terms)))
-(cons (combine-consts ia-fn consts) vars)))
+        (consts (remove-if-not #'operand-p terms)))
+    (cons (combine-consts ia-fn consts) vars)))
 
 (defun combine-consts (ia-fn consts)
 "Combines all constants and intervals.  A point result is a number, except
@@ -386,13 +395,11 @@ is kept: as the number 0.1, later float arithmetic would round it."
         (result-value (first r) (second r)))))
 
 (defun opera (expr)
-
+  "The terms of the sum or product EXPR, with its numbers and intervals
+combined: by the tight (IEEE 1788) sum or product of intervalsC.cld.lisp."
   (let ((op (caar expr)) (terms (cdr expr)))
-  ;; tight (IEEE 1788) sums and products, from intervalsC.cld.lisp
-  (cond ((equal op 'mplus) (combine-terms #'interval-add-tight terms))
-    ((equal op 'mtimes) (combine-terms #'interval-mult-tight terms))
-  ))
-)
+    (cond ((equal op 'mplus) (combine-terms #'interval-add-tight terms))
+          ((equal op 'mtimes) (combine-terms #'interval-mult-tight terms)))))
 
 ;;; A sum whose terms include another sum, as in (ia(1,2)+x)+(ia(0,1)+y),
 ;;; is looked at as one flat sum, so that its intervals meet and combine;
@@ -466,12 +473,14 @@ and groups with no interval are left as they were."
           else append (reverse originals))))
 
 (defun ia-plus (x w z)
-"
-- x is the expression Maxima hands you.
-- z says whether its arguments are already simplified. w is only passed on.
-- The last line is the hook: it tells Maxima to use ia-plus for +.
-Pure Claude
-"
+"Maxima's simplifier for + (in place of simplus) while IA is on.
+- x is the sum ((mplus) ...); z says whether its arguments are already
+  simplified; w is only passed on.
+- Numbers and intervals are added as intervals (IEEE 1788, tight); terms
+  that differ only in an interval coefficient are collected; terms holding
+  ia(a,b) with symbol ends are kept apart (hold-held).  A sum with no
+  interval goes to Maxima's simplus.
+- The hook is set below: (setf (get 'mplus 'operators) 'ia-plus)."
 
   (with-bigfloat-ends
   (let ((args (mapcar #'fold-constant-product
@@ -494,13 +503,13 @@ Pure Claude
 
 
 (defun ia-times (x w z)
-"
-- x is the expression Maxima hands you.
-- z indicates whether the arguments are already simplified; w is only passed on.
-- This function implements interval multiplication for Maxima, following IEEE 1788 guidelines.
-- The last line is the hook: it tells Maxima to use ia-times for *.
-Pure Claude
-"
+"Maxima's simplifier for * (in place of simptimes) while IA is on.
+- x is the product ((mtimes) ...); z says whether its arguments are already
+  simplified; w is only passed on.
+- Numbers and intervals are multiplied as intervals (IEEE 1788, tight);
+  factors holding ia(a,b) with symbol ends are kept apart (hold-held).  A
+  product with no interval goes to Maxima's simptimes.
+- The hook is set below: (setf (get 'mtimes 'operators) 'ia-times)."
   (with-bigfloat-ends
   (let ((args (lists-as-intervals
                (flatten-args 'mtimes
@@ -647,12 +656,16 @@ Pure Claude
                   *ia-hooked-functions*)))
 
 (defun ia-switch (on)
+  "Turn IA's operators on (ON true) or off: put each hook's interval simplifier
+or Maxima's own back on its operator, and IA's or Maxima's top-level step."
   (dolist (h (ia-hooks))
     (setf (get (first h) 'operators) (if on (second h) (third h))))
   (setf (symbol-function 'toplevel-macsyma-eval)
         (if on *ia-toplevel* *orig-toplevel*)))
 
 (defun ia-ops-assign (var val)
+  "The assign function of ia_ops: VAL must be true or false; switches IA's
+operators on or off."
   (unless (member val '(t nil))
     (merror "~M must be true or false; found ~M" var val))
   (ia-switch val))
