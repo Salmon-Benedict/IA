@@ -43,6 +43,23 @@ Claude wrote the converters and macros that migrate the CLisp code.
         ((null $interval_empty_form) nil)      ; Maxima false is Lisp nil
         (t (list '(%ia simp) '$empty))))  ; default, and any bad value
 
+;;; NaI, "Not an Interval" (IEEE 1788, decorated intervals): the result of
+;;; making an interval that cannot exist, such as ia(3,1).  It is shown as
+;;; ia(nai).  Unlike the empty interval, which is a valid answer (the set
+;;; with no points), NaI marks an error, and it is never lost: every
+;;; operation on it gives NaI again, also a union, where the empty interval
+;;; would drop out.  Its numeric values (inf, mid, ...) are und, and every
+;;; test on it is false.
+
+(defun nai-max ()
+  "The Maxima expression for NaI, ia(nai)."
+  (list '(%ia simp) '$nai))
+
+(defun nai-p (x)
+  "Is the Maxima value X NaI, ia(nai)?"
+  (and (consp x) (consp (car x)) (member (caar x) '(%ia $ia))
+       (equal (cdr x) '($nai))))
+
 ;;; Bigfloats. A bigfloat end comes in as its exact rational value
 ;;; (bigfloat-way-in). If any input of an operation was a bigfloat, the result
 ;;; goes back out as bigfloats at Maxima's current precision (fpprec, in bits),
@@ -133,20 +150,22 @@ end; it matters only when the result is given as a bigfloat."
 it checks both arguments, calls the library function FN with their four
 ends, and returns ia(lo,hi)."
   `(defun ,name (x y)
-     (check-ends ',name x)
-     (check-ends ',name y)
-     (with-bigfloat-ends
-       (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2)
-                         (wrapper-end y 1) (wrapper-end y 2))))))
+     (cond ((or (nai-p x) (nai-p y)) (nai-max))
+           (t (check-ends ',name x)
+              (check-ends ',name y)
+              (with-bigfloat-ends
+                (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2)
+                                  (wrapper-end y 1) (wrapper-end y 2))))))))
 
 (defmacro def-wrapper-unary (name fn)
   "Define the Maxima function NAME of one interval, interval_sqr and the like:
 it checks the argument, calls the library function FN with its two ends, and
 returns ia(lo,hi)."
   `(defun ,name (x)
-     (check-ends ',name x)
-     (with-bigfloat-ends
-       (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2))))))
+     (cond ((nai-p x) (nai-max))
+           (t (check-ends ',name x)
+              (with-bigfloat-ends
+                (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2))))))))
 
 ;; The arithmetic uses the tight (IEEE 1788) versions in intervalsC.cld.lisp.
 (def-wrapper $interval_add interval-add-tight)

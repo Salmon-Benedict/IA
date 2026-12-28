@@ -147,9 +147,13 @@ two separate intervals are not:
     x - x;                       /* 0 */
     ia(1,3) - ia(1,3);           /* ia(-2,2) */
 
-Reversed ends give the empty interval, with a message:
+Reversed ends give NaI, "Not an Interval", with a message. NaI is kept
+through every later step, so a bad input cannot vanish from the answer:
 
-    ia(3,1);                     /* ia(empty) */
+    ia(3,1);                     /* ia(nai) */
+    ia(3,1) ∪ ia(1,2);           /* ia(nai) */
+    sqrt(ia(-2,-1));             /* ia(empty): no real values, a valid answer */
+    ia(empty) ∪ ia(1,2);         /* ia(1,2) */
 
 Powers whose exponent is itself an interval expression:
 
@@ -198,6 +202,19 @@ The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
+
+**2026-12-28. NaI, "Not an Interval" (IEEE 1788).** An interval that cannot
+exist, such as `ia(3,1)`, `ia(inf,inf)`, `ia(true,2)` or the list `[5,1]`
+used as an interval, is now `ia(nai)` (it was `ia(empty)`), with the same
+message as before. The two now mean different things: `ia(empty)` is a valid
+answer, the set with no points (`sqrt(ia(-2,-1))`, `ia(1,2) ∩ ia(3,4)`),
+while `ia(nai)` marks an error. NaI is never lost: every operation on it
+gives NaI, also `∪`, where the empty interval drops out; next to a variable it
+is kept, as in `x + ia(nai)`. Its numbers (`interval_mid`, `interval_inf`,
+...) are `und`, and every test on it (`interval_emptyp`, `interval_member`,
+...) is false. This is done in the Maxima files; Stewart Breier's library
+still returns empty for such ends. `setrange(x, 3, 1)` still returns `false`
+and sets no range.
 
 **2026-12-28. No more symbol ends; constant ends are enclosed.** The ends of
 `ia(a,b)` must now be real numbers, `inf`, `minf`, or real constants.
@@ -413,7 +430,9 @@ Current work is on updating my files so that they take over the Claude scaffoldi
 - Empty inputs (`nil nil`) handled; the hull of an empty and a non-empty interval
   is the non-empty one
 - Reversed endpoints, `inf` as a lower end and `minf` as an upper end give an
-  empty result from every operation (`bad-interval-p`)
+  empty result from every operation (`bad-interval-p`). In Maxima such ends
+  give NaI, `ia(nai)`, instead (see Updates, 2026-12-28); the library has no
+  NaI yet.
 - Set semantics: [1,2] - [1,2] gives [-1,1]
 - `point-simplify`: the number a for a single point [a, a] (the float end, if
   there is one), otherwise the interval; used by Maxima for point results
@@ -625,7 +644,7 @@ does not edit Maxima's files.
 | `ia-expt-2` (in `intervalA-maxima-2.cld.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `ia(n,n)`, still go to `ia-expt` |
 | `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, `ia-asin`, `ia-acos`, `ia-atan`, `ia-sinh`, `ia-cosh`, `ia-tanh`, `ia-asinh`, `ia-acosh`, `ia-atanh`, `ia-floor`, `ia-ceiling`, `ia-signum`, hooked on `%sin`, `%cos`, ..., `$floor`, `$ceiling`, `%signum` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
 | `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
-| `$ia` | the typed `ia(a,b)` itself: checks numbers, encloses constant ends (`end-value`, `constant-enclosure`), gives the empty interval for a reversed pair, and is an error for an end with a variable in it; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
+| `$ia` | the typed `ia(a,b)` itself: checks numbers, encloses constant ends (`end-value`, `constant-enclosure`), gives NaI, `ia(nai)`, for a reversed or impossible pair (`nai-max`, `nai-p`), and is an error for an end with a variable in it; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
 | `simp-ia-held` and `simp-ia-noun`, the simplifiers of `$ia` and `%ia` | a quoted `'ia(a,b)` is checked as typing it would be, so its ends cannot get past the checks |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 | `ia_ops` | the switch: `ia_ops: false$` puts back Maxima's own simplifiers and top-level step |
@@ -885,10 +904,11 @@ Instead, a proposed change to Maxima's source (`src/mutils.lisp` and
 
 Maxima's own `simplus`, `simptimes` and `simpexpt` then add, multiply and
 raise such forms as they do numbers, calling the package's functions for the
-arithmetic. With it, `ia(1,2)^2` is `ia(1,4)`, and 438 of the 464 tests in
+arithmetic. With it, `ia(1,2)^2` is `ia(1,4)`, and 446 of the 472 tests in
 `tests/rtest_ia.mac` pass. The other 26 are things IA's own hooks do and the
 core route does not: `emptyset`, `%pi` joined into an interval, lists as
-intervals, and `ia(1,1)*x` as `x`. Maxima's own test suite gives the same
+intervals, `ia(1,1)*x` as `x`, and `0` times `ia(empty)` or `ia(nai)`, which
+Maxima makes `0` before it asks the hook. Maxima's own test suite gives the same
 results with the change as without it, at the same speed.
 
 Prototype 2 needs a Maxima built with that change. The change is not part of
@@ -955,6 +975,13 @@ To try it, in a Maxima built with the change, from the IA folder:
     `ia(1,2)` shows as `[1 … 2]`, `ia(minf,5)` as `]−∞ … 5]` and
     `ia(1,inf)` as `[1 … ∞[`.
 
+12. [ ] Named functions should see named ranges. After `x: ia(1,3)`,
+    `sqrt(x)` is `ia(1,1.7320508075688774)`, but `interval_mid(x)` is an
+    error ("expected an interval ...; found x"), and so are the other
+    `interval_` functions. Operators work because named ranges are put in
+    after the input line has been evaluated, and a named function checks
+    its argument before that (found 2026-12-28).
+
 ### Done
 
 - [x] `+`, `-` and `*` operators in Maxima
@@ -981,8 +1008,8 @@ To try it, in a Maxima built with the change, from the IA folder:
   17 checks in `rtest_ia.mac` (then `ops-tests.lisp`)
 - [x] Files load their partners from their own folder, so everything runs from any folder
 - [x] Library operations return empty for reversed or impossible endpoints
-- [x] Empty intervals in Maxima: a typed `ia(3,1)` or an empty result shows
-  as `ia(empty)`. The switch `interval_empty_form` changes this to
+- [x] Empty intervals in Maxima: an empty result shows as `ia(empty)` (a
+  typed `ia(3,1)` did too, until NaI on 2026-12-28). The switch `interval_empty_form` changes this to
   `emptyset` or `false`. (`false` is output only: it cannot be typed back in.
   `emptyset` is read as an operand only while that form is selected.)
 - [x] `numsToInterval` constructor (used by `setrange` in Maxima)

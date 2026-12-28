@@ -254,15 +254,15 @@ interval); no arguments, or more than two, is an error."
        (lo (end-value a 'down)) (hi (end-value b 'up)))
   (flet ((end-p (v) (or (numberp v) (member v '(inf minf))))
          (boolean-p (v) (member v '(t nil))))
-    (cond ((null (rest args))                       ; ia(empty), or kept as typed
-           (list (if (eq a '$empty) '(%ia simp) '($ia simp)) a))
+    (cond ((null (rest args))            ; ia(empty), ia(nai), or kept as typed
+           (list (if (member a '($empty $nai)) '(%ia simp) '($ia simp)) a))
           ((or (boolean-p a) (boolean-p b))
            (signal 'undefined-operation :operation "ia"
                    :detail "an end is true or false, not a number")
-           (empty-max))
+           (nai-max))
           ((and (end-p lo) (end-p hi))
            (let ((result (interval-from-nums lo hi)))
-             (if result (make-interval lo hi) (empty-max))))
+             (if result (make-interval lo hi) (nai-max))))
           (t (let ((bad (if (end-p lo) b a)))
                (if ($constantp bad)
                    (merror "ia: cannot enclose the constant ~M; give that end as a number"
@@ -288,7 +288,7 @@ interval); no arguments, or more than two, is an error."
   "Simplifier for the noun %ia: numeric ends stay, others go through ia()."
   (declare (ignore y))
   (let ((args (mapcar #'(lambda (e) (simpcheck e z)) (cdr form))))
-    (if (or (equal args '($empty))
+    (if (or (equal args '($empty)) (equal args '($nai))
             (and (= (length args) 2) (every #'end-number-p args)))
         (cons '(%ia simp) args)
         (apply #'$ia args))))
@@ -355,14 +355,14 @@ symbols as in ia(a,b)."
               (cdr x))))
 
 (defun list-to-interval (x)
-  "[a,b] as ia(a,b); reversed or impossible ends give the empty
-interval, with a message."
+  "[a,b] as ia(a,b); reversed or impossible ends give NaI, ia(nai), with a
+message."
   (let ((r (interval-from-nums (end-value (second x) 'down)
                                (end-value (third x) 'up))))
     (if r
         (list '(%ia simp) (end-to-max (first r) 'down)
               (end-to-max (second r) 'up))
-        (list '(%ia simp) '$empty))))
+        (nai-max))))
 
 (defun lists-as-intervals (args)
   "ARGS, with each [a,b] made an interval if interval_lists allows it here."
@@ -484,6 +484,8 @@ and groups with no interval are left as they were."
                  (if z
                      (cdr x)
                      (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))))
+    (when (some #'nai-p args)
+      (return-from ia-plus (absorb-into-nai 'mplus args)))
     (if (notany (lambda (a) (or (ia-arg-p a) (ia-term-p a))) args)
         (simplus x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (collect-interval-terms
@@ -508,12 +510,24 @@ and groups with no interval are left as they were."
                 (if z
                     (cdr x)
                     (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))))
+    (when (some #'nai-p args)
+      (return-from ia-times (absorb-into-nai 'mtimes args)))
     (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simptimes x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
           (if (rest terms)
               (simptimes (cons (car x) terms) 1 t)   ; variables left over
               (first terms)))))))                  ; just the interval
+
+(defun absorb-into-nai (op args)
+  "A sum or product (OP mplus or mtimes) of ARGS, one of which is NaI: the
+numbers, intervals and constants go into NaI, and anything else, such as a
+variable, is kept beside it, as beside the empty interval: x + ia(nai)."
+  (let ((others (remove-if (lambda (a) (or (nai-p a) (interval-p a) (operand-p a)))
+                           args)))
+    (if others
+        (cons (list op 'simp) (cons (nai-max) others))
+        (nai-max))))
 
 (setf (get 'mplus 'operators) 'ia-plus)
 (setf (get 'mtimes 'operators) 'ia-times)
