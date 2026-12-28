@@ -10,14 +10,58 @@ Starter skeleton written by Claude (an AI).
 
 (defvar *ranges* nil)
 
+(defvar $ia_ops t
+  "If false, Maxima's own operators and functions are used, not the interval
+ones; see the end of this file.")
+
+;;; An end may be a real constant such as sqrt(2), log(3) or %pi/6.  It is
+;;; enclosed by IA itself: each number in it becomes a point interval, and the
+;;; interval versions of + * ^, sqrt, log, sin, ... give an interval that
+;;; holds the constant; its outer end is used.  A constant that IA cannot
+;;; evaluate (gamma(1/3), say) has no enclosure, and ia() says so.
+
+(defun as-point-intervals (e)
+  "E, a constant expression, with each number in it made a point interval
+[n, n] and the simp flags dropped, so that simplifying it again does interval
+arithmetic."
+  (cond ((or (numberp e) (and (consp e) (consp (car e))
+                              (member (caar e) '(rat bigfloat))))
+         (make-interval (from-max e) (from-max e)))
+        ((atom e) e)
+        ((not (consp (car e))) e)
+        (t (cons (list (caar e)) (mapcar #'as-point-intervals (cdr e))))))
+
+(defun constant-enclosure (x)
+  "(lo hi) enclosing the real constant expression X, worked out by IA's own
+interval arithmetic (switched on for the moment if ia_ops is false); nil if
+that does not give a numeric interval or number."
+  (let ((ops-on $ia_ops))
+    (unwind-protect
+         (progn
+           (unless ops-on (ia-switch t))
+           (let ((r (simplifya (as-point-intervals x) nil)))
+             (cond ((and (numeric-interval-p r) (not (equal (cdr r) '($empty))))
+                    (interval-pair r))
+                   ((numberp (from-max r)) (list (from-max r) (from-max r)))
+                   (t nil))))
+      (unless ops-on (ia-switch nil)))))
+
 (defun end-value (x dir)
-"One end typed by the user, for the library: a number, inf / minf, or for %pi
-and %e the double on the outside of their enclosure (DIR down for a low end,
-up for a high end)."
+"One end typed by the user, for the library: a number, inf / minf, or the
+double on the outside of an enclosure (DIR down for a low end, up for a high
+end) for %pi, %e and other real constants such as sqrt(2).  Anything else
+comes back as it is."
   (let ((c (constant-pair x)))
     (if c
         (if (eq dir 'down) (first c) (second c))
-        (from-max x))))
+        (let ((v (from-max x)))
+          (if (or (numberp v) (member v '(inf minf nil))
+                  (not ($constantp x)) (never-real-p x))
+              v
+              (let ((e (constant-enclosure x)))
+                (cond ((null e) v)
+                      ((eq dir 'down) (first e))
+                      (t (second e)))))))))
 
 (defun $setrange (v lo hi)
 "Side effect: the new item stays in the list.
@@ -44,28 +88,8 @@ Returns: '$done"
 ;;; they stay ordinary values; so does ":" on a variable that is local to the
 ;;; block it is in.
 
-(defvar $ia_ops t
-  "If false, Maxima's own operators and functions are used, not the interval
-ones; see the end of this file.")
-
 (defvar *orig-msetq* (get 'msetq 'mfexpr*)
   "Maxima's own special form for \":\", saved once.")
-
-(defun held-interval-p (e)
-  "ia(a, b) kept as typed because an end is not yet a number: the verb $ia."
-  (and (consp e) (consp (car e)) (eq (caar e) '$ia)))
-
-(defun contains-held-p (e)
-  "Does E contain a held ia(a, b) anywhere?  Only ordinary Maxima expressions
-are searched: a rat or taylor form ((mrat ...) ...) holds its parts in pairs
-that are not lists, and cannot contain an ia(a, b), so it is skipped."
-  (cond ((atom e) nil)
-        ((not (consp (car e))) nil)
-        ((held-interval-p e) t)
-        ((eq (caar e) 'mrat) nil)
-        (t (loop for tail on (cdr e)
-                 while (consp tail)
-                 thereis (contains-held-p (car tail))))))
 
 (defun numeric-interval-value-p (v)
   "An interval with numeric ends, or the empty interval."
@@ -77,8 +101,7 @@ that are not lists, and cannot contain an ia(a, b), so it is skipped."
 
 (defun ia-msetq (l)
   "x: value.  A value that is a numeric interval becomes the named range of
-x, and so does one with symbol ends, such as ia(p,q), or an expression that
-contains one, such as ia(p,q)+1: its ends are computed when they are known.  So does x: x+1 when x has a range (the new range is the old one plus 1).
+x.  So does x: x+1 when x has a range (the new range is the old one plus 1).
 Anything else is an ordinary assignment, and removes any range of x, so
 s: x+y stores the expression x+y and keeps its dependency on x and y."
   (let ((var (cadr l)))
@@ -92,7 +115,7 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
                         ($ival val)                      ; x: x+1
                         val)))
           (setf *ranges* (remove var *ranges* :key #'second))
-          (cond ((or (numeric-interval-value-p val) (contains-held-p val))
+          (cond ((numeric-interval-value-p val)
                  (when (boundp var) (meval (list '($remvalue) var)))  ; old value goes
                  (push (list '(mequal simp) var val) *ranges*)
                  val)
@@ -123,14 +146,7 @@ kill(x) the range of x. Then Maxima's own kill runs."
  for evaluation.
  ($substitute EQUATIONS EXPRESSIONS)
  "
-  ($substitute (cons '(mlist simp) (mapcar #'range-now *ranges*)) e))
-
-(defun range-now (r)
-  "The range R, x = value, with any held ia(a, b) in the value evaluated
-again, so that ia(p,q) is ia(1,2) once p: 1 and q: 2."
-  (if (contains-held-p (third r))
-      (list (first r) (second r) (meval (third r)))
-      r))
+  ($substitute (cons '(mlist simp) *ranges*) e))
 
 ;;; Named ranges are applied after Maxima has evaluated and simplified the
 ;;; whole input line.  This replaces one of Maxima's internal functions,
@@ -163,51 +179,11 @@ arithmetic of their own, so a line that calls one is left alone."
            (every #'typed-arithmetic-p (cdr x)))))
 
 (defun toplevel-macsyma-eval (x)
-  "IA's version of the step that evaluates each input line: typed subst calls
-see through named ranges (typed-subst), lists [a,b] may be intervals while
-the line is only arithmetic (*lists-now*), and the named ranges are applied
-to the result ($ival)."
+  "IA's version of the step that evaluates each input line: lists [a,b] may
+be intervals while the line is only arithmetic (*lists-now*), and the named
+ranges are applied to the result ($ival)."
   (let ((*lists-now* (typed-arithmetic-p x)))
-    ($ival (funcall *orig-toplevel* (typed-subst x)))))
-
-;;; subst typed at the prompt sees through named ranges with symbol ends:
-;;; with x: ia(p,q), subst([p=1,q=2], x+1) is ia(2,3).  A named range is
-;;; otherwise put in only at the end of the input line, after subst has run.
-;;; Only subst calls in the typed input are changed (to ia_subst), never
-;;; those inside Maxima's own functions; quoted input is left alone.
-(defun typed-subst (x)
-  (cond ((atom x) x)
-        ((not (consp (car x))) x)
-        ((eq (caar x) 'mquote) x)
-        (t (cons (if (member (caar x) '($subst $substitute))  ; subst is read as $substitute
-                     (cons '$ia_subst (cdar x))
-                     (car x))
-                 (mapcar #'typed-subst (cdr x))))))
-
-(defun subst-names (args)
-  "The names subst(ARGS) replaces: the left sides of its equations, or OLD
-in subst(new, old, expr)."
-  (let ((specs (butlast args)))
-    (if (= (length specs) 2)
-        (list (second specs))
-        (mapcan (lambda (s)
-                  (mapcar #'second
-                          (if (and (consp s) (eq (caar s) 'mlist)) (cdr s) (list s))))
-                specs))))
-
-(defun $ia_subst (&rest args)
-  "subst, after putting in the named ranges with symbol ends that it does not
-itself replace."
-  (let* ((names (subst-names args))
-         (ranges (remove-if (lambda (r) (or (member (second r) names :test #'alike1)
-                                            (not (contains-held-p (third r)))))
-                            *ranges*)))
-    (apply #'$substitute
-           (append (butlast args)
-                   (list (if ranges
-                             ($substitute (cons '(mlist simp) (mapcar #'range-now ranges))
-                                          (car (last args)))
-                             (car (last args))))))))
+    ($ival (funcall *orig-toplevel* x))))
 
 (defun $ia_typed (s)
   "Evaluate the input text S as if typed at the Maxima prompt, so that named
@@ -221,7 +197,8 @@ evaluates without the prompt's hook."
 
 (defun interval-p (x)
 "Interval? t / nil.  x can be any Lisp value, such as a plain list.  A
-numeric interval is the noun %ia; ia(a,b) typed with symbols is $ia."
+numeric interval is the noun %ia; ia(x) with one argument, kept as typed, is
+$ia."
 (and (consp x) (consp (car x)) (member (caar x) '(%ia $ia)) t))
 
 (defun make-interval (a b)
@@ -260,12 +237,13 @@ imaginary part?  A symbol such as p may still become a number."
            (not (eql 0 ($imagpart x))))))
 
 (defun $ia (&rest args)
-"Typed ia(a,b). Numbers, inf/minf and %pi/%e are checked: a reversed or
-impossible pair, or an end that is true or false, gives the empty interval,
-with a message (1788 UndefinedOperation). %pi and %e ends become the double
-just outside them. Anything else, such as ia(a,b) with symbols, is left
-as typed. ia(x) with one argument is kept as typed (ia(empty) is
-the empty interval); no arguments, or more than two, is an error."
+"Typed ia(a,b). The ends must be real numbers, inf or minf, or real
+constants such as %pi, %e or sqrt(2), which become the double just outside
+them. A reversed or impossible pair, or an end that is true or false, gives
+the empty interval, with a message (1788 UndefinedOperation). An end with a
+variable in it, such as ia(a,4), is an error, and so is a constant IA cannot
+enclose. ia(x) with one argument is kept as typed (ia(empty) is the empty
+interval); no arguments, or more than two, is an error."
 (when (or (null args) (cddr args))
   (merror "ia: expected ia(a, b), but got ~M arguments" (length args)))
 (dolist (e args)
@@ -285,19 +263,37 @@ the empty interval); no arguments, or more than two, is an error."
           ((and (end-p lo) (end-p hi))
            (let ((result (interval-from-nums lo hi)))
              (if result (make-interval lo hi) (empty-max))))
-          (t (list '($ia simp) a b)))))))
+          (t (let ((bad (if (end-p lo) b a)))
+               (if ($constantp bad)
+                   (merror "ia: cannot enclose the constant ~M; give that end as a number"
+                           bad)
+                   (merror "ia: the ends must be real numbers, inf, minf or real constants; found ~M"
+                           bad)))))))))
 
-;;; A held ia(a, b), kept as typed because an end was not yet a number, is
-;;; checked again whenever Maxima simplifies it.  subst simplifies but does
-;;; not evaluate, so without this, subst(b=5.0, ia(0, asin(b))) gave an
-;;; interval with the complex end asin(5.0), unchecked (reported by Barton).
-;;; Now the result is what typing it gives: a real interval, the empty
-;;; interval with a message, or the "ends must be real" error.
+;;; A quoted or substituted ia(a, b), such as subst(b=5.0, 'ia(0, asin(b))),
+;;; is checked when Maxima simplifies it, as typing it would be: subst
+;;; simplifies but does not evaluate, and without this the complex end
+;;; asin(5.0) got through unchecked (reported by Barton).
 (defun simp-ia-held (form y z)
   (declare (ignore y))
   (apply #'$ia (mapcar #'(lambda (e) (simpcheck e z)) (cdr form))))
 
 (setf (get '$ia 'operators) 'simp-ia-held)
+
+;;; A quoted 'ia(a, b) is the noun %ia, the form of a checked interval, so
+;;; without a check of its own it would let any ends through.  A %ia whose
+;;; ends are numbers, inf or minf (or ia(empty)) is left as it is; any other
+;;; is checked as ia(a, b) would be: constants enclosed, symbols an error.
+(defun simp-ia-noun (form y z)
+  "Simplifier for the noun %ia: numeric ends stay, others go through ia()."
+  (declare (ignore y))
+  (let ((args (mapcar #'(lambda (e) (simpcheck e z)) (cdr form))))
+    (if (or (equal args '($empty))
+            (and (= (length args) 2) (every #'end-number-p args)))
+        (cons '(%ia simp) args)
+        (apply #'$ia args))))
+
+(setf (get '%ia 'operators) 'simp-ia-noun)
 
 ;;; interval(a, b) is a second name for ia(a, b), with the same checks and the
 ;;; same result (shown as ia(a,b)).  Fateman notes that wxMaxima shows
@@ -477,8 +473,7 @@ and groups with no interval are left as they were."
 - x is the sum ((mplus) ...); z says whether its arguments are already
   simplified; w is only passed on.
 - Numbers and intervals are added as intervals (IEEE 1788, tight); terms
-  that differ only in an interval coefficient are collected; terms holding
-  ia(a,b) with symbol ends are kept apart (hold-held).  A sum with no
+  that differ only in an interval coefficient are collected.  A sum with no
   interval goes to Maxima's simplus.
 - The hook is set below: (setf (get 'mplus 'operators) 'ia-plus)."
 
@@ -489,8 +484,6 @@ and groups with no interval are left as they were."
                  (if z
                      (cdr x)
                      (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))))
-    (when (some #'contains-held-p args)
-      (return-from ia-plus (hold-held 'mplus args w)))
     (if (notany (lambda (a) (or (ia-arg-p a) (ia-term-p a))) args)
         (simplus x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (collect-interval-terms
@@ -506,8 +499,7 @@ and groups with no interval are left as they were."
 "Maxima's simplifier for * (in place of simptimes) while IA is on.
 - x is the product ((mtimes) ...); z says whether its arguments are already
   simplified; w is only passed on.
-- Numbers and intervals are multiplied as intervals (IEEE 1788, tight);
-  factors holding ia(a,b) with symbol ends are kept apart (hold-held).  A
+- Numbers and intervals are multiplied as intervals (IEEE 1788, tight).  A
   product with no interval goes to Maxima's simptimes.
 - The hook is set below: (setf (get 'mtimes 'operators) 'ia-times)."
   (with-bigfloat-ends
@@ -516,36 +508,12 @@ and groups with no interval are left as they were."
                 (if z
                     (cdr x)
                     (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))))
-    (when (some #'contains-held-p args)
-      (return-from ia-times (hold-held 'mtimes args w)))
     (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simptimes x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
           (if (rest terms)
               (simptimes (cons (car x) terms) 1 t)   ; variables left over
               (first terms)))))))                  ; just the interval
-
-;;; Terms (or factors) with a held ia(a, b) in them are kept apart, as typed:
-;;; Maxima would otherwise treat ia(p,q) as a variable, so that
-;;; ia(p,q) - ia(p,q) became 0 and ia(p,q)*ia(p,q) became ia(p,q)^2, which
-;;; is wrong for two separate intervals (reported by Barton).  The other
-;;; terms are combined as usual.  Once the ends are numbers (by subst, or by
-;;; giving them values), the interval arithmetic is done: [1,2] - [1,2] is
-;;; [-1,1].  A named range is one number, so x - x is still 0.
-(defun hold-held (op args w)
-  (let* ((held (remove-if-not #'contains-held-p args))
-         (others (remove-if #'contains-held-p args))
-         (r (cond ((null others) nil)
-                  ((rest others) (simplifya (cons (list op) others) w))
-                  (t (first others))))
-         (unit (if (eq op 'mplus) 0 1)))
-    (if (and (eq op 'mtimes) (eql r 0))
-        0
-        (let ((parts (append (cond ((or (null r) (eql r unit)) nil)
-                                   ((and (consp r) (eq (caar r) op)) (cdr r))
-                                   (t (list r)))
-                             held)))
-          (if (rest parts) (cons (list op 'simp) parts) (first parts))))))
 
 (setf (get 'mplus 'operators) 'ia-plus)
 (setf (get 'mtimes 'operators) 'ia-times)

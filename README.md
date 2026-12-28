@@ -197,6 +197,19 @@ by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
 
+**2026-12-28. No more symbol ends; constant ends are enclosed.** The ends of
+`ia(a,b)` must now be real numbers, `inf`, `minf`, or real constants.
+`ia(a,b)` or `ia(0, x+1)` is an error ("the ends must be real numbers, inf,
+minf or real constants"), so `ia(p,q) - ia(p,q)` can no longer be taken for
+0. This replaces the held intervals of 2026-12-27 (below): named ranges with
+symbol ends, `subst` into a held `ia(a,b)`, and `ia_subst` are gone. A
+constant end such as `sqrt(2)`, `log(3)`, `2^(1/3)` or `asin(1/2)` is enclosed
+by IA's own interval arithmetic, and the double just outside it is used, as
+for `%pi` and `%e`: `ia(0, sqrt(2))` is `ia(0, 1.4142135623730951)`, whose
+upper end is above the square root of 2. A constant IA cannot enclose, such
+as `gamma(1/3)`, is an error that asks for a number. A quoted `'ia(a,b)` is
+checked the same way.
+
 **2026-12-28. Claude's files are commented.** Every function in the
 `.cld.lisp` files (library, Maxima interface and test runners) now has a
 docstring saying what it does; nothing else changed, and all the tests give
@@ -303,9 +316,8 @@ of Maxima's own functions fail (reported by Barton). With this version,
   `interval_sup` to get the ends.
 - `∩` comes after `+ - * / ^`, so `A + B ∩ C` is `(A + B) ∩ C`. `∪` is new.
 - `-inf` is accepted as an end, and means `minf`.
-- Ends must be real numbers, `inf` or `minf`. `ia(%i,2)` is an error, and so is
-  a named function such as `interval_mid` on `ia(p,q)`. With the operators,
-  `ia(p,q)^2` stays as typed, so that `p` and `q` can be given values later.
+- Ends must be real numbers, `inf`, `minf` or real constants (`%pi`, `%e`,
+  `sqrt(2)`, ...), which are enclosed. `ia(%i,2)` and `ia(p,q)` are errors.
 
 ## Files
 
@@ -543,18 +555,10 @@ x - x case, whereby they cancel, as same-objects.
   (`setrange(x,-3,2)$ x*x;` is `ia(0,9)`), because Maxima turns it into
   `x^2` first.
 
-  A named range can have symbol ends, computed once they are known:
-
-      x: ia(p,q)$
-      x - x;                        /* 0 */
-      subst([p=1, q=2], x + 1);     /* ia(2,3) */
-      p: 1$ q: 2$
-      x + 1;                        /* ia(2,3) */
-
-- Separate intervals with symbol ends are held as typed, not cancelled:
-  `ia(p,q) - ia(p,q)` stays as it is (two intervals, not one number), and
-  `subst([p=1,q=2], ia(p,q) - ia(p,q))` is `ia(-1,1)`, as for
-  `ia(1,2) - ia(1,2)`.
+- An end may be a real constant, which IA encloses itself:
+  `ia(0, sqrt(2))` is `ia(0, 1.4142135623730951)`, and `ia(-sqrt(2), 0)` has
+  the double just below the square root as its low end. An end with a
+  variable in it, as in `ia(p,q)`, is an error.
 - `∩` (intersection) as an operator: `ia(1,3) ∩ ia(2,4)` is
   `ia(2,3)`; with symbols, `x ∩ y` stays as typed.
 - `∪` (union) as an operator, the same as `interval_hull`:
@@ -618,10 +622,9 @@ does not edit Maxima's files.
 | `ia-expt-2` (in `intervalA-maxima-2.cld.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `ia(n,n)`, still go to `ia-expt` |
 | `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, `ia-asin`, `ia-acos`, `ia-atan`, `ia-sinh`, `ia-cosh`, `ia-tanh`, `ia-asinh`, `ia-acosh`, `ia-atanh`, `ia-floor`, `ia-ceiling`, `ia-signum`, hooked on `%sin`, `%cos`, ..., `$floor`, `$ceiling`, `%signum` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
 | `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
-| `$ia` | the typed `ia(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
-| `simp-ia-held`, the simplifier of `$ia` | a held `ia(a,b)` (symbol ends) is checked again when it is simplified, as after `subst`, so it becomes an interval once its ends are numbers |
-| `hold-held`, called by `ia-plus` and `ia-times` | terms and factors that contain a held `ia(a,b)` are kept apart, so Maxima does not cancel them as variables |
-| `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` (held ends evaluated again); a typed `subst` becomes `ia_subst`, which puts in the named ranges with symbol ends first |
+| `$ia` | the typed `ia(a,b)` itself: checks numbers, encloses constant ends (`end-value`, `constant-enclosure`), gives the empty interval for a reversed pair, and is an error for an end with a variable in it; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
+| `simp-ia-held` and `simp-ia-noun`, the simplifiers of `$ia` and `%ia` | a quoted `'ia(a,b)` is checked as typing it would be, so its ends cannot get past the checks |
+| `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 | `ia_ops` | the switch: `ia_ops: false$` puts back Maxima's own simplifiers and top-level step |
 
 The last one is the delicate one. Maxima cancels `x - x` before the ranges are
@@ -875,7 +878,7 @@ exponent took 45 seconds).
 5. [x] Fail politely, not with a Lisp error, on odd input: `ia()` and
    `ia(1,2,3)` give a Maxima error message, an end of `true` or `false`
    gives the empty interval with a message, and `ia(nil,nil)` (symbols)
-   stays as typed.
+   is an error (it was kept as typed until 2026-12-28).
 6. [x] Small library additions: `interval-inf`, `-sup`, `-mid`, `-wid`,
    `-member-p` (contains), `-singleton-p`, `-empty-p`, `-entire-p`, in
    `intervalsC.cld.lisp`. (A sum of any number of intervals is

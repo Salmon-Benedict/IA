@@ -19,8 +19,8 @@ it is not published here.  A link will be added once it is posted.
 This file registers IA's intervals, ((%ia simp) lo hi), and turns off IA's
 own versions of + * ^ (ia-plus, ia-times, ia-expt-2), so that Maxima's
 simplus, simptimes and simpexpt do the work and call IA only for the
-arithmetic.  The rest of IA (named ranges, sin, cos, ..., ia(a, b) with
-symbol ends) is unchanged.
+arithmetic.  The rest of IA (named ranges, sin, cos, ..., the checks in
+ia(a, b)) is unchanged.
 
 Use, from the IA folder, in a Maxima built with the hook:
 
@@ -31,11 +31,11 @@ Use, from the IA folder, in a Maxima built with the hook:
 In a Maxima without the hook it says so and changes nothing.
 
 Tried on 2026-12-28 (Maxima built with the hook, SBCL): ia(1,2)^2 is
-ia(1,4), %e^ia(0,1), 2^ia(1,2) and ia(4,9)^(1/2) are right, and 452 of the
-481 tests in tests/rtest_ia.mac pass.  The other 29 are things IA's own hooks
-on + and * do and the core route does not: emptyset, %pi joined into an
-interval, lists as intervals, ia(1,1)*x as x, and intervals with symbol ends
-held apart, as in ia(p,q) - ia(p,q).
+ia(1,4), %e^ia(0,1), 2^ia(1,2) and ia(4,9)^(1/2) are right, and 438 of the
+464 tests in tests/rtest_ia.mac pass (with this file loaded again after the
+test file's kill(all) and reload of IA).  The other 26 are things IA's own
+hooks on + and * do and the core route does not: emptyset, %pi joined into
+an interval, lists as intervals, and ia(1,1)*x as x.
 
 Written by Claude (an AI) for Stewart Breier's interval package.
 |#

@@ -278,9 +278,9 @@ ia(empty)$
 ia(1,3);
 ia(1,3)$
 
-/* typed symbols */
-ia(a,b);
-ia(a,b)$
+/* typed symbols: an error (ends must be numbers or constants) */
+block([r: errcatch(ia(a,b))], is(r = []) and integerp(ssearch("real numbers, inf, minf or real constants", first(error))));
+true$
 
 /* empty + int */
 ia(empty)+ia(1,2);
@@ -608,14 +608,6 @@ sqrt(x)$
 sqrt(4);
 2$
 
-/* symbolic ends */
-sin(ia(a,b));
-sin(ia(a,b))$
-
-/* symbolic ends ^ */
-ia(a,b)^ia(1,2);
-ia(a,b)^ia(1,2)$
-
 /* range then fn */
 (ia_typed("setrange(r,1,4)"), ia_typed("sqrt(r)"));
 ia(1,2)$
@@ -802,10 +794,6 @@ asin(1/2);
 max(3,4);
 4$
 
-/* floor symbolic */
-floor(ia(a,b));
-floor(ia(a,b))$
-
 /* named functions */
 
 /* mid */
@@ -897,10 +885,6 @@ ia(empty)$
 /* empty first * */
 ia(3,1)*ia(1,2)*ia(3,4);
 ia(empty)$
-
-/* symbolic + 1 */
-ia(a,b)+1;
-ia(a,b)+1$
 
 /* ratio + float (encloses) */
 block([r: ia(1/3,1/3)+ia(-0.3333333333333333,-0.3333333333333333)], is(?interval\-p(r) and rationalize(first(r)) <= (1/3 + rationalize(-0.3333333333333333)) and rationalize(second(r)) >= (1/3 + rationalize(-0.3333333333333333))));
@@ -1304,21 +1288,9 @@ block([l: ?read\-from\-string("(%log %sin)")], [?interval\-p(l), ?equal(?from\-m
 (?\*ranges\*: false, 0);
 0$
 
-/* symbols ^2 */
-ia(p,q)^2;
-ia(p,q)^2$
-
-/* symbols ^ia */
-ia(p,q)^ia(2,2);
-ia(p,q)^2$
-
 /* one end ^2 */
 ia(5)^2;
 ia(5)^2$
-
-/* symbols then numbers */
-subst([p=1,q=2], ia(p,q)^2);
-ia(1,4)$
 
 /* interval_mid(ia(p,q)) (error) */
 block([r: errcatch(interval_mid(ia(p,q)))], is(r = []) and integerp(ssearch("real numbers", first(error))));
@@ -1448,13 +1420,6 @@ ia(-2,2)$
 (aa[1]: ia(1,2), aa[1] + 1);
 ia(2,3)$
 
-/* assign symbolic ends: a named range, its ends computed when known */
-ia_typed("(aq: ia(a,b), aq)");
-ia(a,b)$
-
-ia_typed("aq - aq");
-0$
-
 /* kill all ranges */
 (ax: ia(1,3), kill(all), load("IAstart.cld.lisp"), ax + 1);
 ax+1$
@@ -1575,10 +1540,6 @@ true$
 block([v], v: ia(3,1), is(?caar(v) = ?%ia));
 true$
 
-/* verb with symbols */
-block([v], v: ia(a,b), is(?caar(v) = ?%ia));
-false$
-
 /* prints no quote */
 string(string(ia(1,2)+1));
 "\"ia(2,3)\""$
@@ -1618,10 +1579,6 @@ imagpart(ia(1,2));
 /* conjugate */
 conjugate(ia(1,2));
 ia(1,2)$
-
-/* realpart symbols */
-realpart(ia(p,q));
-ia(p,q)$
 
 /* realpart complex */
 realpart(ia(1,2)+%i*ia(3,4));
@@ -1867,28 +1824,24 @@ true$
 block([r: errcatch(disk_add(ia(1,2), 1))], is(r = []) and integerp(ssearch("is not a disk", first(error))));
 true$
 
-/* A held ia(a, b) is checked again after subst, which simplifies but does
-   not evaluate (Barton): a complex end is the same error as typed */
+/* Barton's subst(b=5.0, ia(0, asin(b))): ia(0, asin(b)) is already an
+   error, before subst */
 block([r: errcatch(subst(b=5.0, ia(0, asin(b))))], is(r = []) and integerp(ssearch("real numbers", first(error))));
 true$
 
-block([r: errcatch(subst(b=%i, ia(0, b)))], is(r = []));
+/* A quoted 'ia(a, b) (the noun %ia) is checked too: symbol ends are an
+   error, constants are enclosed */
+block([r: errcatch(subst(b=5.0, 'ia(0, asin(b))))], is(r = []) and integerp(ssearch("real numbers", first(error))));
 true$
 
-is(subst(b=0.5, ia(0, b)) = ia(0, 0.5));
+block([r: errcatch('ia(a, b))], is(r = []) and integerp(ssearch("real numbers", first(error))));
 true$
 
-interval_mid(subst(b=1/2, ia(0, b)));
-1/4$
+'ia(0, sqrt(2));
+ia(0, 1.4142135623730951)$
 
-subst(b=3, ia(b, 1));
-ia(empty)$
-
-subst(a=1, ia(a, b));
-ia(1, b)$
-
-subst([a=1, b=2], ia(a, b));
-ia(1, 2)$
+is('ia(1,2) = ia(1,2));
+true$
 
 /* ia_ops: false gives back Maxima's own operators and functions */
 (ia_ops: false, 0);
@@ -1918,58 +1871,14 @@ true$
 [ia(1,2) + ia(3,4), sqrt(ia(4,9))];
 [ia(4,6), ia(2,3)]$
 
-/* Separate intervals with symbol ends are held, not cancelled as if they
-   were variables (Barton): ia(p,q) - ia(p,q) is not 0 */
-ia(p,q) - ia(p,q);
-ia(p,q) - ia(p,q)$
+/* An interval with symbol ends is an error, so ia(p,q) - ia(p,q) cannot be
+   mistaken for 0 (Barton) */
+block([r: errcatch(ia(p,q) - ia(p,q))], is(r = []) and integerp(ssearch("real numbers, inf, minf or real constants", first(error))));
+true$
 
-ia(p,q) / ia(p,q);
-ia(p,q) / ia(p,q)$
-
-is(ia(p,q) * ia(p,q) = ia(p,q)^2);
-false$
-
-ia(p,q) + 1 + 2 + a - a;
-ia(p,q) + 3$
-
-0*ia(p,q);
+/* A named range is one number: x - x is 0 */
+ia_typed("(xs: ia(1,2), xs - xs)");
 0$
-
-subst([p=1, q=2], ia(p,q) - ia(p,q));
-ia(-1,1)$
-
-subst([p=-1, q=2], ia(p,q) * ia(p,q));
-ia(-2,4)$
-
-/* A named range with symbol ends is one number: xs - xs is 0 */
-ia_typed("(xs: ia(ps,qs), ys: -ia(ps,qs), xs + ys)");
-ia(ps,qs) - ia(ps,qs)$
-
-ia_typed("xs - xs");
-0$
-
-ia_typed("xs + 1");
-ia(ps,qs) + 1$
-
-/* subst sees through the named range */
-ia_typed("subst([ps=1, qs=2], xs + 1)");
-ia(2,3)$
-
-ia_typed("subst([ps=-1, qs=2], xs*xs)");
-ia(0,4)$
-
-ia_typed("subst([ps=1, qs=2], xs - xs)");
-0$
-
-ia_typed("subst(xs=5, xs + 1)");
-6$
-
-/* ends given values later */
-ia_typed("(ps: 1, qs: 2, xs + 1)");
-ia(2,3)$
-
-(kill(ps, qs), ia_typed("xs"));
-ia(ps,qs)$
 
 /* interval(a, b) is a second name for ia(a, b) */
 interval(1,2) + ia(3,4);
@@ -1984,13 +1893,44 @@ ia(empty)$
 block([r: errcatch(interval(0,%i))], is(r = []));
 true$
 
-interval(p,q) - interval(p,q);
-ia(p,q) - ia(p,q)$
-
-subst(p=1, interval(0,p));
-ia(0,1)$
+block([r: errcatch(interval(p,q))], is(r = []) and integerp(ssearch("real numbers, inf, minf or real constants", first(error))));
+true$
 
 ia_typed("(xi: interval(1,3), xi - xi)");
+0$
+
+/* Real constants as ends are enclosed by IA itself: the outer double */
+ia(0, sqrt(2));
+ia(0, 1.4142135623730951)$
+
+is(rationalize(1.4142135623730951)^2 > 2);
+true$
+
+ia(-sqrt(2), 0);
+ia(-1.4142135623730951, 0)$
+
+is(rationalize(1.4142135623730951)^2 > 2 and rationalize(1.4142135623730949)^2 < 2);
+true$
+
+ia(0, log(3));
+ia(0, 1.0986122886681098)$
+
+ia(1/2, 2^(1/3));
+ia(1/2, 1.2599210498948732)$
+
+(ia_typed("setrange(rs, 0, sqrt(2))"), ia_typed("rs"));
+ia(0, 1.4142135623730951)$
+
+block([r: errcatch(ia(0, gamma(1/3)))], is(r = []) and integerp(ssearch("cannot enclose", first(error))));
+true$
+
+block([r: errcatch(ia(0, x+1))], is(r = []) and integerp(ssearch("real numbers, inf, minf or real constants", first(error))));
+true$
+
+(ia_ops: false, ia(0, sqrt(2)));
+ia(0, 1.4142135623730951)$
+
+(ia_ops: true, 0);
 0$
 
 /* rat and taylor forms are left to Maxima (they are not lists inside) */

@@ -27,8 +27,8 @@ The numerical work is in intervalsC.cld.lisp.
 ;;; Helpers
 
 (defun numeric-interval-p (x)
-"An interval whose ends are all numbers, inf or minf, or the empty interval.
-Intervals with symbols in them, such as ia(a,b), are left alone."
+"An interval whose ends are all numbers, inf or minf, or the empty interval
+(not ia(x) with one argument, kept as typed)."
   (and (interval-p x)
        (or (equal (cdr x) '($empty))
            (and (= (length (cdr x)) 2) (every #'end-number-p (cdr x))))))
@@ -61,9 +61,9 @@ returns nil."
 (defmacro def-ia-function (name op fn)
   "Hook the one-argument Maxima function OP (such as %sin) so that OP of a
 numeric interval is computed by the library function FN, which takes the
-ends (lo hi). OP of ia(a,b) with symbol ends stays as typed; anything else
-goes to OP's original simplifier, which is saved first. NAME is the new
-simplifier; it is recorded in *ia-hooked-functions* for ia_ops."
+ends (lo hi). Anything else goes to OP's original simplifier, which is saved
+first. NAME is the new simplifier; it is recorded in *ia-hooked-functions*
+for ia_ops."
   `(progn
      (unless (get ',op 'ia-original-operators)
        (setf (get ',op 'ia-original-operators) (get ',op 'operators)))
@@ -77,9 +77,6 @@ simplifier; it is recorded in *ia-hooked-functions* for ia_ops."
               (arg (first args)))
          (cond ((and args (null (rest args)) (numeric-interval-p arg))
                 (apply-interval-fn #',fn arg))
-               ;; ia(a,b) with symbols: leave it as typed
-               ((and args (null (rest args)) (interval-p arg))
-                (list '(,op simp) arg))
                (t (funcall (get ',op 'ia-original-operators) x w z))))))
      (setf (get ',op 'operators) ',name)))
 
