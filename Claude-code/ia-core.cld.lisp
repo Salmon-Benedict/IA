@@ -59,11 +59,12 @@ Maxima, so that Maxima then simplifies the power as usual."
     (let ((*ia-core-in-expt* t))
       (ia-expt-2 (list '(mexpt) base power) 1 t))))
 
+;;; Called by name: a Maxima without the hook has no register-number-like.
 (defun ia-core-register (on)
   (if on
-      (register-number-like '%ia :add 'ia-core-add :times 'ia-core-times
-                                 :expt 'ia-core-expt)
-      (register-number-like '%ia)))
+      (funcall 'register-number-like '%ia :add 'ia-core-add
+               :times 'ia-core-times :expt 'ia-core-expt)
+      (funcall 'register-number-like '%ia)))
 
 (cond
   ((not (fboundp 'register-number-like))
