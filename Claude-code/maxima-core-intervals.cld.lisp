@@ -1,11 +1,14 @@
 #|
-maxima-core-intervals.cld.lisp: OPTIONAL.  A prototype of the change to
+maxima-core-intervals.cld.lisp: OPTIONAL.  Prototype 1 of the change to
 Maxima's core that R. Fateman suggested (email of 2026-12-27): make
 intervals "number-like", so that Maxima's own simplifier adds and multiplies
 them, instead of IA's hooks on + and * (ia-plus, ia-times).
 
 Not loaded by IAstart.cld.lisp or by any other file.  Not part of IA's normal
 use; an experiment, to see what a core change would involve.
+
+Superseded by prototype 2, ia-core.cld.lisp, which leaves mnump alone: this
+file's result for ia(1,2)^2 (below) is why.
 
 The idea, in Fateman's words: Maxima's test for a number-like object is
 mnump (src/mutils.lisp):
