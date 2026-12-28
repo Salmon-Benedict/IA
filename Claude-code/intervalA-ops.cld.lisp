@@ -138,7 +138,7 @@ again, so that ia(p,q) is ia(1,2) once p: 1 and q: 2."
 
 (defparameter *list-arithmetic-ops*
   '(mplus mtimes mminus mquotient mexpt mlist msetq mparen mprogn
-    |$∩| |$∪| $ia %ia $print $string $float $bfloat
+    |$∩| |$∪| $ia %ia $interval $print $string $float $bfloat
     $sqrt %sqrt $exp %exp $abs mabs $log %log $sin %sin $cos %cos $tan %tan
     $max $min)
   "The operators and functions that typed interval arithmetic may contain.")
@@ -287,6 +287,19 @@ the empty interval); no arguments, or more than two, is an error."
   (apply #'$ia (mapcar #'(lambda (e) (simpcheck e z)) (cdr form))))
 
 (setf (get '$ia 'operators) 'simp-ia-held)
+
+;;; interval(a, b) is a second name for ia(a, b), with the same checks and the
+;;; same result (shown as ia(a,b)).  Fateman notes that wxMaxima shows
+;;; interval(1,2) as [1 ... 2]; see the README.
+(defun $interval (&rest args)
+  "interval(a, b): the same as ia(a, b)."
+  (apply #'$ia args))
+
+(defun simp-interval-name (form y z)
+  "A quoted or substituted interval(a, b) becomes ia(a, b) when simplified."
+  (simp-ia-held form y z))
+
+(setf (get '$interval 'operators) 'simp-interval-name)
 
 (defun interval-pair (x)
 (cond ((interval-p x)

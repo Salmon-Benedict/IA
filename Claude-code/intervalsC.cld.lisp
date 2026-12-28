@@ -1581,6 +1581,7 @@ up with float ends).  Unbounded -> inf; empty -> nan."
 
 (defun interval-precedes-p (a b c d)
   "Every x in X is <= every y in Y: b <= c (true if either is empty)."
+  (declare (ignore d))
   (or (null a) (null c) (x<= b c)))
 
 (defun strict<= (x y inf)
@@ -1599,6 +1600,8 @@ up with float ends).  Unbounded -> inf; empty -> nan."
         (t (and (strict<= a c 'minf) (strict<= b d 'inf)))))
 
 (defun interval-strict-precedes-p (a b c d)
+  "Every x in X is < every y in Y: b < c (true if either is empty)."
+  (declare (ignore d))
   (or (null a) (null c) (x< b c)))
 
 (defun interval-disjoint-p (a b c d)

@@ -184,7 +184,8 @@ returns nil."
     (i (interval-pair (as-interval x)))
     ((n k) (list (from-max x)))))
 
-(defun check-arg (name x kind)
+;;; Named ia-check-arg: Maxima has its own macro check-arg (clmacs.lisp).
+(defun ia-check-arg (name x kind)
   "Error unless X suits KIND: i an interval, a number or a constant, n a real
 number, k an integer."
   (ecase kind
@@ -215,7 +216,7 @@ list), v (value) or vv (two values, as a list)."
   (let ((vars (loop for nil in kinds collect (gensym))))
     `(defun ,mname ,vars
        ,@(loop for v in vars for k in kinds
-               collect `(check-arg ',mname ,v ',k))
+               collect `(ia-check-arg ',mname ,v ',k))
        (with-bigfloat-ends
          (let ((r (apply #',fn (append ,@(loop for v in vars for k in kinds
                                                collect `(ia-arg ,v ',k))))))
@@ -282,9 +283,9 @@ list), v (value) or vv (two values, as a list)."
 
 (defun $interval_pown_rev (c n &optional (x (list '(%ia simp) '$minf '$inf)))
   "x in X with x^n in C, called as interval_pown_rev(C, n) or (C, n, X)."
-  (check-arg '$interval_pown_rev c 'i)
-  (check-arg '$interval_pown_rev n 'k)
-  (check-arg '$interval_pown_rev x 'i)
+  (ia-check-arg '$interval_pown_rev c 'i)
+  (ia-check-arg '$interval_pown_rev n 'k)
+  (ia-check-arg '$interval_pown_rev x 'i)
   (with-bigfloat-ends
     (let* ((cp (interval-pair c)) (xp (interval-pair x))
            (r (interval-pown-rev (first cp) (second cp) n (first xp) (second xp))))
@@ -304,7 +305,7 @@ message."
   "Decimal text for the interval X that, read back by interval_from_text,
 contains X: interval_to_text(X), (X, digits), or (X, digits, uncertain) for
 the form m?r."
-  (check-arg '$interval_to_text x 'i)
+  (ia-check-arg '$interval_to_text x 'i)
   (with-bigfloat-ends
     (let ((p (interval-pair x)))
       (interval-to-text (first p) (second p) :digits digits
@@ -312,7 +313,7 @@ the form m?r."
 
 (defun $interval_to_exact (x)
   "Text that interval_from_exact reads back as exactly X."
-  (check-arg '$interval_to_exact x 'i)
+  (ia-check-arg '$interval_to_exact x 'i)
   (with-bigfloat-ends
     (let ((p (interval-pair x)))
       (interval-to-exact (first p) (second p)))))
@@ -325,7 +326,7 @@ the form m?r."
 
 (defun $interval_encode (x)
   "The 16 interchange octets of X (IEEE 754 binary64 low end, then high end)."
-  (check-arg '$interval_encode x 'i)
+  (ia-check-arg '$interval_encode x 'i)
   (with-bigfloat-ends
     (let ((p (interval-pair x)))
       (cons '(mlist) (interval-encode (first p) (second p))))))

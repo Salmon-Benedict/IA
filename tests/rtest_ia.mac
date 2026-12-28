@@ -1971,6 +1971,28 @@ ia(2,3)$
 (kill(ps, qs), ia_typed("xs"));
 ia(ps,qs)$
 
+/* interval(a, b) is a second name for ia(a, b) */
+interval(1,2) + ia(3,4);
+ia(4,6)$
+
+is(interval(1,2) = ia(1,2));
+true$
+
+interval(3,1);
+ia(empty)$
+
+block([r: errcatch(interval(0,%i))], is(r = []));
+true$
+
+interval(p,q) - interval(p,q);
+ia(p,q) - ia(p,q)$
+
+subst(p=1, interval(0,p));
+ia(0,1)$
+
+ia_typed("(xi: interval(1,3), xi - xi)");
+0$
+
 /* forget named ranges */
 (?\*ranges\*: false, 0);
 0$

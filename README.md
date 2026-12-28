@@ -73,7 +73,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
-A good run ends with `471/471 tests passed`.
+A good run ends with `478/478 tests passed`.
 
 ### Optional tests (extra downloads)
 
@@ -196,6 +196,13 @@ The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
+
+**2026-12-27. `interval(a,b)` is a second name for `ia(a,b)`**, with the
+same checks and results (shown as `ia(a,b)`). R. Fateman notes that wxMaxima
+shows `interval(1,2)` as `[1 ... 2]`; showing intervals that way is on the
+to-do list. Also: Claude's function `check-arg` was renamed `ia-check-arg`,
+because Maxima has a macro of that name (reported by Barton), and loading
+gives no compiler warnings now.
 
 **2026-12-27. Files moved into folders.** Stewart Breier's `.lsp` files are
 now in `SJB-code/`, Claude's `.cld.lisp` files in `Claude-code/`, and the tests
@@ -453,7 +460,7 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script tests/itl-tests.cld.lisp /path/to/ITF1788/
 
-- 471 checks for the Maxima operators, functions, named intervals, complex
+- 478 checks for the Maxima operators, functions, named intervals, complex
   rectangles and disks, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
 
       maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
@@ -875,6 +882,10 @@ exponent took 45 seconds).
     rounded up (`abs-up`, the upper end of `interval-sqrt`) instead of `abs`
     (done 2026-12-25). Still open: centers with float parts (see the known
     problem in `imagine-tests.cld.lisp`).
+
+11. [ ] Show intervals as `[1 ... 2]`, as wxMaxima shows `interval(1,2)`
+    (R. Fateman, 2026-12-27). `interval(a,b)` already works as a second name
+    for `ia(a,b)`; the results still print as `ia(a,b)`.
 
 ### Done
 

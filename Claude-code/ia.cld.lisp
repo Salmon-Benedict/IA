@@ -32,6 +32,9 @@ type is implementation-specific, so it is looked up by name."
 (unless *ia-loaded*
   (setf *ia-loaded* t)
   (let ((here *load-truename*))
-    (handler-bind ((warning #'ia-muffle-redefinition))
-      (load (merge-pathnames "intervalsC.cld.lisp" here))
-      (load (merge-pathnames "../SJB-code/intervals.lsp" here)))))
+    ;; One compilation unit: a function used before it is defined further on
+    ;; is reported only if it is still undefined at the end.
+    (with-compilation-unit ()
+      (handler-bind ((warning #'ia-muffle-redefinition))
+        (load (merge-pathnames "intervalsC.cld.lisp" here))
+        (load (merge-pathnames "../SJB-code/intervals.lsp" here))))))
