@@ -52,6 +52,16 @@ ones; see the end of this file.")
 (defvar *orig-msetq* (get 'msetq 'mfexpr*)
   "Maxima's own special form for \":\", saved once.")
 
+(defun held-interval-p (e)
+  "ia(a, b) kept as typed because an end is not yet a number: the verb $ia."
+  (and (consp e) (consp (car e)) (eq (caar e) '$ia)))
+
+(defun contains-held-p (e)
+  "Does E contain a held ia(a, b) anywhere?"
+  (cond ((atom e) nil)
+        ((held-interval-p e) t)
+        (t (some #'contains-held-p (cdr e)))))
+
 (defun numeric-interval-value-p (v)
   "An interval with numeric ends, or the empty interval."
   (and (interval-p v)
@@ -62,7 +72,8 @@ ones; see the end of this file.")
 
 (defun ia-msetq (l)
   "x: value.  A value that is a numeric interval becomes the named range of
-x.  So does x: x+1 when x has a range (the new range is the old one plus 1).
+x, and so does one with symbol ends, such as ia(p,q), or an expression that
+contains one, such as ia(p,q)+1: its ends are computed when they are known.  So does x: x+1 when x has a range (the new range is the old one plus 1).
 Anything else is an ordinary assignment, and removes any range of x, so
 s: x+y stores the expression x+y and keeps its dependency on x and y."
   (let ((var (cadr l)))
@@ -76,7 +87,7 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
                         ($ival val)                      ; x: x+1
                         val)))
           (setf *ranges* (remove var *ranges* :key #'second))
-          (cond ((numeric-interval-value-p val)
+          (cond ((or (numeric-interval-value-p val) (contains-held-p val))
                  (when (boundp var) (meval (list '($remvalue) var)))  ; old value goes
                  (push (list '(mequal simp) var val) *ranges*)
                  val)
@@ -105,7 +116,14 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
  for evaluation.
  ($substitute EQUATIONS EXPRESSIONS)
  "
-  ($substitute  (cons '(mlist simp) *ranges*) e))
+  ($substitute (cons '(mlist simp) (mapcar #'range-now *ranges*)) e))
+
+(defun range-now (r)
+  "The range R, x = value, with any held ia(a, b) in the value evaluated
+again, so that ia(p,q) is ia(1,2) once p: 1 and q: 2."
+  (if (contains-held-p (third r))
+      (list (first r) (second r) (meval (third r)))
+      r))
 
 " Apply the named ranges after Maxima has simplified the whole input.
  calling one of Maxima's internal functions!"
@@ -139,7 +157,46 @@ arithmetic of their own, so a line that calls one is left alone."
 
 (defun toplevel-macsyma-eval (x)
   (let ((*lists-now* (typed-arithmetic-p x)))
-    ($ival (funcall *orig-toplevel* x))))
+    ($ival (funcall *orig-toplevel* (typed-subst x)))))
+
+;;; subst typed at the prompt sees through named ranges with symbol ends:
+;;; with x: ia(p,q), subst([p=1,q=2], x+1) is ia(2,3).  A named range is
+;;; otherwise put in only at the end of the input line, after subst has run.
+;;; Only subst calls in the typed input are changed (to ia_subst), never
+;;; those inside Maxima's own functions; quoted input is left alone.
+(defun typed-subst (x)
+  (cond ((atom x) x)
+        ((not (consp (car x))) x)
+        ((eq (caar x) 'mquote) x)
+        (t (cons (if (member (caar x) '($subst $substitute))  ; subst is read as $substitute
+                     (cons '$ia_subst (cdar x))
+                     (car x))
+                 (mapcar #'typed-subst (cdr x))))))
+
+(defun subst-names (args)
+  "The names subst(ARGS) replaces: the left sides of its equations, or OLD
+in subst(new, old, expr)."
+  (let ((specs (butlast args)))
+    (if (= (length specs) 2)
+        (list (second specs))
+        (mapcan (lambda (s)
+                  (mapcar #'second
+                          (if (and (consp s) (eq (caar s) 'mlist)) (cdr s) (list s))))
+                specs))))
+
+(defun $ia_subst (&rest args)
+  "subst, after putting in the named ranges with symbol ends that it does not
+itself replace."
+  (let* ((names (subst-names args))
+         (ranges (remove-if (lambda (r) (or (member (second r) names :test #'alike1)
+                                            (not (contains-held-p (third r)))))
+                            *ranges*)))
+    (apply #'$substitute
+           (append (butlast args)
+                   (list (if ranges
+                             ($substitute (cons '(mlist simp) (mapcar #'range-now ranges))
+                                          (car (last args)))
+                             (car (last args))))))))
 
 (defun $ia_typed (s)
   "Evaluate the input text S as if typed at the Maxima prompt, so that named
@@ -404,6 +461,8 @@ Pure Claude
                  (if z
                      (cdr x)
                      (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))))
+    (when (some #'contains-held-p args)
+      (return-from ia-plus (hold-held 'mplus args w)))
     (if (notany (lambda (a) (or (ia-arg-p a) (ia-term-p a))) args)
         (simplus x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (collect-interval-terms
@@ -429,12 +488,36 @@ Pure Claude
                 (if z
                     (cdr x)
                     (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))))
+    (when (some #'contains-held-p args)
+      (return-from ia-times (hold-held 'mtimes args w)))
     (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simptimes x w z)                    ; no intervals: ordinary Maxima
         (let ((terms (opera (cons (car x) args))))
           (if (rest terms)
               (simptimes (cons (car x) terms) 1 t)   ; variables left over
               (first terms)))))))                  ; just the interval
+
+;;; Terms (or factors) with a held ia(a, b) in them are kept apart, as typed:
+;;; Maxima would otherwise treat ia(p,q) as a variable, so that
+;;; ia(p,q) - ia(p,q) became 0 and ia(p,q)*ia(p,q) became ia(p,q)^2, which
+;;; is wrong for two separate intervals (reported by Barton).  The other
+;;; terms are combined as usual.  Once the ends are numbers (by subst, or by
+;;; giving them values), the interval arithmetic is done: [1,2] - [1,2] is
+;;; [-1,1].  A named range is one number, so x - x is still 0.
+(defun hold-held (op args w)
+  (let* ((held (remove-if-not #'contains-held-p args))
+         (others (remove-if #'contains-held-p args))
+         (r (cond ((null others) nil)
+                  ((rest others) (simplifya (cons (list op) others) w))
+                  (t (first others))))
+         (unit (if (eq op 'mplus) 0 1)))
+    (if (and (eq op 'mtimes) (eql r 0))
+        0
+        (let ((parts (append (cond ((or (null r) (eql r unit)) nil)
+                                   ((and (consp r) (eq (caar r) op)) (cdr r))
+                                   (t (list r)))
+                             held)))
+          (if (rest parts) (cons (list op 'simp) parts) (first parts))))))
 
 (setf (get 'mplus 'operators) 'ia-plus)
 (setf (get 'mtimes 'operators) 'ia-times)

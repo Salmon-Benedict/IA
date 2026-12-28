@@ -10,17 +10,26 @@ See the [Examples](#examples).
 
 ## Test Suite
 
+### Start IA: `IAstart.cld.lisp`
+
+`IAstart.cld.lisp` is the start file: it loads everything IA needs in Maxima.
+Start Maxima in the IA folder and type:
+
+    load("IAstart.cld.lisp")$
+
+From another folder, give the full path:
+
+    load("/path/to/IA/IAstart.cld.lisp")$
+
 ### Try it out in Maxima
 
-Start Maxima, load the bridge (give the full path if you are not in the
-project folder), and try a sum:
+After loading, try a sum:
 
-    load("intervalA-ops.cld.lisp")$
     ia(1,2) + ia(3,4);           /* ia(4,6) */
 
-Or, in one line from the project folder:
+Or, in one line from the IA folder:
 
-    maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ ia(1,2) + ia(3,4);'
+    maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ ia(1,2) + ia(3,4);'
 
 ### Running the tests
 
@@ -64,7 +73,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
 
-A good run ends with `454/454 tests passed`.
+A good run ends with `471/471 tests passed`.
 
 ### Optional tests (extra downloads)
 
@@ -107,9 +116,9 @@ each suite checks.
 
 ### In Maxima
 
-Load the bridge once; it loads everything else:
+Load IA once (see "Start IA" above):
 
-    load("intervalA-ops.cld.lisp")$
+    load("IAstart.cld.lisp")$
 
 Arithmetic on intervals. Exact numbers stay exact:
 
@@ -190,8 +199,18 @@ by Claude as scaffolding; they will be replaced by written code.
 
 **2026-12-27. The switch `ia_ops`.** `ia_ops: false$` gives back Maxima's own
 operators and functions, as if this package were not loaded; `ia_ops: true$`
-turns the interval versions on again (see "Use"). Also, `subst` into a held
-`ia(a, b)` now checks the new ends, as typing does (reported by Barton).
+turns the interval versions on again (see "Use"). With the switch off,
+Maxima's own test suite gives the same results as without this package
+(15,551 tests, the same 1 failure). Also, `subst` into a held `ia(a, b)` now
+checks the new ends, as typing does (reported by Barton).
+
+**2026-12-27. Intervals with symbol ends (reported by Barton).** Two separate
+intervals such as `ia(p,q) - ia(p,q)` are no longer cancelled to 0 as if they
+were variables: they are held as typed, and computed once the ends are
+numbers (`subst([p=1,q=2], ia(p,q) - ia(p,q))` is `ia(-1,1)`). A named range
+can now have symbol ends: after `x: ia(p,q)`, `x - x` is 0, as for
+`x: ia(1,2)`, and `x + 1` becomes `ia(2,3)` once `p: 1` and `q: 2`, or in
+`subst([p=1,q=2], x + 1)`.
 
 **2026-12-24. Stewart Breier's code replaces Claude's, function by function.**
 Everything now loads IA through `ia.cld.lisp`, which loads Claude's
@@ -261,6 +280,7 @@ of Maxima's own functions fail (reported by Barton). With this version,
 ## Files
 
 - `ia.cld.lisp`: loads IA: `intervalsC.cld.lisp`, then `intervals.lsp`, whose functions replace the scaffolding's of the same name. Everything else loads it.
+- `IAstart.cld.lisp`: the start file: `load("IAstart.cld.lisp")$` in Maxima loads everything IA needs
 - `ia-report.cld.lisp`: lists which functions are Stewart Breier's and which are still scaffolding (`sbcl --script ia-report.cld.lisp`)
 - `intervals.lsp`, `lisp-h.lsp`: Stewart Breier's core library (developed with SBCL), loaded after the scaffolding, so its functions are the ones in use. Since 2026-12-24 its operations (defined with `def-interval-op`) turn their inputs into exact rationals, compute exactly, and round the answer outward once to the type that came in: exact in, exact out; singles or doubles in, doubles out (`type-rank`, `typein`, `exact`, `round-up`, `round-down`, and `incfloat`/`decfloat` in `lisp-h.lsp`). Answers that go through `log` and `exp` (`X^Y` with a non-integer exponent) are doubles even for exact inputs. Operations take their intervals as ends, `(interval-add 1 2 3 4)`, or as lists, `(interval-add '(1 2) '(3 4))` (`flatten-intervals`). `interval-sqrt` is his too (2026-12-25): the low end rounded down and the high end rounded up (`sqrt-low`, `sqrt-high`), exact roots of perfect squares (`perfect-square-p`, `exact-root-new`), and the negative part of an interval ignored, as IEEE 1788 says. Bigfloats are still to do.
 - `intervalsC.cld.lisp`: Claude's library, now the scaffolding. Its section 0 is the core library from `intervals.lsp` and `lisp-h.lsp`, migrated and corrected on 2026-12-18; the rest is the IEEE 1788 functions, with the tightest double results (see "IEEE 1788 functions" below).
@@ -286,10 +306,11 @@ anywhere; give the path to the file if you are not in the project folder.
 
     sbcl --noinform --non-interactive --load IA-tests.cld.lisp
 
-In Maxima, load `intervalA-ops.cld.lisp`; it loads the other Maxima files. Then
-the operators, the functions and the named functions all work:
+In Maxima, load `IAstart.cld.lisp`, which loads `intervalA-ops.cld.lisp` and,
+through it, the other Maxima files. Then the operators, the functions and the
+named functions all work:
 
-    load("./intervalA-ops.cld.lisp")$
+    load("IAstart.cld.lisp")$
     ia(1,2) - ia(1,2);             /* ia(-1,1) */
     interval_sub([1,2], [1,2]);    /* ia(-1,1) */
 
@@ -413,7 +434,7 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script itl-tests.cld.lisp /path/to/ITF1788/
 
-- 454 checks for the Maxima operators, functions, named intervals, complex
+- 471 checks for the Maxima operators, functions, named intervals, complex
   rectangles and disks, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
 
       maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
@@ -479,6 +500,19 @@ x - x case, whereby they cancel, as same-objects.
   `ia(-2,2)`. A named range is not listed in `values`. With a range set, `x*x` gives the tight square
   (`setrange(x,-3,2)$ x*x;` is `ia(0,9)`), because Maxima turns it into
   `x^2` first.
+
+  A named range can have symbol ends, computed once they are known:
+
+      x: ia(p,q)$
+      x - x;                        /* 0 */
+      subst([p=1, q=2], x + 1);     /* ia(2,3) */
+      p: 1$ q: 2$
+      x + 1;                        /* ia(2,3) */
+
+- Separate intervals with symbol ends are held as typed, not cancelled:
+  `ia(p,q) - ia(p,q)` stays as it is (two intervals, not one number), and
+  `subst([p=1,q=2], ia(p,q) - ia(p,q))` is `ia(-1,1)`, as for
+  `ia(1,2) - ia(1,2)`.
 - `∩` (intersection) as an operator: `ia(1,3) ∩ ia(2,4)` is
   `ia(2,3)`; with symbols, `x ∩ y` stays as typed.
 - `∪` (union) as an operator, the same as `interval_hull`:
@@ -543,7 +577,10 @@ does not edit Maxima's files.
 | `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, `ia-asin`, `ia-acos`, `ia-atan`, `ia-sinh`, `ia-cosh`, `ia-tanh`, `ia-asinh`, `ia-acosh`, `ia-atanh`, `ia-floor`, `ia-ceiling`, `ia-signum`, hooked on `%sin`, `%cos`, ..., `$floor`, `$ceiling`, `%signum` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
 | `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
 | `$ia` | the typed `ia(a,b)` itself: checks numbers, and gives the empty interval for a reversed pair; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
-| `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
+| `simp-ia-held`, the simplifier of `$ia` | a held `ia(a,b)` (symbol ends) is checked again when it is simplified, as after `subst`, so it becomes an interval once its ends are numbers |
+| `hold-held`, called by `ia-plus` and `ia-times` | terms and factors that contain a held `ia(a,b)` are kept apart, so Maxima does not cancel them as variables |
+| `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` (held ends evaluated again); a typed `subst` becomes `ia_subst`, which puts in the named ranges with symbol ends first |
+| `ia_ops` | the switch: `ia_ops: false$` puts back Maxima's own simplifiers and top-level step |
 
 The last one is the delicate one. Maxima cancels `x - x` before the ranges are
 applied, which is why the substitution has to come last. The original function

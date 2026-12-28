@@ -1447,9 +1447,12 @@ ia(-2,2)$
 (aa[1]: ia(1,2), aa[1] + 1);
 ia(2,3)$
 
-/* assign symbolic ends */
-(aq: ia(a,b), aq);
+/* assign symbolic ends: a named range, its ends computed when known */
+ia_typed("(aq: ia(a,b), aq)");
 ia(a,b)$
+
+ia_typed("aq - aq");
+0$
 
 /* kill all ranges */
 (ax: ia(1,3), kill(all), load("intervalA-ops.cld.lisp"), ax + 1);
@@ -1913,6 +1916,59 @@ true$
 
 [ia(1,2) + ia(3,4), sqrt(ia(4,9))];
 [ia(4,6), ia(2,3)]$
+
+/* Separate intervals with symbol ends are held, not cancelled as if they
+   were variables (Barton): ia(p,q) - ia(p,q) is not 0 */
+ia(p,q) - ia(p,q);
+ia(p,q) - ia(p,q)$
+
+ia(p,q) / ia(p,q);
+ia(p,q) / ia(p,q)$
+
+is(ia(p,q) * ia(p,q) = ia(p,q)^2);
+false$
+
+ia(p,q) + 1 + 2 + a - a;
+ia(p,q) + 3$
+
+0*ia(p,q);
+0$
+
+subst([p=1, q=2], ia(p,q) - ia(p,q));
+ia(-1,1)$
+
+subst([p=-1, q=2], ia(p,q) * ia(p,q));
+ia(-2,4)$
+
+/* A named range with symbol ends is one number: xs - xs is 0 */
+ia_typed("(xs: ia(ps,qs), ys: -ia(ps,qs), xs + ys)");
+ia(ps,qs) - ia(ps,qs)$
+
+ia_typed("xs - xs");
+0$
+
+ia_typed("xs + 1");
+ia(ps,qs) + 1$
+
+/* subst sees through the named range */
+ia_typed("subst([ps=1, qs=2], xs + 1)");
+ia(2,3)$
+
+ia_typed("subst([ps=-1, qs=2], xs*xs)");
+ia(0,4)$
+
+ia_typed("subst([ps=1, qs=2], xs - xs)");
+0$
+
+ia_typed("subst(xs=5, xs + 1)");
+6$
+
+/* ends given values later */
+ia_typed("(ps: 1, qs: 2, xs + 1)");
+ia(2,3)$
+
+(kill(ps, qs), ia_typed("xs"));
+ia(ps,qs)$
 
 /* forget named ranges */
 (?\*ranges\*: false, 0);
