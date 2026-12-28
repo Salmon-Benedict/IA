@@ -64,7 +64,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'
 
-A good run ends with `445/445 tests passed`.
+A good run ends with `454/454 tests passed`.
 
 ### Optional tests (extra downloads)
 
@@ -188,6 +188,11 @@ by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
 
+**2026-12-27. The switch `ia_ops`.** `ia_ops: false$` gives back Maxima's own
+operators and functions, as if this package were not loaded; `ia_ops: true$`
+turns the interval versions on again (see "Use"). Also, `subst` into a held
+`ia(a, b)` now checks the new ends, as typing does (reported by Barton).
+
 **2026-12-24. Stewart Breier's code replaces Claude's, function by function.**
 Everything now loads IA through `ia.cld.lisp`, which loads Claude's
 `intervalsC.cld.lisp` first, as scaffolding, and then `intervals.lsp`. In Lisp
@@ -290,6 +295,16 @@ the operators, the functions and the named functions all work:
 
 Loading only `intervalA-maxima.cld.lisp` gives the named functions, such as
 `interval_sub`, but not the operators: `23.0*ia(-2,8)` would stay as typed.
+
+The switch `ia_ops` turns the interval operators off and on:
+
+    ia_ops: false$                 /* Maxima's own + - * / ^, sin, ... and ":" */
+    ia(1,2) + ia(3,4);             /* ia(3,4)+ia(1,2), left alone */
+    ia_ops: true$                  /* the interval versions again (the default) */
+    ia(1,2) + ia(3,4);             /* ia(4,6) */
+
+While it is off, named ranges are kept but not applied, and `ia(...)`, the
+named functions (`interval_add`, ...), `∩`, `∪` and the disks still work.
 
 ## .lsp / .cld.lisp Convention
 
@@ -398,7 +413,7 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script itl-tests.cld.lisp /path/to/ITF1788/
 
-- 445 checks for the Maxima operators, functions, named intervals, complex
+- 454 checks for the Maxima operators, functions, named intervals, complex
   rectangles and disks, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
 
       maxima --very-quiet --batch-string='load("intervalA-ops.cld.lisp")$ batch("rtest_ia.mac", test)$'

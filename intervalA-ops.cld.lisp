@@ -45,6 +45,10 @@ Returns: '$done"
 ;;; they stay ordinary values; so does ":" on a variable that is local to the
 ;;; block it is in.
 
+(defvar $ia_ops t
+  "If false, Maxima's own operators and functions are used, not the interval
+ones; see the end of this file.")
+
 (defvar *orig-msetq* (get 'msetq 'mfexpr*)
   "Maxima's own special form for \":\", saved once.")
 
@@ -63,6 +67,7 @@ Anything else is an ordinary assignment, and removes any range of x, so
 s: x+y stores the expression x+y and keeps its dependency on x and y."
   (let ((var (cadr l)))
     (if (or (not (symbolp var))
+            (not $ia_ops)                          ; switched off
             (and (boundp 'bindlist) (member var (symbol-value 'bindlist))))
         (funcall *orig-msetq* l)                         ; x[i]: ..., or a local
         (let* ((val (meval (caddr l)))
@@ -481,5 +486,46 @@ Pure Claude
 ;;; and complex disks: disk(c, r), disk_add, disk_sub, disk_mult, disk_div,
 ;;; disk_recip.
 (load (merge-pathnames "imagine-maxima.cld.lisp" *load-truename*))
+
+;;; ------------------------------------------------------------------
+;;; The switch ia_ops (true by default).
+;;;
+;;;   ia_ops: false$         Maxima's own + - * / ^, sin, cos, ..., max, min,
+;;;                          and ":" work as without this package
+;;;   ia_ops: true$          the interval versions again
+;;;
+;;; Switching puts back the simplifiers of Maxima (simplus, simptimes,
+;;; simpexpt, simp-%sin, ...) or the interval ones, and the top-level step
+;;; that applies named ranges.  While it is off, x: ia(1,3) is an ordinary
+;;; assignment, and named ranges are kept but not applied; kill(x) still
+;;; removes the range of x.  Left on: ia(a, b) itself, the named functions
+;;; (interval_add, ...), ∩ and ∪, and the disks, which are not part of
+;;; Maxima.
+
+(defparameter *ia-toplevel* #'toplevel-macsyma-eval
+  "The interval version of the top-level step, kept for switching back.")
+
+(defun ia-hooks ()
+  "Each hook as (symbol interval-version maxima-version)."
+  (append (list (list 'mplus 'ia-plus 'simplus)
+                (list 'mtimes 'ia-times 'simptimes)
+                (list 'mexpt 'ia-expt-2 'simpexpt))
+          (mapcar #'(lambda (p) (list (car p) (cdr p)
+                                      (get (car p) 'ia-original-operators)))
+                  *ia-hooked-functions*)))
+
+(defun ia-switch (on)
+  (dolist (h (ia-hooks))
+    (setf (get (first h) 'operators) (if on (second h) (third h))))
+  (setf (symbol-function 'toplevel-macsyma-eval)
+        (if on *ia-toplevel* *orig-toplevel*)))
+
+(defun ia-ops-assign (var val)
+  (unless (member val '(t nil))
+    (merror "~M must be true or false; found ~M" var val))
+  (ia-switch val))
+
+(setf (get '$ia_ops 'assign) 'ia-ops-assign)
+(setf $ia_ops t)                  ; every load turns it on
 
 (format t "~&interval_lists: true~%")

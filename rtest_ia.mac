@@ -1886,6 +1886,34 @@ ia(1, b)$
 subst([a=1, b=2], ia(a, b));
 ia(1, 2)$
 
+/* ia_ops: false gives back Maxima's own operators and functions */
+(ia_ops: false, 0);
+0$
+
+ia(1,2) + ia(3,4);
+ia(1,2) + ia(3,4)$
+
+[2*ia(1,2), sqrt(ia(4,9)), sin(ia(0,1))];
+[2*ia(1,2), sqrt(ia(4,9)), sin(ia(0,1))]$
+
+[1,2] + [3,4];
+[4,6]$
+
+[2^10, sqrt(16), expand((a+b)^2), max(1,5)];
+[1024, 4, b^2+2*a*b+a^2, 5]$
+
+interval_add(ia(1,2), ia(3,4));
+ia(4,6)$
+
+block([r: errcatch(ia_ops: 3)], is(r = []));
+true$
+
+(ia_ops: true, 0);
+0$
+
+[ia(1,2) + ia(3,4), sqrt(ia(4,9))];
+[ia(4,6), ia(2,3)]$
+
 /* forget named ranges */
 (?\*ranges\*: false, 0);
 0$

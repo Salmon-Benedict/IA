@@ -54,10 +54,15 @@ returns nil."
 ;;; Each hook takes over Maxima's own simplifier only for a numeric interval,
 ;;; and otherwise passes the call to the original simplifier unchanged.
 
+;;; Every function hooked below, as (op . hook), for the ia_ops switch
+;;; in intervalA-ops.cld.lisp.
+(defvar *ia-hooked-functions* nil)
+
 (defmacro def-ia-function (name op fn)
   `(progn
      (unless (get ',op 'ia-original-operators)
        (setf (get ',op 'ia-original-operators) (get ',op 'operators)))
+     (pushnew '(,op . ,name) *ia-hooked-functions* :test #'equal)
      (defun ,name (x w z)
        (with-bigfloat-ends
        (let* ((args (mapcar #'as-interval
@@ -99,6 +104,7 @@ returns nil."
   `(progn
      (unless (get ',op 'ia-original-operators)
        (setf (get ',op 'ia-original-operators) (get ',op 'operators)))
+     (pushnew '(,op . ,name) *ia-hooked-functions* :test #'equal)
      (defun ,name (x w z)
        (with-bigfloat-ends
        (let ((args (mapcar #'as-interval
