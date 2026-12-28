@@ -590,6 +590,36 @@ Pure Claude
 (load (merge-pathnames "imagine-maxima.cld.lisp" *load-truename*))
 
 ;;; ------------------------------------------------------------------
+;;; wxMaxima shows interval(a, b) as [a ... b] (R. Fateman), with the bracket
+;;; turned outward at an infinite end: ]-inf ... 5].  Its display code,
+;;; wxMathML.lisp, is loaded into Maxima when wxMaxima starts, before IA; it
+;;; gives $interval that display.  Here ia(a, b) gets the same display, with
+;;; minf shown as -inf so that wxMaxima turns the bracket.  The empty interval
+;;; and anything with other than two ends keep the usual ia(...) display.  In
+;;; plain Maxima (no wxMathML.lisp) nothing changes.  Copying the output in
+;;; wxMaxima gives interval(a,b), which is also a name for ia(a,b).
+
+(defun wxxml-ia (x l r)
+  "wxMaxima's XML for an interval: as interval(a, b), or as a function."
+  (if (and (= (length (cdr x)) 2) (not (equal (cdr x) '($empty))))
+      (funcall 'wxxml-matchfix
+               (cons '($interval simp)
+                     (mapcar (lambda (e) (if (eq e '$minf) '((mminus simp) $inf) e))
+                             (cdr x)))
+               l r)
+      (funcall 'wxxml-function x l r)))
+
+(defun ia-wxmaxima-display ()
+  "Give ia(a, b) wxMaxima's interval display, if wxMaxima's code is loaded."
+  (when (and (fboundp 'wxxml-matchfix) (fboundp 'wxxml-function)
+             (get '$interval 'wxxmlsym))
+    (setf (get '%ia 'wxxml) 'wxxml-ia
+          (get '$ia 'wxxml) 'wxxml-ia)
+    t))
+
+(ia-wxmaxima-display)
+
+;;; ------------------------------------------------------------------
 ;;; The switch ia_ops (true by default).
 ;;;
 ;;;   ia_ops: false$         Maxima's own + - * / ^, sin, cos, ..., max, min,

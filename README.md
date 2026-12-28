@@ -204,9 +204,12 @@ load together in either order. (`interval-mult-tight` and the Maxima function
 `interval_mult` keep their names.)
 
 **2026-12-27. `interval(a,b)` is a second name for `ia(a,b)`**, with the
-same checks and results (shown as `ia(a,b)`). R. Fateman notes that wxMaxima
-shows `interval(1,2)` as `[1 ... 2]`; showing intervals that way is on the
-to-do list. Also: Claude's function `check-arg` was renamed `ia-check-arg`,
+same checks and results (shown as `ia(a,b)`). In wxMaxima, intervals are shown
+as `[1 … 2]`, as wxMaxima shows `interval(1,2)` (suggested by R. Fateman), with
+the bracket turned outward at an infinite end: `ia(minf,5)` is `]-inf … 5]`.
+Plain Maxima still shows `ia(1,2)`. (Note: Maxima's `orthopoly` package uses
+`interval(c, r)` for a center and a radius; IA's `interval(a, b)` is low and
+high.) Also: Claude's function `check-arg` was renamed `ia-check-arg`,
 because Maxima has a macro of that name (reported by Barton), and loading
 gives no compiler warnings now.
 
@@ -891,9 +894,10 @@ exponent took 45 seconds).
     (done 2026-12-25). Still open: centers with float parts (see the known
     problem in `imagine-tests.cld.lisp`).
 
-11. [ ] Show intervals as `[1 ... 2]`, as wxMaxima shows `interval(1,2)`
-    (R. Fateman, 2026-12-27). `interval(a,b)` already works as a second name
-    for `ia(a,b)`; the results still print as `ia(a,b)`.
+11. [x] Show intervals as `[1 … 2]` in wxMaxima, as it shows `interval(1,2)`
+    (R. Fateman, 2026-12-27; done the same day). IA gives `ia(a,b)` the XML
+    that wxMaxima draws as an interval. Checked against wxMaxima's
+    `wxMathML.lisp`; not yet seen in wxMaxima itself.
 
 ### Done
 
