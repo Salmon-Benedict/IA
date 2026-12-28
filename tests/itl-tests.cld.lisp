@@ -64,7 +64,7 @@
 
 (defparameter *ops*
   (list (list "add" #'interval-add) (list "sub" #'interval-sub)
-        (list "mul" #'interval-mult) (list "div" #'interval-div)
+        (list "mul" #'interval-multiply) (list "div" #'interval-div)
         (list "recip" #'interval-recip) (list "sqr" #'interval-sqr)
         (list "intersection" #'interval-intersect) (list "convexHull" #'interval-hull)))
 

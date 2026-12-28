@@ -18,6 +18,7 @@ from mpmath import iv, mp
 mp.prec = 400
 HERE = os.path.dirname(os.path.abspath(__file__))
 OPS = ['add', 'sub', 'mult', 'div', 'sqr', 'sqrt', 'exp', 'log', 'sin', 'cos', 'tan']
+LISP_NAMES = {'mult': 'multiply'}   # interval-mult was renamed interval-multiply
 
 
 def make_cases(n):
@@ -83,7 +84,8 @@ def run_ours(cases, tmp):
     with open(cfile, 'w') as fh:
         for op, a, b in cases:
             args = [r(a[0]), r(a[1])] + ([r(b[0]), r(b[1])] if b else [])
-            fh.write(f'("{op}" {" ".join(args)})\n')
+            name = LISP_NAMES.get(op, op)          # the Lisp function is interval-<name>
+            fh.write(f'("{name}" {" ".join(args)})\n')
     with open(lfile, 'w') as fh:
         fh.write(LISP_RUNNER.replace('@DIR@', HERE + '/').replace('@IN@', cfile).replace('@OUT@', ofile))
     subprocess.run(['sbcl', '--noinform', '--non-interactive', '--load', lfile],

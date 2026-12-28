@@ -42,20 +42,20 @@ Run from this directory:
 
 (check "add [1,2]+[3,4]"      (interval-add 1 2 3 4)       '(4 6))
 (check "add [-1,2]+[-3,5]"    (interval-add -1 2 -3 5)     '(-4 7))
-(check "mult [1,2]*[3,4]"     (interval-mult 1 2 3 4)      '(3 8))
-(check "mult [-1,2]*[3,4]"    (interval-mult -1 2 3 4)     '(-4 8))
-(check "mult [-2,-1]*[-4,3]"  (interval-mult -2 -1 -4 3)   '(-6 8))
-(check "mult [-1,2]*[-3,5]"   (interval-mult -1 2 -3 5)    '(-6 10))
-(check "mult [-1,2]*[-1,2]"   (interval-mult -1 2 -1 2)    '(-2 4))
+(check "mult [1,2]*[3,4]"     (interval-multiply 1 2 3 4)      '(3 8))
+(check "mult [-1,2]*[3,4]"    (interval-multiply -1 2 3 4)     '(-4 8))
+(check "mult [-2,-1]*[-4,3]"  (interval-multiply -2 -1 -4 3)   '(-6 8))
+(check "mult [-1,2]*[-3,5]"   (interval-multiply -1 2 -3 5)    '(-6 10))
+(check "mult [-1,2]*[-1,2]"   (interval-multiply -1 2 -1 2)    '(-2 4))
 (check "square [-1,2]"        (interval-sqr -1 2)         '(0 4))
 
-(check "mult [1,2]*[3,inf]"     (interval-mult 1 2 3 'inf)       '(3 inf))
-(check "mult [0,2]*[1,inf]"     (interval-mult 0 2 1 'inf)       '(0 inf))
-(check "mult [-2,-1]*[3,inf]"   (interval-mult -2 -1 3 'inf)     '(minf -3))
-(check "mult [-1,2]*[3,inf]"    (interval-mult -1 2 3 'inf)      '(minf inf))
-(check "mult [-inf,-1]*[2,3]"   (interval-mult 'minf -1 2 3)     '(minf -2))
-(check "mult [-inf,inf]*[-1,1]" (interval-mult 'minf 'inf -1 1)  '(minf inf))
-(check "mult [-inf,2]*[-inf,3]" (interval-mult 'minf 2 'minf 3)  '(minf inf))
+(check "mult [1,2]*[3,inf]"     (interval-multiply 1 2 3 'inf)       '(3 inf))
+(check "mult [0,2]*[1,inf]"     (interval-multiply 0 2 1 'inf)       '(0 inf))
+(check "mult [-2,-1]*[3,inf]"   (interval-multiply -2 -1 3 'inf)     '(minf -3))
+(check "mult [-1,2]*[3,inf]"    (interval-multiply -1 2 3 'inf)      '(minf inf))
+(check "mult [-inf,-1]*[2,3]"   (interval-multiply 'minf -1 2 3)     '(minf -2))
+(check "mult [-inf,inf]*[-1,1]" (interval-multiply 'minf 'inf -1 1)  '(minf inf))
+(check "mult [-inf,2]*[-inf,3]" (interval-multiply 'minf 2 'minf 3)  '(minf inf))
 
 (check "add [1,inf]+[2,3]"       (interval-add 1 'inf 2 3)        '(3 inf))
 (check "add [-inf,2]+[3,4]"      (interval-add 'minf 2 3 4)       '(minf 6))
@@ -112,12 +112,12 @@ Run from this directory:
 (check "single sum is exact in doubles"
        (interval-add 0.1f0 0.1f0 0.2f0 0.2f0) '(0.30000000447034836d0 0.30000000447034836d0))
 (check "single product is exact in doubles"
-       (interval-mult 0.1f0 0.1f0 0.1f0 0.1f0) '(0.010000000298023226d0 0.010000000298023226d0))
+       (interval-multiply 0.1f0 0.1f0 0.1f0 0.1f0) '(0.010000000298023226d0 0.010000000298023226d0))
 (check "ratio and single give neighbouring doubles"
        (interval-add 1/3 1/3 0.5f0 0.5f0) '(0.8333333333333333d0 0.8333333333333334d0))
 (check "single and double give doubles" (interval-add 0.5f0 0.5f0 0.25d0 0.25d0) '(0.75d0 0.75d0))
 (check "tiny single product is a double, not 0"
-       (interval-mult 1f-30 1f-30 1f-30 1f-30) '(1.0000000063421537d-60 1.0000000063421537d-60))
+       (interval-multiply 1f-30 1f-30 1f-30 1f-30) '(1.0000000063421537d-60 1.0000000063421537d-60))
 
 ;;; rounding: results must contain the exact answer
 (check "add contains"
@@ -126,7 +126,7 @@ Run from this directory:
          (< (rational (first r)) x (rational (second r))))
        t)
 (check "mult contains"
-       (let ((r (interval-mult 0.1d0 0.1d0 0.3d0 0.3d0))
+       (let ((r (interval-multiply 0.1d0 0.1d0 0.3d0 0.3d0))
              (x (* (rational 0.1d0) (rational 0.3d0))))
          (< (rational (first r)) x (rational (second r))))
        t)
@@ -135,26 +135,26 @@ Run from this directory:
 (check "recip [0.0,2d0] upper"  (second (interval-recip 0d0 2d0))       'inf)
 (check "recip [-2d0,0.0] lower" (first (interval-recip -2d0 0d0))       'minf)
 (check "recip [0.0,0.0]"        (interval-recip 0d0 0d0)                nil)
-(check "mult 0.0*inf"           (second (interval-mult 0d0 0d0 1 'inf)) 0d0) ; float in, double out
+(check "mult 0.0*inf"           (second (interval-multiply 0d0 0d0 1 'inf)) 0d0) ; float in, double out
 
 ;;; tiny (subnormal) floats are rounded outward too
 (check "subnormal product contains"
-       (let ((r (interval-mult 1d-320 1d-320 0.3d0 0.3d0))
+       (let ((r (interval-multiply 1d-320 1d-320 0.3d0 0.3d0))
              (x (* (rational 1d-320) (rational 0.3d0))))
          (and (<= (rational (first r)) x) (<= x (rational (second r)))))
        t)
 (check "subnormal product stays >= 0"
-       (>= (first (interval-mult 1d-320 1d-320 0.3d0 0.3d0)) 0) t)
+       (>= (first (interval-multiply 1d-320 1d-320 0.3d0 0.3d0)) 0) t)
 
 ;;; tightness: an exact float answer is not widened at all
 (check "add 1d0 1d0 tight" (interval-add 1d0 1d0 1d0 1d0) '(2d0 2d0))
 
 ;;; overflow at the largest double
 (check "mult past max"
-       (interval-mult most-positive-double-float most-positive-double-float 2d0 2d0)
+       (interval-multiply most-positive-double-float most-positive-double-float 2d0 2d0)
        (list most-positive-double-float 'inf))
 (check "mult past -max"
-       (first (interval-mult (- most-positive-double-float) 1d0 2d0 2d0))
+       (first (interval-multiply (- most-positive-double-float) 1d0 2d0 2d0))
        'minf)
 (check "add past max"
        (second (interval-add 1d0 most-positive-double-float 3d0 4d0))
@@ -163,7 +163,7 @@ Run from this directory:
 ;;; empty inputs
 (check "add empty"       (interval-add nil nil 1 2)        nil)
 (check "sub empty"       (interval-sub 1 2 nil nil)        nil)
-(check "mult empty"      (interval-mult nil nil 1 2)       nil)
+(check "mult empty"      (interval-multiply nil nil 1 2)       nil)
 (check "div empty"       (interval-div 1 2 nil nil)        nil)
 (check "recip empty"     (interval-recip nil nil)          nil)
 (check "intersect empty" (interval-intersect 1 2 nil nil)  nil)
@@ -195,7 +195,7 @@ Run from this directory:
 
 ;;; the largest single float doubled: the answer is a double, so no overflow
 (check "max single doubled"
-       (interval-mult most-positive-single-float most-positive-single-float 2.0 2.0)
+       (interval-multiply most-positive-single-float most-positive-single-float 2.0 2.0)
        (let ((x (* 2 (rational most-positive-single-float)))) (list (cl:float x 1d0) (cl:float x 1d0))))
 
 ;;; the known errors from the 2026-12-17 review, fixed by the migration
@@ -233,7 +233,7 @@ Run from this directory:
 (check "add reversed second"   (quiet (lambda () (interval-add 1 2 4 3)))        nil)
 (check "add inf low"           (quiet (lambda () (interval-add 'inf 'inf 1 2)))  nil)
 (check "sub minf high"         (quiet (lambda () (interval-sub 1 2 3 'minf)))    nil)
-(check "mult reversed"         (quiet (lambda () (interval-mult 2 1 3 4)))       nil)
+(check "mult reversed"         (quiet (lambda () (interval-multiply 2 1 3 4)))       nil)
 (check "div reversed divisor"  (quiet (lambda () (interval-div 1 2 5 4)))        nil)
 (check "recip reversed"        (quiet (lambda () (interval-recip 3 2)))          nil)
 (check "intersect reversed"    (quiet (lambda () (interval-intersect 2 1 3 4)))  nil)

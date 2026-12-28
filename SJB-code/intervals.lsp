@@ -359,7 +359,7 @@ x, y: numbers, or 'inf / 'minf. Infinite values are read as limits:
   (t ; exp(Y * log X)
     (let ((l (interval-log a b)))
   (when l
-    (let ((m (interval-mult c d (first l) (second l))))
+    (let ((m (interval-multiply c d (first l) (second l))))
       (when m (interval-exp (first m) (second m)))))))))
 
 #|
@@ -432,7 +432,7 @@ numerical product i.e. (3 4) -> 12"
 (t (* a b))
 ))
 
-(def-interval-op interval-mult (a b c d)
+(def-interval-op interval-multiply (a b c d)
 ; [a,b] * [c,d]
 ; compute a·c, a·d, b·c and b·d, then take their min and max.
 (let* ((r1 (mult-infinity a c))
@@ -469,7 +469,7 @@ numerical product i.e. (3 4) -> 12"
   (let ((recip (interval-recip c d)))
     (if (null recip)
         nil
-        (interval-mult a b (first recip) (second recip)))))
+        (interval-multiply a b (first recip) (second recip)))))
 
 (defun interval-hull (a b c d)
 "Returns the smaller of a c and the larger of b d;

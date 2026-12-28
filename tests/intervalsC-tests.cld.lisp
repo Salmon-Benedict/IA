@@ -179,7 +179,7 @@
       (let ((n (- (random 13 state) 6)) (x (random-x state)) (y (random-x state)))
         (try "pown" x (lambda (x) (interval-pown x x n))
              (lambda (c1 c2 a b) (interval-pown-rev c1 c2 n a b)))
-        (try "mul" x (lambda (x) (interval-mult x x y y))
+        (try "mul" x (lambda (x) (interval-multiply x x y y))
              (lambda (c1 c2 a b) (interval-mul-rev y y c1 c2 a b)))
         (try "pow 1" (abs x) (lambda (x) (interval-pow x x y y))
              (lambda (c1 c2 a b) (interval-pow-rev1 y y c1 c2 a b)))
@@ -200,7 +200,7 @@
 ;; The interval ops take intervals as ends or as lists, with the same answer;
 ;; nil in the list form is empty.
 (dolist (c '((interval-add (1 2) (3 4)) (interval-sub (0.1d0 0.1d0) (0.2d0 0.3d0))
-             (interval-mult (-1 2) (3 inf)) (interval-div (1 2) (-1 4))
+             (interval-multiply (-1 2) (3 inf)) (interval-div (1 2) (-1 4))
              (interval-sqrt (1 4)) (interval-sin (0 1)) (interval-fma (1 2) (3 4) (5 6))
              (interval-add nil (3 4)) (interval-add (2 1) (3 4))))
   (check (format nil "list form ~s" c)

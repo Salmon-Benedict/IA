@@ -270,7 +270,7 @@ numerical product i.e. (3 4) -> 12"
      (if (= (sign-of a) (sign-of b)) 'inf 'minf))
     (t (* a b))))
 
-(def-interval-op interval-mult (a b c d)
+(def-interval-op interval-multiply (a b c d)
   "[a,b] * [c,d]: the min and max of a*c, a*d, b*c and b*d (0 * inf = 0),
 computed exactly, then rounded outward once (tightest)."
   (let* ((fl (fl-p a b c d))
@@ -308,7 +308,7 @@ rounding at the end (so the result is the tightest)."
   (let ((recip (interval-recip (ex c) (ex d))))
     (if (null recip)
         nil
-        (let ((m (interval-mult (ex a) (ex b) (first recip) (second recip))))
+        (let ((m (interval-multiply (ex a) (ex b) (first recip) (second recip))))
           (round-pair (first m) (second m) (fl-p a b c d))))))
 
 (defun interval-hull (a b c d)
@@ -1464,7 +1464,7 @@ extremes at corners (a corner at the origin is left out)."
 
 (defun interval-add-tight (a b c d) (interval-add a b c d))
 (defun interval-sub-tight (a b c d) (interval-sub a b c d))
-(defun interval-mult-tight (a b c d) (interval-mult a b c d))
+(defun interval-mult-tight (a b c d) (interval-multiply a b c d))
 (defun interval-recip-tight (c d) (interval-recip c d))
 (defun interval-div-tight (a b c d) (interval-div a b c d))
 (defun interval-sqr-tight (a b) (interval-sqr a b))

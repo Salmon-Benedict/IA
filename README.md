@@ -177,7 +177,7 @@ infinite ends. Operations take the ends, or the intervals as lists:
 
     (interval-add 1 2 3 4)               ; (4 6)
     (interval-add '(1 2) '(3 4))         ; (4 6)
-    (interval-mult 1 2 -3 4)             ; (-6 8)
+    (interval-multiply 1 2 -3 4)             ; (-6 8)
     (interval-div 1 1 3 3)               ; (1/3 1/3)
     (interval-add 0.1d0 0.1d0 0.2d0 0.2d0)
                                          ; (0.3d0 0.30000000000000004d0)
@@ -196,6 +196,12 @@ The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
+
+**2026-12-27. In Lisp, `interval-mult` is now `interval-multiply`.**
+Maxima's `orthopoly` package has its own `interval-mult`, with other
+arguments, so whichever loaded second broke the other. IA and `orthopoly` now
+load together in either order. (`interval-mult-tight` and the Maxima function
+`interval_mult` keep their names.)
 
 **2026-12-27. `interval(a,b)` is a second name for `ia(a,b)`**, with the
 same checks and results (shown as `ia(a,b)`). R. Fateman notes that wxMaxima

@@ -99,7 +99,7 @@
 
 (defparameter *functions*
   (list (cons "add" #'interval-add) (cons "sub" #'interval-sub)
-        (cons "mul" #'interval-mult) (cons "div" #'interval-div)
+        (cons "mul" #'interval-multiply) (cons "div" #'interval-div)
         (cons "recip" #'interval-recip) (cons "sqr" #'interval-sqr)
         (cons "sqrt" #'interval-sqrt) (cons "rSqrt" #'interval-rsqrt)
         (cons "cbrt" (lambda (a b) (interval-rootn a b 3)))
