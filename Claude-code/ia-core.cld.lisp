@@ -12,6 +12,10 @@ to powers as it does numbers:
 
     (register-number-like '%ia :add f :times g :expt h)
 
+That change exists as a patch to Maxima's source (about 150 lines, with
+tests), which is to be proposed to the Maxima project on its mailing list;
+it is not published here.  A link will be added once it is posted.
+
 This file registers IA's intervals, ((%ia simp) lo hi), and turns off IA's
 own versions of + * ^ (ia-plus, ia-times, ia-expt-2), so that Maxima's
 simplus, simptimes and simpexpt do the work and call IA only for the
