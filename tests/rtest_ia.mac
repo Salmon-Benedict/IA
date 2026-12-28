@@ -1993,6 +1993,16 @@ ia(0,1)$
 ia_typed("(xi: interval(1,3), xi - xi)");
 0$
 
+/* rat and taylor forms are left to Maxima (they are not lists inside) */
+block([e: rat(a+b+1)], expand(ratdisrep(e^2) - (a+b+1)^2));
+0$
+
+ia_typed("(er: rat(a+b+1), ratdisrep(er - 1))");
+b+a$
+
+ratdisrep(taylor(sin(x), x, 0, 3) + ia(1,2)*0);
+x - x^3/6$
+
 /* forget named ranges */
 (?\*ranges\*: false, 0);
 0$

@@ -73,7 +73,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
-A good run ends with `478/478 tests passed`.
+A good run ends with `481/481 tests passed`.
 
 ### Optional tests (extra downloads)
 
@@ -215,7 +215,9 @@ The test commands now start with `tests/` (see "Test Suite").
 operators and functions, as if this package were not loaded; `ia_ops: true$`
 turns the interval versions on again (see "Use"). With the switch off,
 Maxima's own test suite gives the same results as without this package
-(15,551 tests, the same 1 failure). Also, `subst` into a held `ia(a, b)` now
+(15,551 tests, the same 1 failure). Since a fix on 2026-12-27 (`rat` and
+`taylor` forms, which IA's check for held intervals did not expect), it does
+so with the switch on too: before it, 47 more of Maxima's tests failed. Also, `subst` into a held `ia(a, b)` now
 checks the new ends, as typing does (reported by Barton).
 
 **2026-12-27. Intervals with symbol ends (reported by Barton).** Two separate
@@ -460,7 +462,7 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script tests/itl-tests.cld.lisp /path/to/ITF1788/
 
-- 478 checks for the Maxima operators, functions, named intervals, complex
+- 481 checks for the Maxima operators, functions, named intervals, complex
   rectangles and disks, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
 
       maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'

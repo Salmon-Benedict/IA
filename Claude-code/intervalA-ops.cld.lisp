@@ -57,10 +57,16 @@ ones; see the end of this file.")
   (and (consp e) (consp (car e)) (eq (caar e) '$ia)))
 
 (defun contains-held-p (e)
-  "Does E contain a held ia(a, b) anywhere?"
+  "Does E contain a held ia(a, b) anywhere?  Only ordinary Maxima expressions
+are searched: a rat or taylor form ((mrat ...) ...) holds its parts in pairs
+that are not lists, and cannot contain an ia(a, b), so it is skipped."
   (cond ((atom e) nil)
+        ((not (consp (car e))) nil)
         ((held-interval-p e) t)
-        (t (some #'contains-held-p (cdr e)))))
+        ((eq (caar e) 'mrat) nil)
+        (t (loop for tail on (cdr e)
+                 while (consp tail)
+                 thereis (contains-held-p (car tail))))))
 
 (defun numeric-interval-value-p (v)
   "An interval with numeric ends, or the empty interval."
