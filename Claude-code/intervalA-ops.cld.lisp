@@ -135,10 +135,10 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
 
 (defun ia-kill (l)
   "kill, with the named ranges removed too: kill(all) forgets every range,
-and turns ia_decorations back on (its default); kill(x) forgets the range of
-x. Then Maxima's own kill runs."
+kill(x) the range of x. Then Maxima's own kill runs.  The switches ia_ops
+and ia_decorations are left as they are."
   (dolist (a (cdr l))
-    (cond ((eq a '$all) (setf *ranges* nil $ia_decorations t))
+    (cond ((eq a '$all) (setf *ranges* nil))
           ((symbolp a) (setf *ranges* (remove a *ranges* :key #'second)))))
   (funcall *orig-kill* l))
 

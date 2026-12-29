@@ -173,13 +173,15 @@ or constant (or the other way round) by interval-div-tight."
   sqrt; exact roots stay exact (sqrt(ia(4,9)) is ia(2,3)).
 - A whole-number power of a numeric interval goes to ia-expt (exact).
 - Anything else, such as ia(1,2)^x or ia(a,b)^2, stays as typed.
+- Every power Maxima simplifies comes here, so the arguments are simplified
+  once: when there is no interval, Maxima's simpexpt gets the simplified
+  arguments and is told so (z = t), rather than simplifying them again.
 "
   (with-bigfloat-ends
-  (let* ((args (lists-as-intervals
-                (mapcar #'as-interval
-                        (if z
-                            (cdr x)
-                            (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
+  (let* ((simplified (if z
+                         (cdr x)
+                         (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
+         (args (lists-as-intervals (mapcar #'as-interval simplified)))
          (base (first args))
          (power (second args)))
     ;; ia(n,n) with n a whole number is the exponent n: pown
@@ -200,7 +202,7 @@ or constant (or the other way round) by interval-div-tight."
           ;; whole-number power of a numeric interval: interval-pown
           ((and (numeric-interval-p base) (integerp power))
            (ia-expt (list (car x) base power) w t))
-          (t (simpexpt x w z))))))
+          (t (simpexpt (cons (car x) simplified) w t))))))
 
 (setf (get 'mexpt 'operators) 'ia-expt-2)
 

@@ -230,14 +230,17 @@ decoration (`com`, `dac`, `def` or `trv`; see "Decorations" under "Use").
 An interval that cannot exist, such as `ia(3,1)`, is now NaI, `ia(nai)`,
 with the same message as before. `ia_decorations: false$` gives the bare
 intervals of before, unchanged: `ia(4,6)`, and `ia(empty)` for `ia(3,1)`.
-Decorations are on whenever IA is loaded, and `kill(all)` turns them on
-again.
+Decorations are on whenever IA is loaded; `kill(all)` leaves the switch as
+it is.
 New functions: `interval_decoration`, `interval_part`, `interval_new_dec`,
 `interval_set_dec` and `interval_naip`. A point result becomes a number only
 when it is `com`, so `ia(1,1)*x` is still `x`, but `sqrt(ia(-1,0))` is
 `ia(0,0,trv)`. Prototype 2 stays bare: loading it sets `ia_decorations` to
 false. The tests in `rtest_ia.mac` up to its new decorations section run
 with `ia_decorations: false`.
+Also: every power Maxima simplifies goes through IA's `^` hook
+(`ia-expt-2`), which simplified the arguments and then had Maxima simplify
+them again; now they are simplified once.
 
 **2026-12-28. Division is tight; reverse functions take 1788's short form.**
 The whole ITF1788 suite now also runs through Maxima, each case typed as a
@@ -482,7 +485,7 @@ records how an interval was computed, from strongest to weakest:
 - `ill`: NaI, "Not an Interval", shown as `ia(nai)`
 
 The switch `ia_decorations` turns them on and off. It is true by default:
-loading IA and `kill(all)` both set it to true.
+loading IA sets it to true, and `kill(all)` leaves it as it is.
 
     ia(1,2);                       /* ia(1,2,com) */
     ia(1,inf);                     /* ia(1,inf,dac) */
@@ -1125,11 +1128,17 @@ Prototype 2 works on bare intervals only, so loading it sets
     `ia(1,inf)` as `[1 … ∞[`.
 
 12. [ ] Named functions should see named ranges. After `x: ia(1,3)`,
-    `sqrt(x)` is `ia(1,1.7320508075688774)`, but `interval_mid(x)` is an
+    `sqrt(x)` is `ia(1,1.7320508075688774,com)`, but `interval_mid(x)` is an
     error ("expected an interval ...; found x"), and so are the other
     `interval_` functions. Operators work because named ranges are put in
     after the input line has been evaluated, and a named function checks
     its argument before that (found 2026-12-28).
+
+13. [ ] Decorations in prototype 2 (`ia-core.cld.lisp`): its `+`, `*` and
+    `^` go through Maxima's own simplifier and give bare results, so for
+    now loading it sets `ia_decorations` to false. The number-like hook
+    should carry the decoration, so that prototype 2 gives the same
+    decorated results as IA's own hooks.
 
 ### Done
 
