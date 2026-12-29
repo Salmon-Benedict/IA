@@ -207,7 +207,8 @@ or constant (or the other way round) by interval-div-tight."
           ((and (not z) $ratsimpexpons) (simpexpt x w z))
           (t (simpexpt (cons (car x) simplified) w t))))))
 
-(setf (get 'mexpt 'operators) 'ia-expt-2)
+; The hook on mexpt is set by old-way.cld.lisp; prototype 2
+; (ia-core.cld.lisp) calls ia-expt-2 through Maxima's number-like hook.
 
 ;;; ------------------------------------------------------------------
 ;;; The other IEEE 1788 operations, as named functions

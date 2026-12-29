@@ -39,27 +39,33 @@ an interval, lists as intervals, and ia(1,1)*x as x.  Also, 0 times the
 empty interval is 0 (IEEE 1788 says empty), because Maxima makes 0*x into 0
 before it asks the hook; no test covers it.
 
-Prototype 2 is for bare intervals: loading it sets ia_decorations to false.
 
 Written by Claude (an AI) for Stewart Breier's interval package.
 |#
 
 (in-package :maxima)
 
-(defun ia-core-binary (fn x y)
-  "FN on the interval pairs of X and Y, as a Maxima value."
-  (with-bigfloat-ends
-    (let ((r (apply fn (append (interval-pair x) (interval-pair y)))))
-      (result-value (first r) (second r)))))
+(defun ia-core-binary (fn identity x y)
+  "The library operation FN on X and Y, as a Maxima value: decorated while
+ia_decorations is true (ia-call).  Maxima also hands over a sum's or a
+product's number part alone, as X + 0 or X * 1 (IDENTITY), so that a point
+such as ia(1,1) can become the number 1; a lone interval with float ends,
+such as ia(0.1,0.1), is kept, since as the number 0.1 later float arithmetic
+would round it (as in the old way)."
+  (cond ((and (eql x identity) (float-ends-p y)) y)
+        ((and (eql y identity) (float-ends-p x)) x)
+        (t (with-bigfloat-ends
+             (let ((r (ia-call fn (ia-operand x) (ia-operand y))))
+               (result-value (first r) (second r) (third r)))))))
 
 (defun ia-core-add (x y)
   "X + Y, one an interval and the other an interval or a number, for Maxima's
 simplifier (the add function registered for %ia)."
-  (ia-core-binary #'interval-add-tight x y))
+  (ia-core-binary 'interval-add-tight 0 x y))
 (defun ia-core-times (x y)
   "X * Y, one an interval and the other an interval or a number, for Maxima's
 simplifier (the times function registered for %ia)."
-  (ia-core-binary #'interval-mult-tight x y))
+  (ia-core-binary 'interval-mult-tight 1 x y))
 
 (defvar *ia-core-in-expt* nil
   "True while IA's power code runs, so that its own fallback to Maxima's
@@ -77,31 +83,21 @@ Maxima, so that Maxima then simplifies the power as usual."
 (defun ia-core-register (on)
   (if on
       (funcall 'register-number-like '%ia :add 'ia-core-add
-               :times 'ia-core-times :expt 'ia-core-expt)
+               :times 'ia-core-times :expt 'ia-core-expt
+               :joins (mapcar #'car *constant-enclosures*))
       (funcall 'register-number-like '%ia)))
 
 (cond
   ((not (fboundp 'register-number-like))
    (format t "~&ia-core: this Maxima has no number-like hook; nothing changed.~%"))
   (t
-   ;; ia_ops now switches the registration instead of IA's + * ^.
-   (defun ia-hooks ()
-     "Each hook as (symbol interval-version maxima-version)."
-     (mapcar #'(lambda (p) (list (car p) (cdr p)
-                                 (get (car p) 'ia-original-operators)))
-             *ia-hooked-functions*))
-   (defun ia-switch (on)
-     (dolist (h (ia-hooks))
-       (setf (get (first h) 'operators) (if on (second h) (third h))))
-     (ia-core-register on)
-     (setf (symbol-function 'toplevel-macsyma-eval)
-           (if on *ia-toplevel* *orig-toplevel*)))
+   ;; ia_ops switches the registration (*ia-way-switch*); + * ^ keep
+   ;; Maxima's own simplifiers, also if the old way was loaded before.
    (setf (get 'mplus 'operators) 'simplus
          (get 'mtimes 'operators) 'simptimes
          (get 'mexpt 'operators) 'simpexpt)
-   (ia-core-register $ia_ops)
-   ;; Prototype 2 works on bare intervals only (decorations are not carried
-   ;; through Maxima's simplifier yet).
-   (setf $ia_decorations nil)
-   (format t "~&ia-core: + * ^ of intervals now done by Maxima's simplifier.~%")
-   (format t "~&ia-core: ia_decorations: false (prototype 2 is bare only).~%")))
+   (setf *ia-way-hooks* nil
+         *ia-way-switch* 'ia-core-register
+         $ia_way '$prototype_2)
+   (ia-switch $ia_ops)
+   (format t "~&ia-core: + * ^ of intervals now done by Maxima's simplifier.~%")))
