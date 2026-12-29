@@ -822,6 +822,12 @@ checked against the text of the standard.
   encoding.
 - Not provided: other formats, mixed-format operations, and bigfloat as a
   1788 type.
+- In Maxima (decided 2026-12-29): the 1788 type is inf-sup binary64. Exact
+  and bigfloat ends are kept as extensions, and `ia(1,2)` keeps exact ends.
+  Bigfloat results are correct enclosures, tight at `fpprec` for `+ - * /`
+  and integer powers, but only as tight as a double for `sqrt`, `sin`,
+  `exp`, `atan` and `x^ia(...)`. Making those tight at `fpprec` is planned,
+  so that bigfloats could become a second 1788 type.
 
 **Not done**
 
@@ -994,7 +1000,9 @@ To try it, in a Maxima built with the change, from the IA folder:
    sum of numbers.)
 7. [ ] Bigfloat versions of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and
    fractional powers, so that their results are good to `fpprec` digits.
-   (Decided 2026-12-18: not for now; bigfloat inputs give double results.)
+   (Decided 2026-12-18: not for now; bigfloat inputs give double results.
+   Decided 2026-12-29: do it later, so that bigfloats can be a second 1788
+   type.)
 8. [ ] ~~Mixed floats and ratios in one call~~ (done in the migration);
     ~~two-piece division~~ (done: `interval-mul-rev-to-pair`); complex
     intervals (an extra, not part of IEEE 1788; next).
