@@ -75,7 +75,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
-A good run ends with `482/482 tests passed`.
+A good run ends with `512/512 tests passed`.
 
 ### Optional tests (extra downloads)
 
@@ -97,10 +97,12 @@ A good run ends with `TOTAL 9119` exact and 0 WRONG.
 
 Each case is typed as a user would type it: the arguments are made with
 `ia(lo, hi)`, then `x1 + x2`, `x1 / x2`, `sqrt(x1)`, `interval_hull(x1, x2)`
-and so on. It takes about 4 minutes. A good run ends with `TOTAL 7423` exact,
-0 wider, 0 WRONG and 0 errors. The 10 narrower cases are the library's own
-(above). 1,687 cases with decorations are counted apart: decorations are not
-in Maxima yet.
+and so on. Bare cases run with `ia_decorations: false`, and cases with
+decorations (`[1,2]_com`, `[nai]`, `d-numsToInterval`, ...) with it on; a
+decorated result must have the right decoration too. It takes about 8
+minutes. A good run ends with `TOTAL 9097` exact, 0 wider, 0 WRONG and 0
+errors: 7,423 bare and 1,674 decorated. The 18 narrower cases (10 bare, 8
+decorated) are the library's own (below).
 
 Source: the ITF1788 test suite, https://github.com/oheim/ITF1788
 
@@ -133,50 +135,58 @@ Load IA once (see "Start IA" above):
 
     load("IAstart.cld.lisp")$
 
-Arithmetic on intervals. Exact numbers stay exact:
+Arithmetic on intervals. Exact numbers stay exact. Each result carries an
+IEEE 1788 decoration (see "Decorations" below): `com` means every
+operation was defined and continuous on its inputs:
 
-    ia(1,2) + ia(3,4);           /* ia(4,6) */
-    ia(1,2) * ia(-3,4);          /* ia(-6,8) */
-    1/ia(2,4);                   /* ia(1/4,1/2) */
-    ia(-2,3)^2;                  /* ia(0,9) */
+    ia(1,2) + ia(3,4);           /* ia(4,6,com) */
+    ia(1,2) * ia(-3,4);          /* ia(-6,8,com) */
+    1/ia(2,4);                   /* ia(1/4,1/2,com) */
+    ia(-2,3)^2;                  /* ia(0,9,com) */
 
 Floats are rounded outward, so the true answer is always inside:
 
-    ia(0.1,0.2) + ia(0.3,0.4);   /* ia(0.39999999999999997,0.6000000000000001) */
-    sqrt(ia(2,2));               /* ia(1.414213562373095,1.4142135623730951) */
-    sqrt(ia(4,9));               /* ia(2,3), exact */
+    ia(0.1,0.2) + ia(0.3,0.4);   /* ia(0.39999999999999997,0.6000000000000001,com) */
+    sqrt(ia(2,2));               /* ia(1.414213562373095,1.4142135623730951,com) */
+    sqrt(ia(4,9));               /* ia(2,3,com), exact */
 
 Functions:
 
-    exp(ia(0,1));                /* ia(1,2.7182818284590455) */
-    sin(ia(0,%pi));              /* ia(-3.216245299353273e-16,1.0) */
+    exp(ia(0,1));                /* ia(1,2.7182818284590455,com) */
+    sin(ia(0,%pi));              /* ia(-3.216245299353273e-16,1.0,com) */
 
 A named interval is the same number each time it appears, so `x - x` is 0;
 two separate intervals are not:
 
     x: ia(1,3)$
     x - x;                       /* 0 */
-    ia(1,3) - ia(1,3);           /* ia(-2,2) */
+    ia(1,3) - ia(1,3);           /* ia(-2,2,com) */
 
-Reversed ends give the empty interval, with a message, as IEEE 1788 asks
-for its bare intervals (the kind a Maxima interval is):
+Decorations record what happened on the way. A function used partly outside
+its domain gives `trv`; a jump gives `def`; an interval that cannot exist
+is NaI, "Not an Interval", with a message:
 
-    ia(3,1);                     /* ia(empty), and the message
-                                    interval: UndefinedOperation in numsToInterval: ends 3, 1 */
+    sqrt(ia(-1,4));              /* ia(0,2,trv): sqrt is not defined below 0 */
+    floor(ia(1,3));              /* ia(1,3,def): floor jumps at 2 and 3 */
+    ia(3,1);                     /* ia(nai), and the message
+                                    interval: UndefinedOperation in ia: ends 3, 1 */
     sqrt(ia(-2,-1));             /* ia(empty): no real values */
-    ia(empty) ∪ ia(1,2);         /* ia(1,2) */
+    ia(empty) ∪ ia(1,2);         /* ia(1,2,trv) */
+
+`ia_decorations: false$` gives bare intervals, without decorations:
+`ia(1,2) + ia(3,4)` is then `ia(4,6)`, and `ia(3,1)` is `ia(empty)`.
 
 Powers whose exponent is itself an interval expression:
 
-    ia(2,3)^ia(-1,2);                  /* ia(1/3,9), exact */
-    ia(2,2)^(1/2 + ia(0,1));           /* ia(1.414213562373095,2.8284271247461903), [√2, 2√2] */
-    ia(0.5,2)^(sin(ia(0,%pi)) + 1);    /* ia(0.25,4.0) */
+    ia(2,3)^ia(-1,2);                  /* ia(1/3,9,com), exact */
+    ia(2,2)^(1/2 + ia(0,1));           /* ia(1.414213562373095,2.8284271247461903,com), [√2, 2√2] */
+    ia(0.5,2)^(sin(ia(0,%pi)) + 1);    /* ia(0.25,4.0,com) */
 
 The number e as a limit, (1 + 1/n)^n with n = 1,000,000. The answer is
 the narrowest pair of doubles around the true value, 2.71828046931937688…:
 
     (1 + 1/ia(1000000,1000000))^ia(1000000,1000000);
-                                 /* ia(2.7182804693193767,2.718280469319377) */
+                                 /* ia(2.7182804693193767,2.718280469319377,com) */
 
 Complex disks, {center; radius}:
 
@@ -213,6 +223,21 @@ The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
+
+**2026-12-29. Decorations in Maxima, on by default.** Intervals now carry
+IEEE 1788 decorations: `ia(1,2)` is `ia(1,2,com)`, and each result shows its
+decoration (`com`, `dac`, `def` or `trv`; see "Decorations" under "Use").
+An interval that cannot exist, such as `ia(3,1)`, is now NaI, `ia(nai)`,
+with the same message as before. `ia_decorations: false$` gives the bare
+intervals of before, unchanged: `ia(4,6)`, and `ia(empty)` for `ia(3,1)`.
+Decorations are on whenever IA is loaded, and `kill(all)` turns them on
+again.
+New functions: `interval_decoration`, `interval_part`, `interval_new_dec`,
+`interval_set_dec` and `interval_naip`. A point result becomes a number only
+when it is `com`, so `ia(1,1)*x` is still `x`, but `sqrt(ia(-1,0))` is
+`ia(0,0,trv)`. Prototype 2 stays bare: loading it sets `ia_decorations` to
+false. The tests in `rtest_ia.mac` up to its new decorations section run
+with `ia_decorations: false`.
 
 **2026-12-28. Division is tight; reverse functions take 1788's short form.**
 The whole ITF1788 suite now also runs through Maxima, each case typed as a
@@ -426,8 +451,8 @@ through it, the other Maxima files. Then the operators, the functions and the
 named functions all work:
 
     load("IAstart.cld.lisp")$
-    ia(1,2) - ia(1,2);             /* ia(-1,1) */
-    interval_sub([1,2], [1,2]);    /* ia(-1,1) */
+    ia(1,2) - ia(1,2);             /* ia(-1,1,com) */
+    interval_sub([1,2], [1,2]);    /* ia(-1,1,com) */
 
 Loading only `intervalA-maxima.cld.lisp` gives the named functions, such as
 `interval_sub`, but not the operators: `23.0*ia(-2,8)` would stay as typed.
@@ -435,12 +460,69 @@ Loading only `intervalA-maxima.cld.lisp` gives the named functions, such as
 The switch `ia_ops` turns the interval operators off and on:
 
     ia_ops: false$                 /* Maxima's own + - * / ^, sin, ... and ":" */
-    ia(1,2) + ia(3,4);             /* ia(3,4)+ia(1,2), left alone */
+    ia(1,2) + ia(3,4);             /* ia(3,4,com)+ia(1,2,com), left alone */
     ia_ops: true$                  /* the interval versions again (the default) */
-    ia(1,2) + ia(3,4);             /* ia(4,6) */
+    ia(1,2) + ia(3,4);             /* ia(4,6,com) */
 
 While it is off, named ranges are kept but not applied, and `ia(...)`, the
 named functions (`interval_add`, ...), `∩`, `∪` and the disks still work.
+
+### Decorations
+
+IEEE 1788 has two kinds of interval: bare, and decorated. A decoration
+records how an interval was computed, from strongest to weakest:
+
+- `com`: every operation was defined and continuous on its inputs, and the
+  result is bounded
+- `dac`: the same, but the result may be unbounded
+- `def`: every operation was defined, but one may not be continuous (as
+  `floor` at a jump)
+- `trv`: nothing is known; some operation may have been used outside its
+  domain (as `sqrt` below 0)
+- `ill`: NaI, "Not an Interval", shown as `ia(nai)`
+
+The switch `ia_decorations` turns them on and off. It is true by default:
+loading IA and `kill(all)` both set it to true.
+
+    ia(1,2);                       /* ia(1,2,com) */
+    ia(1,inf);                     /* ia(1,inf,dac) */
+    ia(1,2,def) + ia(3,4);         /* ia(4,6,def): the weakest decoration wins */
+    sqrt(ia(-1,4));                /* ia(0,2,trv) */
+    ia(3,1);                       /* ia(nai), with a message */
+    ia(nai) + 1;                   /* ia(nai) */
+    ia_decorations: false$
+    ia(1,2) + ia(3,4);             /* ia(4,6), bare */
+    ia(3,1);                       /* ia(empty), with a message */
+
+While it is on:
+
+- `ia(a,b)` is `com`, or `dac` if unbounded (1788 `newDec`). `ia(a,b,dec)`
+  sets the decoration, weakened if it does not fit (1788 `setDec`): an
+  unbounded interval cannot be `com`, and `ill` gives NaI. The empty
+  interval, `ia(empty)`, is always `trv`.
+- A number counts as a `com` point, and an interval made while the switch
+  was off counts as `com` (or `dac`). A point result becomes a number only
+  when it is `com`; a `trv` point such as `sqrt(ia(-1,0))`, `ia(0,0,trv)`,
+  stays an interval so that its decoration is kept.
+- Each result has the weakest of its inputs' decorations and the
+  operation's own, as 1788 sets them for each operation (`d-interval-add`
+  and the rest in `intervalsC.cld.lisp`). Intersection, hull (`∩`, `∪`),
+  the reverse functions and cancellation always give `trv`.
+- NaI gives NaI from every operation. The numeric functions of NaI
+  (`interval_mid`, ...) are `und`, and its comparisons (`interval_subset`,
+  `interval_emptyp`, ...) are `false`.
+- `interval_decoration(X)` gives the decoration (1788 `decorationPart`),
+  `interval_part(X)` the bare interval (`intervalPart`; for NaI the empty
+  interval, with a message), `interval_new_dec(X)` and
+  `interval_set_dec(X, dec)` decorate one (`newDec`, `setDec`), and
+  `interval_naip(X)` tells whether X is NaI (`isNaI`).
+- Text and interchange carry the decoration: `interval_to_text(ia(1,inf))`
+  is `"[1, Inf]_dac"`, `interval_from_text("[1,2]_def")` is
+  `ia(1.0,2.0,def)`, and `interval_encode` gives 17 octets.
+
+While it is off, a typed decoration is ignored, NaI is the empty interval,
+and everything is as before 2026-12-29. The sign of an interval (`is`,
+`sign`) does not depend on its decoration.
 
 ## .lsp / .cld.lisp Convention
 
@@ -506,10 +588,12 @@ Current work is on updating my files so that they take over the Claude scaffoldi
     `interval_to_text(X, digits)`, `interval_to_text(X, digits, uncertain)`,
     `interval_to_exact(X)` and `interval_from_exact(s)`; interchange octets:
     `interval_encode(X)`, `interval_decode(list)`
+- Decorations (`ia_decorations`, on by default): see "Decorations" under
+  "Use"
 - 1788 exceptions show as a message, and the operation still returns its
   result: `ia(3,1)` prints
-  `interval: UndefinedOperation in numsToInterval: ends 3, 1` and gives
-  `ia(empty)`
+  `interval: UndefinedOperation in ia: ends 3, 1` and gives
+  `ia(nai)` (`ia(empty)` with `ia_decorations: false`)
 - Conversion of Maxima's ratios and infinities
 - Point results: when an operator or function gives a single point, Maxima
   shows the number, so `ia(1,1)*x` is `x` and `exp(ia(0,0))` is `1`
@@ -531,9 +615,9 @@ rounding in `intervals.lsp`: IA-tests 232 ok, 0 FAIL; `intervalsC-tests.cld.lisp
 whole ITF1788 suite 9,119 exact, 0 wider, 0 wrong, and the 18 known narrower
 (the same as the scaffolding alone); imagine-tests 60 ok; `rtest_ia.mac`
 405/406. The one Maxima check that failed then (reading `(%log %sin)` as a
-Lisp list) passes now. On 2026-12-29: `rtest_ia.mac` 482/482, and the
-whole ITF1788 suite through Maxima 7,423 exact, 0 wider, 0 wrong (see
-"Test Suite").
+Lisp list) passes now. On 2026-12-29, with decorations in Maxima:
+`rtest_ia.mac` 512/512, and the whole ITF1788 suite through Maxima 9,097
+exact (7,423 bare, 1,674 decorated), 0 wider, 0 wrong (see "Test Suite").
 
 The counts below were measured on the scaffolding alone, before 2026-12-24.
 
@@ -553,8 +637,9 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script tests/itl-tests.cld.lisp /path/to/ITF1788/
 
-- 482 checks for the Maxima operators, functions, named intervals, complex
-  rectangles and disks, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
+- 512 checks for the Maxima operators, functions, named intervals, complex
+  rectangles and disks, and decorations, in `rtest_ia.mac` (Maxima's test
+  format); all but the last 29 run with `ia_decorations: false`. Run from this folder:
 
       maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
@@ -588,16 +673,16 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
   intervals, numbers and symbols:
 
       load("IAstart.cld.lisp")$
-      ia(1,2) + ia(3,4);    /* ia(4,6) */
-      ia(1,2) + a;                /* a + ia(1,2) */
-      ia(5,7) - ia(1,2);    /* ia(3,6) */
-      ia(-2,1) * ia(3,4);   /* ia(-8,4) */
-      ia(1,2) / ia(3,4);    /* ia(1/4,2/3) */
-      ia(-3,2)^2;                 /* ia(0,9) */
-      1/ia(0,4);                  /* ia(1/4,inf) */
-      ia(-3,2)^3;                 /* ia(-27,8) */
-      ia(-2,3)^4;                 /* ia(0,81) */
-      ia(1,2)^(-2);               /* ia(1/4,1) */
+      ia(1,2) + ia(3,4);          /* ia(4,6,com) */
+      ia(1,2) + a;                /* a + ia(1,2,com) */
+      ia(5,7) - ia(1,2);          /* ia(3,6,com) */
+      ia(-2,1) * ia(3,4);         /* ia(-8,4,com) */
+      ia(1,2) / ia(3,4);          /* ia(1/4,2/3,com) */
+      ia(-3,2)^2;                 /* ia(0,9,com) */
+      1/ia(0,4);                  /* ia(1/4,inf,trv): 1/x is not defined at 0 */
+      ia(-3,2)^3;                 /* ia(-27,8,com) */
+      ia(-2,3)^4;                 /* ia(0,81,com) */
+      ia(1,2)^(-2);               /* ia(1/4,1,com) */
 
 - Named intervals are considered objects; they follow interval rules, except in an
 x - x case, whereby they cancel, as same-objects.
@@ -605,31 +690,32 @@ x - x case, whereby they cancel, as same-objects.
       x: ia(1, 3)$      /* or setrange(x, 1, 3)$ */
       y: ia(5, 6)$
       x - x;          /* 0 */
-      x + y;          /* ia(6,9) */
-      x - y;          /* ia(-5,-2) */
-      2*x - x;        /* ia(1,3) */
+      x + y;          /* ia(6,9,com) */
+      x - y;          /* ia(-5,-2,com) */
+      2*x - x;        /* ia(1,3,com) */
 
   Assigning again replaces the range: `x: x + 1` gives `x` the range
-  [2,4], and `x: 5` makes `x` an ordinary variable again. `kill(x)` or
+  [2,4] (`ia(2,4,com)`), and `x: 5` makes `x` an ordinary variable again. `kill(x)` or
   `unsetrange(x)` removes the range. An assignment whose value is an
   expression keeps the names in it: after `s: x + y`, `s - x` is `y`, so
-  `ia(5,6)`. Only a variable assigned at top level gets a range;
+  `ia(5,6,com)`. Only a variable assigned at top level gets a range;
   function parameters, `block` locals and subscripted variables (`a[1]`)
   hold the interval as an ordinary value, so there `w - w` is
-  `ia(-2,2)`. A named range is not listed in `values`. With a range set, `x*x` gives the tight square
-  (`setrange(x,-3,2)$ x*x;` is `ia(0,9)`), because Maxima turns it into
+  `ia(-2,2,com)`. A named range is not listed in `values`. With a range set, `x*x` gives the tight square
+  (`setrange(x,-3,2)$ x*x;` is `ia(0,9,com)`), because Maxima turns it into
   `x^2` first.
 
 - An end may be a real constant, which IA encloses itself:
-  `ia(0, sqrt(2))` is `ia(0, 1.4142135623730951)`, and `ia(-sqrt(2), 0)` has
+  `ia(0, sqrt(2))` is `ia(0, 1.4142135623730951, com)`, and `ia(-sqrt(2), 0)` has
   the double just below the square root as its low end. An end with a
   variable in it, as in `ia(p,q)`, is an error.
 - `∩` (intersection) as an operator: `ia(1,3) ∩ ia(2,4)` is
-  `ia(2,3)`; with symbols, `x ∩ y` stays as typed.
+  `ia(2,3,trv)` (1788 decorates intersection and hull `trv`); with
+  symbols, `x ∩ y` stays as typed.
 - `∪` (union) as an operator, the same as `interval_hull`:
-  `ia(2,4) ∪ ia(3,5)` is `ia(2,5)`. When the two do not meet,
+  `ia(2,4) ∪ ia(3,5)` is `ia(2,5,trv)`. When the two do not meet,
   the result also covers the gap: `ia(1,2) ∪ ia(3,4)` is
-  `ia(1,4)`.
+  `ia(1,4,trv)`.
 - Order of operations: the same as for numbers, `^`, then `*` and `/`, then `+`
   and `-` (`-X^2` is `-(X^2)`, and `A - B - C` is `(A - B) - C`). `∩` comes
   after all of these, then `∪`, then comparisons such as `=`. So `A + B ∩ C`
@@ -637,7 +723,7 @@ x - x case, whereby they cancel, as same-objects.
   `A ∪ (B ∩ C)`. Use parentheses for any other grouping.
 - `[a,b]` as an interval: loading `intervalA-ops.cld.lisp` sets and prints
   `interval_lists: true`. Then `+ - * / ^` (and `∩`, `∪`) read a list of two
-  numbers as an interval: `[minf,2]*[3,5]` is `ia(minf,10)`. A list on its
+  numbers as an interval: `[minf,2]*[3,5]` is `ia(minf,10,dac)`. A list on its
   own, a list of any other length, and a list combined with a symbol
   (`x*[1,2]`) stay ordinary Maxima lists. This applies only to
   arithmetic you type, including variables that hold a list. `[x,y]` works once
@@ -646,9 +732,9 @@ x - x case, whereby they cancel, as same-objects.
   Maxima's ordinary lists, so inside functions write `ia(a,b)`.
   `interval_lists: false` turns it off everywhere.
 - `minf` is minus infinity. `-inf` is also accepted as an end and becomes
-  `minf`: `ia(-inf,2)` is `ia(minf,2)`.
+  `minf`: `ia(-inf,2)` is `ia(minf,2,dac)`.
 - `%pi` and `%e` can be ends: `ia(%pi,4)` is
-  `ia(3.141592653589793,4)`, the low end being the double just below
+  `ia(3.141592653589793,4,com)`, the low end being the double just below
   pi. The same goes for `setrange`.
 
 **Intervals in algebraic expressions (current work)**
@@ -656,19 +742,19 @@ x - x case, whereby they cancel, as same-objects.
 An interval can replace a variable in a polynomial or a rational expression,
 by `subst`, `ev`, a function definition or a named range:
 
-      subst(ia(1,2), x, x^2 - 3*x + 2);        /* ia(-3,3) */
-      f(t) := t^2 + 3*t + 1$  f(ia(-3,2));     /* ia(-8,16) */
-      subst(ia(1,2), x, (x+1)/(x+2));          /* ia(1/2,1) */
-      ia(2,3)^ia(1,2);                   /* ia(2,9) */
-      ia(2,3)^(5 - ia(0,1));             /* ia(16,243) */
+      subst(ia(1,2), x, x^2 - 3*x + 2);        /* ia(-3,3,com) */
+      f(t) := t^2 + 3*t + 1$  f(ia(-3,2));     /* ia(-8,16,com) */
+      subst(ia(1,2), x, (x+1)/(x+2));          /* ia(1/2,1,com) */
+      ia(2,3)^ia(1,2);                         /* ia(2,9,com) */
+      ia(2,3)^(5 - ia(0,1));                   /* ia(16,243,com) */
 
 The limitations found so far:
 
 | Limitation | Example |
 |---|---|
 | An expression with a symbol that has no range is left unevaluated | `ia(1,2)^x`, and `ia(1,2)^(5 - x + ia(1,2))` becomes `ia(1,2)^(ia(6,7)-x)` |
-| `%pi` and `%e` stand in as two doubles that enclose them, so results are slightly wider than the true range | `sin(%pi*ia(0,1))` gives `ia(-3.2e-16,1.0)` |
-| `tan` of an interval that may contain a pole is the whole line, not two pieces | `tan(ia(1,2))` gives `ia(minf,inf)` |
+| `%pi` and `%e` stand in as two doubles that enclose them, so results are slightly wider than the true range | `sin(%pi*ia(0,1))` gives `ia(-3.2e-16,1.0,com)` |
+| `tan` of an interval that may contain a pole is the whole line, not two pieces | `tan(ia(1,2))` gives `ia(minf,inf,trv)` |
 | Functions outside IEEE 1788 are left unevaluated | `gamma`, `erf`, `sec` of an interval |
 | The dependency problem: each occurrence of a variable is independent, so the result can be much wider than the true range | `x^2 - 3*x + 2` on [1,2] gives `[-3,3]`; the true range is about `[-0.25,0]` |
 | Named ranges apply everywhere, including to the output of other commands | after `setrange(p,1,2)`, `solve(p^2=4)` shows `[ia(1,2) = -2, ...]` |
@@ -692,7 +778,7 @@ tight.
 | `ia-expt-2` (in `intervalA-maxima-2.cld.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `ia(n,n)`, still go to `ia-expt` |
 | `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, `ia-asin`, `ia-acos`, `ia-atan`, `ia-sinh`, `ia-cosh`, `ia-tanh`, `ia-asinh`, `ia-acosh`, `ia-atanh`, `ia-floor`, `ia-ceiling`, `ia-signum`, hooked on `%sin`, `%cos`, ..., `$floor`, `$ceiling`, `%signum` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
 | `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
-| `$ia` | the typed `ia(a,b)` itself: checks numbers, encloses constant ends (`end-value`, `constant-enclosure`), gives `ia(empty)`, with a message, for a reversed or impossible pair, and is an error for an end with a variable in it; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
+| `$ia` | the typed `ia(a,b)` or `ia(a,b,dec)` itself: checks numbers, encloses constant ends (`end-value`, `constant-enclosure`), decorates the result while `ia_decorations` is true, gives `ia(nai)` (bare: `ia(empty)`), with a message, for a reversed or impossible pair, and is an error for an end with a variable in it; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
 | `simp-ia-held` and `simp-ia-noun`, the simplifiers of `$ia` and `%ia` | a quoted `'ia(a,b)` is checked as typing it would be, so its ends cannot get past the checks |
 | `ia-sign`, the `sign-function` of `%ia` | the sign of an interval for Maxima's sign code (`is`, `sign`, `<`, `>`, and the sign questions of `integrate`, `limit`, `solve`), from its ends |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
@@ -825,7 +911,8 @@ checked against the text of the standard.
   `interval-mul-rev-to-pair`.
 - Exceptions: Common Lisp conditions raised with `signal`, so that by default
   the operation goes on and returns its result.
-- Decorations: com, dac, def, trv, ill, for every operation (`d-` functions).
+- Decorations: com, dac, def, trv, ill, for every operation (`d-` functions);
+  in Maxima, on by default (`ia_decorations`).
 - Text: input in the 1788 forms (`text-to-interval`), output rounded outward
   (`interval-to-text`), exact text both ways, and the binary64 interchange
   encoding.
@@ -845,7 +932,7 @@ checked against the text of the standard.
   handled by the Maxima interface (exact on the way in, rounded outward at
   `fpprec` on the way out), not yet as a second 1788 format (see
   "Conformance notes").
-- Decorations are reachable only from Lisp, not yet from Maxima.
+- Prototype 2 (see "Prototypes") works on bare intervals only.
 - Speed: a function value takes about 5 ms, since each is computed with
   exact rationals.
 - No claim of conformance: this has been tested against ITF1788, not checked
@@ -867,8 +954,8 @@ checked against the text of the standard.
 
 - With `interval_empty_form: false`, an empty result cannot be used as input.
 - In a typed product, each factor is treated as independent, so
-  `ia(-3,2)*ia(-3,2)` is `ia(-6,9)`; `ia(-3,2)^2` is
-  the tight `ia(0,9)`.
+  `ia(-3,2)*ia(-3,2)` is `ia(-6,9,com)`; `ia(-3,2)^2` is
+  the tight `ia(0,9,com)`.
 - `sqrt` and fractional powers of an interval below 0: a wholly negative base is
   the empty interval, and an interval that crosses 0 is clipped to start at 0.
   Odd roots of negative numbers (the cube root of -8) are not evaluated that way.
@@ -890,8 +977,8 @@ checked against the text of the standard.
   `ia(1.0,2.0)/10.0`, it is divided by IA, rounded outward.
 - `%pi` and `%e` are replaced only where they stand next to an interval as a
   plain term or factor, so `ia(1,2)+%pi-%pi` gives
-  `ia(4.14...,5.14...) - %pi`, and `ia(1,2)*%pi/%pi` gives
-  `ia(3.14...,6.28...)/%pi`. Both are true, but not simplified.
+  `ia(4.14...,5.14...,com) - %pi`, and `ia(1,2)*%pi/%pi` gives
+  `ia(3.14...,6.28...,com)/%pi`. Both are true, but not simplified.
 
 **Known errors**
 
@@ -982,6 +1069,8 @@ To try it, in a Maxima built with the change, from the IA folder:
     ia(1,2)^2;                   /* ia(1,4) */
 
 `ia_ops: false$` and `ia_ops: true$` switch it off and on, as usual.
+Prototype 2 works on bare intervals only, so loading it sets
+`ia_decorations` to false.
 
 ## To do
 
@@ -1082,7 +1171,7 @@ To try it, in a Maxima built with the change, from the IA folder:
 ### Longer term: IEEE 1788
 
 Ticked items are in `intervalsC.cld.lisp` (see "IEEE 1788 functions"), passing
-ITF1788, and reachable from Maxima (decorations from Lisp only).
+ITF1788, and reachable from Maxima.
 
 - [x] Constants and other constructors: empty, entire, textToInterval, setDec
 - [x] Validation and exceptions: invalid endpoints, NaI, signals

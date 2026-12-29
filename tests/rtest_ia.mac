@@ -15,7 +15,12 @@
  *   bigfloat ends is compared exactly, as text, with string().
  * - Named intervals and [a,b] lists work at the Maxima prompt, which a test
  *   file does not use; ia_typed("...") evaluates its input as the prompt does.
+ * - The tests up to the section "Decorations" are for bare intervals, so
+ *   they run with ia_decorations: false; that section turns it on.
  */
+
+(ia_decorations: false, 0);
+0$
 
 (interval_empty_form: interval_empty, 0);
 0$
@@ -1421,7 +1426,7 @@ ia(-2,2)$
 ia(2,3)$
 
 /* kill all ranges */
-(ax: ia(1,3), kill(all), load("IAstart.cld.lisp"), ax + 1);
+(ax: ia(1,3), kill(all), load("IAstart.cld.lisp"), ia_decorations: false, ax + 1);
 ax+1$
 
 /* A point result, [a, a], is the number a (point-simplify); see result-value */
@@ -2015,4 +2020,118 @@ x - x^3/6$
 
 /* forget named ranges */
 (?\*ranges\*: false, 0);
+0$
+
+/* ------------------------------------------------------------------
+   Decorations (IEEE 1788 section 8), with ia_decorations: true, the
+   default.  A typed interval is com, or dac if unbounded; each result
+   takes the weakest of its inputs' decorations and the operation's own.
+   ------------------------------------------------------------------ */
+
+(ia_decorations: true, interval_empty_form: interval_empty, 0);
+0$
+
+[ia(1,2), ia(1,inf), ia(minf,inf), ia(empty)];
+[ia(1,2,com), ia(1,inf,dac), ia(minf,inf,dac), ia(empty)]$
+
+/* a typed decoration is kept, weakened to fit (setDec) */
+[ia(1,2,def), ia(1,2,trv), ia(1,inf,com), ia(empty)];
+[ia(1,2,def), ia(1,2,trv), ia(1,inf,dac), ia(empty)]$
+
+/* an interval that cannot exist is NaI */
+[ia(3,1), ia(inf,inf), ia(true,2), ia(1,2,ill), ia(nai)];
+[ia(nai), ia(nai), ia(nai), ia(nai), ia(nai)]$
+
+/* com in, com out */
+[ia(1,2) + ia(3,4), ia(1,2) * 3, ia(1,2) / ia(3,4), ia(-2,3)^2, ia(2,3)^ia(1,2)];
+[ia(4,6,com), ia(3,6,com), ia(1/4,2/3,com), ia(0,9,com), ia(2,9,com)]$
+
+/* the weakest input decoration wins */
+[ia(1,2,def) + ia(3,4), ia(1,2,dac) * ia(3,4,trv), max(ia(1,2), ia(0,5,def))];
+[ia(4,6,def), ia(3,8,trv), ia(1,5,def)]$
+
+/* the operation's own decoration: not defined on all of X gives trv */
+[sqrt(ia(-1,4)), 1/ia(0,1), log(ia(0,1)), asin(ia(0,2))];
+[ia(0,2,trv), ia(1,inf,trv), ia(minf,0,trv), ia(0,1.5707963267948968,trv)]$
+
+/* defined everywhere but not continuous: def; continuous: com */
+[floor(ia(1,3)), floor(ia(1/2,3/4)), sqrt(ia(4,9))];
+[ia(1,3,def), 0, ia(2,3,com)]$
+
+/* an unbounded result of bounded com inputs is dac (overflow) */
+ia(1,2) * 1.0e308;
+ia(1.0e308,inf,dac)$
+
+/* NaI goes through everything */
+[ia(nai) + 1, sin(ia(nai)), ia(nai) * ia(1,2), ia(nai) ∩ ia(1,2)];
+[ia(nai), ia(nai), ia(nai), ia(nai)]$
+
+/* ∩ and ∪ give trv */
+[ia(1,2) ∩ ia(0,3), ia(1,2) ∪ ia(3,4)];
+[ia(1,2,trv), ia(1,4,trv)]$
+
+/* a com point is a number; other points stay intervals */
+[ia(1,1)*x, ia(2,2) + ia(3,3), sqrt(ia(-1,0))];
+[x, 5, ia(0,0,trv)]$
+
+/* numeric functions of NaI are und, comparisons false */
+[interval_mid(ia(nai)), interval_wid(ia(nai)), interval_emptyp(ia(nai)),
+ interval_subset(ia(nai), ia(1,2)), interval_mid(ia(1,3,trv))];
+[und, und, false, false, 2]$
+
+/* the decoration functions */
+[interval_decoration(ia(1,2,def)), interval_decoration(ia(1,inf)),
+ interval_decoration(ia(nai)), interval_decoration(ia(empty)), interval_decoration(3)];
+[def, dac, ill, trv, com]$
+
+/* interval_part is bare: compared as text, since a typed ia(1,2) is com */
+string([interval_part(ia(1,2,def)), interval_part(ia(nai))]);
+"[ia(1,2),ia(empty)]"$
+
+[interval_new_dec(ia(1,2,trv)), interval_set_dec(ia(1,inf), com), interval_set_dec(ia(1,2), ill)];
+[ia(1,2,com), ia(1,inf,dac), ia(nai)]$
+
+[interval_naip(ia(nai)), interval_naip(ia(empty)), interval_naip(ia(1,2))];
+[true, false, false]$
+
+/* named functions: decorated results */
+[interval_add(ia(1,2), [3,4]), interval_sqr_rev(ia(1,4)), interval_pown(ia(-2,3), 2)];
+[ia(4,6,com), ia(-2,2,trv), ia(0,9,com)]$
+
+interval_mul_rev_to_pair(ia(-1,1), ia(1,2));
+[ia(minf,-1,trv), ia(1,inf,trv)]$
+
+/* text and interchange */
+[interval_from_text("[1,2]_def"), interval_from_text("[3,1]"), interval_from_text("[nai]")];
+[ia(1.0,2.0,def), ia(nai), ia(nai)]$
+
+[interval_to_text(ia(1,inf)), interval_to_text(ia(nai)), interval_to_exact(ia(1/3,1/2,def))];
+["[1, Inf]_dac", "[nai]", "[1/3,1/2]_def"]$
+
+interval_decode(interval_encode(ia(1,2,def)));
+ia(1.0,2.0,def)$
+
+length(interval_encode(ia(1,2)));
+17$
+
+/* lists: [3,1] as an interval is NaI */
+ia_typed("[1,2] + [3,1]");
+ia(nai)$
+
+/* named ranges keep their decoration */
+ia_typed("(xd: ia(1,3,def), [xd - xd, xd + 1])");
+[0, ia(2,4,def)]$
+
+/* signs ignore the decoration */
+[sign(ia(1,2,trv)), is(ia(1,2,def) < 3), sign(ia(nai))];
+[pos, true, pnz]$
+
+/* switched off: bare again, the decoration ignored, NaI empty */
+(ia_decorations: false, [ia(1,2,def), ia(1,2,def) + 1, ia(nai), ia(3,1)]);
+[ia(1,2), ia(2,3), ia(empty), ia(empty)]$
+
+errcatch(ia_decorations: 7);
+[]$
+
+(ia_decorations: true, ?\*ranges\*: false, 0);
 0$

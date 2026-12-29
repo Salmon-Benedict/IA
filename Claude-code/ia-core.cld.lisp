@@ -39,6 +39,8 @@ an interval, lists as intervals, and ia(1,1)*x as x.  Also, 0 times the
 empty interval is 0 (IEEE 1788 says empty), because Maxima makes 0*x into 0
 before it asks the hook; no test covers it.
 
+Prototype 2 is for bare intervals: loading it sets ia_decorations to false.
+
 Written by Claude (an AI) for Stewart Breier's interval package.
 |#
 
@@ -98,4 +100,8 @@ Maxima, so that Maxima then simplifies the power as usual."
          (get 'mtimes 'operators) 'simptimes
          (get 'mexpt 'operators) 'simpexpt)
    (ia-core-register $ia_ops)
-   (format t "~&ia-core: + * ^ of intervals now done by Maxima's simplifier.~%")))
+   ;; Prototype 2 works on bare intervals only (decorations are not carried
+   ;; through Maxima's simplifier yet).
+   (setf $ia_decorations nil)
+   (format t "~&ia-core: + * ^ of intervals now done by Maxima's simplifier.~%")
+   (format t "~&ia-core: ia_decorations: false (prototype 2 is bare only).~%")))

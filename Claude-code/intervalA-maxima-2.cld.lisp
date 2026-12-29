@@ -27,11 +27,9 @@ The numerical work is in intervalsC.cld.lisp.
 ;;; Helpers
 
 (defun numeric-interval-p (x)
-"An interval whose ends are all numbers, inf or minf, or the empty interval
-(not ia(x) with one argument, kept as typed)."
-  (and (interval-p x)
-       (or (equal (cdr x) '($empty))
-           (and (= (length (cdr x)) 2) (every #'end-number-p (cdr x))))))
+"An interval whose ends are all numbers, inf or minf (decorated or not), or
+the empty interval, or NaI (not ia(x) with one argument, kept as typed)."
+  (numeric-ends-p x))
 
 (defun as-interval (x)
 "emptyset (while interval_empty_form is emptyset) as the empty interval;
@@ -43,12 +41,12 @@ anything else unchanged."
   (or (numeric-interval-p x) (numberp (from-max x)) (constant-pair x)))
 
 (defun apply-interval-fn (fn x)
-"Apply the library function FN (lo hi) to the operand x; the result is an
-interval, a number when it is a single point, or the empty interval when FN
-returns nil."
-  (let* ((p (interval-pair x))
-         (r (funcall fn (first p) (second p))))
-    (result-value (first r) (second r))))
+"Apply the library function FN (a symbol, such as interval-sin) to the
+operand x, by ia-call (decorated while ia_decorations is true); the result is
+an interval, a number when it is a single com point, the empty interval, or
+NaI."
+  (let ((r (ia-call fn (ia-operand x))))
+    (result-value (first r) (second r) (third r))))
 
 ;;; Functions of one argument: sin, cos, tan, log, abs
 ;;; Each hook takes over Maxima's own simplifier only for a numeric interval,
@@ -76,7 +74,7 @@ for ia_ops."
                                 (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
               (arg (first args)))
          (cond ((and args (null (rest args)) (numeric-interval-p arg))
-                (apply-interval-fn #',fn arg))
+                (apply-interval-fn ',fn arg))
                (t (funcall (get ',op 'ia-original-operators) x w z))))))
      (setf (get ',op 'operators) ',name)))
 
@@ -119,10 +117,9 @@ ARITY, if given, is the number of arguments required."
                                (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
          (if (and args (some #'interval-p args) (every #'usable-operand-p args)
                   ,(if arity `(= (length args) ,arity) t))
-             (let ((r (reduce (lambda (p q) (funcall #',fn (first p) (second p)
-                                                     (first q) (second q)))
-                              (mapcar #'interval-pair args))))
-               (result-value (first r) (second r)))
+             (let ((r (reduce (lambda (p q) (ia-call ',fn p q))
+                              (mapcar #'ia-operand args))))
+               (result-value (first r) (second r) (third r)))
              (funcall (get ',op 'ia-original-operators) x w z)))))
      (setf (get ',op 'operators) ',name)))
 
@@ -157,10 +154,8 @@ or constant (or the other way round) by interval-div-tight."
              (funcall (get 'mquotient 'ia-original-operators) x w z))
             ((and (or (numeric-interval-p num) (numeric-interval-p den))
                   (usable-operand-p num) (usable-operand-p den))
-             (let ((a (interval-pair num)) (b (interval-pair den)))
-               (let ((r (interval-div-tight (first a) (second a)
-                                            (first b) (second b))))
-                 (result-value (first r) (second r)))))
+             (let ((r (ia-call 'interval-div-tight (ia-operand num) (ia-operand den))))
+               (result-value (first r) (second r) (third r))))
             (t (funcall (get 'mquotient 'ia-original-operators) x w z))))))
 
 (setf (get 'mquotient 'operators) 'ia-quotient)
@@ -194,16 +189,14 @@ or constant (or the other way round) by interval-div-tight."
         (when (and (integerp (first pp)) (eql (first pp) (second pp)))
           (return-from ia-expt-2 (ia-expt (list (car x) base (first pp)) w t)))))
     (cond ((and (eq base '$%e) (numeric-interval-p power))
-           (apply-interval-fn #'interval-exp power))
+           (apply-interval-fn 'interval-exp power))
           ((and (usable-operand-p base) (usable-operand-p power)
                 (or (interval-p base) (interval-p power))
                 (not (and (interval-p base) (integerp power))))
            ;; IEEE 1788 pow: x > 0, or x = 0 with y > 0.  Exact inputs with
            ;; an exact answer give it exactly: (4 9) with 1/2 is (2 3).
-           (let* ((bp (interval-pair base))
-                  (pp (interval-pair power))
-                  (r (interval-pow (first bp) (second bp) (first pp) (second pp))))
-             (result-value (first r) (second r))))
+           (let ((r (ia-call 'interval-pow (ia-operand base) (ia-operand power))))
+             (result-value (first r) (second r) (third r))))
           ;; whole-number power of a numeric interval: interval-pown
           ((and (numeric-interval-p base) (integerp power))
            (ia-expt (list (car x) base power) w t))
@@ -250,11 +243,21 @@ false, and keywords (from interval-overlap) as symbols."
         ((and (eq *bigfloat-ends* t) (rationalp v)) ($bfloat (to-max v)))
         (t (to-max v))))
 
+(defun nai-value (r)
+  "What a numeric or boolean function gives for NaI (1788 section 12.12.9):
+false for a boolean, and NaN (und) for a number; R is its value for the
+empty interval, which tells which kind the function is."
+  (cond ((member r '(t nil)) nil)
+        ((and (consp r) (not (eq (car r) 'mlist))) (list 'nan 'nan))
+        (t 'nan)))
+
 (defmacro def-named (mname fn kinds result)
   "Define the Maxima function MNAME on the library function FN.  KINDS lists
 the argument kinds (i, n, k, and x: an interval that may be left out, as the
 last arguments, and is then ia(minf, inf)); RESULT is i (interval), ii (two
-intervals, as a list), v (value) or vv (two values, as a list)."
+intervals, as a list), v (value) or vv (two values, as a list).  Interval
+results are decorated while ia_decorations is true (FN's d- version); values
+are computed on the bare intervals, and NaI gives und or false."
   (let* ((vars (loop for nil in kinds collect (gensym)))
          (lambda-list
            (loop with opt = nil
@@ -268,14 +271,36 @@ intervals, as a list), v (value) or vv (two values, as a list)."
        ,@(loop for v in vars for k in kinds
                collect `(ia-check-arg ',mname ,v ',k))
        (with-bigfloat-ends
-         (let ((r (apply #',fn (append ,@(loop for v in vars for k in kinds
-                                               collect `(ia-arg ,v ',k))))))
-           ,(ecase result
-              (i '(make-interval (first r) (second r)))
-              (ii '(list '(mlist) (make-interval (first (first r)) (second (first r)))
-                         (make-interval (first (second r)) (second (second r)))))
-              (v '(ia-value r))
-              (vv '(list '(mlist) (ia-value (first r)) (ia-value (second r))))))))))
+         ,(ecase result
+            (i `(let ((r (apply #'ia-call ',fn
+                                (append
+                                 (list ,@(loop for v in vars for k in kinds
+                                               when (member k '(i x))
+                                                 collect `(ia-operand (as-interval ,v))))
+                                 (list ,@(loop for v in vars for k in kinds
+                                               unless (member k '(i x))
+                                                 collect `(from-max ,v)))))))
+                  (make-interval (first r) (second r) (third r))))
+            (ii `(let ((r (if $ia_decorations
+                              (d-interval-mul-rev-to-pair
+                               ,@(loop for v in vars collect `(ia-operand (as-interval ,v))))
+                              (apply #',fn (append ,@(loop for v in vars for k in kinds
+                                                           collect `(ia-arg ,v ',k)))))))
+                   (list '(mlist) (make-interval (first (first r)) (second (first r))
+                                                 (third (first r)))
+                         (make-interval (first (second r)) (second (second r))
+                                        (third (second r))))))
+            ((v vv)
+             `(let* ((nai (and $ia_decorations
+                               (or ,@(loop for v in vars for k in kinds
+                                           when (member k '(i x))
+                                             collect `(nai-form-p ,v)))))
+                     (r (apply #',fn (append ,@(loop for v in vars for k in kinds
+                                                     collect `(ia-arg ,v ',k)))))
+                     (r (if nai (nai-value r) r)))
+                ,(if (eq result 'v)
+                     '(ia-value r)
+                     '(list '(mlist) (ia-value (first r)) (ia-value (second r)))))))))))
 
 ;; numeric functions
 (def-named $interval_inf interval-inf (i) v)
@@ -337,9 +362,12 @@ intervals, as a list), v (value) or vv (two values, as a list)."
   (ia-check-arg '$interval_pown_rev n 'k)
   (ia-check-arg '$interval_pown_rev x 'i)
   (with-bigfloat-ends
-    (let* ((cp (interval-pair c)) (xp (interval-pair x))
-           (r (interval-pown-rev (first cp) (second cp) n (first xp) (second xp))))
-      (make-interval (first r) (second r)))))
+    (let* ((c (ia-operand (as-interval c))) (x (ia-operand (as-interval x)))
+           (r (if $ia_decorations
+                  (d-interval-pown-rev c x n)
+                  (or (interval-pown-rev (first c) (second c) n (first x) (second x))
+                      (list nil nil)))))
+      (make-interval (first r) (second r) (third r)))))
 
 ;; constructors from text
 (defun $interval_from_text (text)
@@ -347,8 +375,8 @@ intervals, as a list), v (value) or vv (two values, as a list)."
 \"3.56?1\", \"[empty]\", ...  Invalid text gives the empty interval, with a
 message."
   (with-bigfloat-ends
-    (let ((r (text-to-interval text)))
-      (make-interval (first r) (second r)))))
+    (let ((r (if $ia_decorations (d-text-to-interval text) (text-to-interval text))))
+      (make-interval (first r) (second r) (third r)))))
 
 ;; text output and exact text (IEEE 1788 sections 13.4, 14.4)
 (defun $interval_to_text (x &optional (digits 17) (form '$inf_sup))
@@ -357,35 +385,48 @@ contains X: interval_to_text(X), (X, digits), or (X, digits, uncertain) for
 the form m?r."
   (ia-check-arg '$interval_to_text x 'i)
   (with-bigfloat-ends
-    (let ((p (interval-pair x)))
-      (interval-to-text (first p) (second p) :digits digits
+    (let ((p (ia-operand (as-interval x))))
+      (interval-to-text (first p) (second p) :digits digits :dec (third p)
                         :form (if (eq form '$uncertain) :uncertain :inf-sup)))))
 
 (defun $interval_to_exact (x)
   "Text that interval_from_exact reads back as exactly X."
   (ia-check-arg '$interval_to_exact x 'i)
   (with-bigfloat-ends
-    (let ((p (interval-pair x)))
-      (interval-to-exact (first p) (second p)))))
+    (let ((p (ia-operand (as-interval x))))
+      (interval-to-exact (first p) (second p) (third p)))))
 
 (defun $interval_from_exact (text)
   "The interval written by interval_to_exact, with no rounding."
   (with-bigfloat-ends
     (let ((r (exact-to-interval text)))
-      (make-interval (first r) (second r)))))
+      (if $ia_decorations
+          (let ((r (cond ((null r) (list nil nil 'trv))
+                         ((third r) r)
+                         (t (new-dec (first r) (second r))))))
+            (make-interval (first r) (second r) (third r)))
+          (make-interval (first r) (second r))))))
 
 (defun $interval_encode (x)
-  "The 16 interchange octets of X (IEEE 754 binary64 low end, then high end)."
+  "The 16 interchange octets of X (IEEE 754 binary64 low end, then high end),
+and a 17th for the decoration while ia_decorations is true."
   (ia-check-arg '$interval_encode x 'i)
   (with-bigfloat-ends
-    (let ((p (interval-pair x)))
-      (cons '(mlist) (interval-encode (first p) (second p))))))
+    (let ((p (ia-operand (as-interval x))))
+      (cons '(mlist) (interval-encode (first p) (second p) (third p))))))
 
 (defun $interval_decode (octets)
-  "The interval from 16 interchange octets (a Maxima list)."
+  "The interval from 16 interchange octets (a Maxima list), or 17 with a
+decoration.  While ia_decorations is false the decoration is dropped (NaI is
+then the empty interval); while it is true, 16 octets are decorated by 1788
+newDec."
   (with-bigfloat-ends
     (let ((r (interval-decode (rest octets))))
-      (make-interval (first r) (second r)))))
+      (cond ((not $ia_decorations) (make-interval (first r) (second r)))
+            ((third r) (make-interval (first r) (second r) (third r)))
+            ((null r) (make-interval nil nil 'trv))
+            (t (let ((d (new-dec (first r) (second r))))
+                 (make-interval (first d) (second d) (third d))))))))
 
 ;; X ∩ Y (intersection) and X ∪ Y (hull) of two intervals (or numbers), as
 ;; infix operators.  Anything else, such as x ∩ y with symbols, is left as
@@ -407,21 +448,78 @@ the form m?r."
     (if (and (= (length args) 2) (usable-operand-p a) (usable-operand-p b)
              (or (interval-p a) (interval-p b)))
         (with-bigfloat-ends
-          (let* ((p (interval-pair a)) (q (interval-pair b))
-                 (r (funcall fn (first p) (second p) (first q) (second q))))
-            (result-value (first r) (second r))))
+          (let ((r (ia-call fn (ia-operand a) (ia-operand b))))
+            (result-value (first r) (second r) (third r))))
         (cons (list (caar x) 'simp) args))))
 
 (defun ia-intersect (x w z)
   "Maxima's simplifier for A ∩ B: the intersection, by interval-intersect."
   (declare (ignore w))
-  (ia-set-op #'interval-intersect x z))
+  (ia-set-op 'interval-intersect x z))
 
 (defun ia-union (x w z)
   "Maxima's simplifier for A ∪ B: the hull (the smallest interval holding
 both), by interval-hull."
   (declare (ignore w))
-  (ia-set-op #'interval-hull x z))
+  (ia-set-op 'interval-hull x z))
 
 (setf (get '|$∩| 'operators) 'ia-intersect)
 (setf (get '|$∪| 'operators) 'ia-union)
+
+;;; ------------------------------------------------------------------
+;;; Decorations as named functions (1788 section 8): newDec, intervalPart,
+;;; decorationPart, setDec, isNaI.  They work whether ia_decorations is on
+;;; or off.
+;;; ------------------------------------------------------------------
+
+(defun dec-arg (name dec)
+  "The library decoration for the Maxima symbol DEC, or an error."
+  (or (cdr (assoc dec (cons '($ill . ill) *max-decorations*)))
+      (merror "~M: the decoration must be com, dac, def, trv or ill; found ~M" name dec)))
+
+(defun $interval_decoration (x)
+  "1788 decorationPart: com, dac, def, trv, or ill for NaI.  A bare interval
+or a number has the decoration 1788 newDec gives it: com, or dac if
+unbounded (trv if empty)."
+  (ia-check-arg '$interval_decoration x 'i)
+  (let ((d (or (and (interval-p x) (form-dec x))
+               (third (let ((p (interval-pair (as-interval x))))
+                        (new-dec (first p) (second p)))))))
+    (if (eq d 'ill) '$ill (dec-to-max d))))
+
+(defun $interval_part (x)
+  "1788 intervalPart: X without its decoration, as a bare ia(a, b).  For NaI
+it is the empty interval, with the message IntvlPartOfNaI."
+  (ia-check-arg '$interval_part x 'i)
+  (with-bigfloat-ends
+    (if (nai-form-p x)
+        (progn (interval-part (nai)) (make-interval nil nil))
+        (let ((p (interval-pair (as-interval x))))
+          (make-interval (first p) (second p))))))
+
+(defun $interval_new_dec (x)
+  "1788 newDec: the bare part of X decorated com, or dac if unbounded, or trv
+if empty.  NaI stays NaI."
+  (ia-check-arg '$interval_new_dec x 'i)
+  (with-bigfloat-ends
+    (if (nai-form-p x)
+        (make-interval nil nil 'ill)
+        (let* ((p (interval-pair (as-interval x)))
+               (d (new-dec (first p) (second p))))
+          (make-interval (first d) (second d) (third d))))))
+
+(defun $interval_set_dec (x dec)
+  "1788 setDec: the bare part of X with the decoration DEC, weakened to fit
+(an unbounded interval is not com, the empty interval is trv); ill gives NaI,
+with the message UndefinedOperation."
+  (ia-check-arg '$interval_set_dec x 'i)
+  (let ((d (dec-arg '$interval_set_dec dec)))
+    (with-bigfloat-ends
+      (let* ((p (interval-pair (as-interval x)))
+             (r (set-dec (first p) (second p) d)))
+        (make-interval (first r) (second r) (third r))))))
+
+(defun $interval_naip (x)
+  "1788 isNaI: is X NaI, ia(nai)?"
+  (ia-check-arg '$interval_naip x 'i)
+  (nai-form-p x))

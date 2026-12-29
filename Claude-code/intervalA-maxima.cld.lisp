@@ -43,6 +43,89 @@ Claude wrote the converters and macros that migrate the CLisp code.
         ((null $interval_empty_form) nil)      ; Maxima false is Lisp nil
         (t (list '(%ia simp) '$empty))))  ; default, and any bad value
 
+;;; ------------------------------------------------------------------
+;;; Decorations (IEEE 1788 section 8).  While ia_decorations is true (the
+;;; default), a Maxima interval is a decorated interval: ia(lo, hi, dec), dec
+;;; one of com, dac, def, trv.  ia(empty) is the empty interval, whose
+;;; decoration is always trv, and ia(nai) is NaI, Not an Interval (decoration
+;;; ill).  Each operation calls the library's decorated version (d-interval-add
+;;; and the rest, in intervalsC.cld.lisp), so the result's decoration is the
+;;; weakest of its inputs' and the operation's own.  A number counts as a com
+;;; point, and an interval made while the switch was off (no decoration) as
+;;; com, or dac if unbounded (1788 newDec).
+;;;
+;;; While ia_decorations is false, intervals are bare: ia(lo, hi), and an
+;;; interval that cannot exist is ia(empty) with a message.  A decoration on
+;;; an interval is then ignored, and NaI counts as the empty interval.
+;;; ------------------------------------------------------------------
+
+(defvar $ia_decorations t
+  "If true, intervals carry IEEE 1788 decorations: ia(1,2,com).")
+
+(defparameter *max-decorations* '(($com . com) ($dac . dac) ($def . def) ($trv . trv))
+  "The decorations an interval can show, as (Maxima symbol . library symbol).
+ill is not among them: an interval decorated ill is NaI, ia(nai).")
+
+(defun ia-form-p (x)
+  "Is X an interval form, %ia or $ia, with any arguments?"
+  (and (consp x) (consp (car x)) (member (caar x) '(%ia $ia)) t))
+
+(defun nai-form-p (x)
+  "Is X the interval form ia(nai)?"
+  (and (ia-form-p x) (equal (cdr x) '($nai))))
+
+(defun empty-form-p (x)
+  "Is X the interval form ia(empty)?"
+  (and (ia-form-p x) (equal (cdr x) '($empty))))
+
+(defun decorated-form-p (x)
+  "Is X an interval form ia(a, b, dec) with one of the four decorations?"
+  (and (ia-form-p x) (= (length (cdr x)) 3)
+       (assoc (fourth x) *max-decorations*) t))
+
+(defun interval-ends (x)
+  "The ends (a b) of the interval form ia(a, b) or ia(a, b, dec); for any
+other form, its arguments as they are."
+  (if (decorated-form-p x) (list (second x) (third x)) (cdr x)))
+
+(defun form-dec (x)
+  "The library decoration written on the interval form X: com, dac, def or
+trv for ia(a, b, dec), ill for ia(nai), trv for ia(empty); nil for a bare
+ia(a, b)."
+  (cond ((nai-form-p x) 'ill)
+        ((empty-form-p x) 'trv)
+        ((decorated-form-p x) (cdr (assoc (fourth x) *max-decorations*)))))
+
+(defun dec-to-max (dec)
+  "The library decoration DEC as the Maxima symbol shown in ia(a, b, dec)."
+  (car (rassoc dec *max-decorations*)))
+
+(defun d-fn (fn)
+  "The library's decorated version of FN: d-interval-add for interval-add-tight,
+d-interval-sin for interval-sin, and so on."
+  (let* ((name (symbol-name fn))
+         (base (if (and (> (length name) 6)
+                        (string= "-TIGHT" name :start2 (- (length name) 6)))
+                   (subseq name 0 (- (length name) 6))
+                   name))
+         (d (find-symbol (concatenate 'string "D-" base) :maxima)))
+    (if (and d (fboundp d))
+        d
+        (error "IA: no decorated version of ~a" fn))))
+
+(defun ia-call (fn &rest args)
+  "Call the library operation FN.  ARGS are operands as ia-operand gives them,
+then any other arguments (such as the n of pown).  While ia_decorations is
+true, FN's decorated version is called and the result is (lo hi dec);
+otherwise FN on the ends, and the result is (lo hi), (nil nil) if empty."
+  (if $ia_decorations
+      (apply (d-fn fn) args)
+      (let ((k (or (position-if-not #'listp args) (length args))))
+        (or (apply fn (append (loop for a in (subseq args 0 k)
+                                    append (list (first a) (second a)))
+                              (nthcdr k args)))
+            (list nil nil)))))
+
 ;;; Bigfloats. A bigfloat end comes in as its exact rational value
 ;;; (bigfloat-way-in). If any input of an operation was a bigfloat, the result
 ;;; goes back out as bigfloats at Maxima's current precision (fpprec, in bits),
@@ -115,38 +198,45 @@ end; it matters only when the result is given as a bigfloat."
   (let ((v (from-max e))) (or (realp v) (and (member v '(inf minf)) t))))
 
 (defun check-ends (name x)
-  "Error unless X is ia(a,b) or [a,b] with numeric ends, or empty."
+  "Error unless X is ia(a,b) (or ia(a,b,dec)) or [a,b] with numeric ends,
+or empty, or NaI."
   (unless (or (eq x '$emptyset)
               (and (consp x) (consp (car x)) (member (caar x) '(%ia $ia mlist))
                    (or (equal (cdr x) '($empty))
-                       (and (= (length (cdr x)) 2)
-                            (every #'end-number-p (cdr x))))))
+                       (nai-form-p x)
+                       (let ((e (if (ia-form-p x) (interval-ends x) (cdr x))))
+                         (and (= (length e) 2)
+                              (every #'end-number-p e))))))
     (merror "~M: expected an interval whose ends are real numbers, inf or minf; found ~M"
             name x)))
 
-(defun wrapper-end (x n)
-  "End N (1 or 2) of X for the library; nil if X is empty."
-  (if (or (atom x) (equal (cdr x) '($empty))) nil (from-max (nth n x))))
+(defun wrapper-operand (x)
+  "The argument X of a wrapper (an interval, [a,b], emptyset) as an operand
+for ia-call."
+  (ia-operand (cond ((eq x '$emptyset) (list '(%ia simp) '$empty))
+                    ((eq (caar x) 'mlist) (cons '(%ia simp) (cdr x)))
+                    (t x))))
 
 (defmacro def-wrapper (name fn)
   "Define the Maxima function NAME of two intervals, interval_add and the like:
-it checks both arguments, calls the library function FN with their four
-ends, and returns ia(lo,hi)."
+it checks both arguments, calls the library function FN on them (decorated
+while ia_decorations is true), and returns the interval."
   `(defun ,name (x y)
      (check-ends ',name x)
      (check-ends ',name y)
      (with-bigfloat-ends
-       (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2)
-                         (wrapper-end y 1) (wrapper-end y 2))))))
+       (let ((r (ia-call ',fn (wrapper-operand x) (wrapper-operand y))))
+         (make-interval (first r) (second r) (third r))))))
 
 (defmacro def-wrapper-unary (name fn)
   "Define the Maxima function NAME of one interval, interval_sqr and the like:
-it checks the argument, calls the library function FN with its two ends, and
-returns ia(lo,hi)."
+it checks the argument, calls the library function FN on it, and returns the
+interval."
   `(defun ,name (x)
      (check-ends ',name x)
      (with-bigfloat-ends
-       (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2))))))
+       (let ((r (ia-call ',fn (wrapper-operand x))))
+         (make-interval (first r) (second r) (third r))))))
 
 ;; The arithmetic uses the tight (IEEE 1788) versions in intervalsC.cld.lisp.
 (def-wrapper $interval_add interval-add-tight)

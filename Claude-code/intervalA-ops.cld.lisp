@@ -40,7 +40,8 @@ that does not give a numeric interval or number."
          (progn
            (unless ops-on (ia-switch t))
            (let ((r (simplifya (as-point-intervals x) nil)))
-             (cond ((and (numeric-interval-p r) (not (equal (cdr r) '($empty))))
+             (cond ((and (numeric-interval-p r) (not (equal (cdr r) '($empty)))
+                         (not (nai-form-p r)))
                     (interval-pair r))
                    ((numberp (from-max r)) (list (from-max r) (from-max r)))
                    (t nil))))
@@ -71,8 +72,11 @@ Returns: '$done"
   (let ((result (interval-from-nums (end-value lo 'down) (end-value hi 'up))))
   (cond ((null result) nil)
   (t (setf *ranges* (remove v *ranges* :key #'second))   ; replace an old range
-     (push (list '(mequal simp) v 
-    (make-interval (first result) (second result))) *ranges*)
+     (push (list '(mequal simp) v
+                 (make-interval (first result) (second result)
+                                (and $ia_decorations
+                                     (third (new-dec (first result) (second result))))))
+           *ranges*)
      '$done)))))
 
 (defun $unsetrange (v)
@@ -95,9 +99,10 @@ Returns: '$done"
   "An interval with numeric ends, or the empty interval."
   (and (interval-p v)
        (or (equal (cdr v) '($empty))
+           (nai-form-p v)
            (every (lambda (e) (let ((u (from-max e)))
                                 (or (numberp u) (member u '(inf minf)))))
-                  (cdr v)))))
+                  (interval-ends v)))))
 
 (defun ia-msetq (l)
   "x: value.  A value that is a numeric interval becomes the named range of
@@ -130,9 +135,10 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
 
 (defun ia-kill (l)
   "kill, with the named ranges removed too: kill(all) forgets every range,
-kill(x) the range of x. Then Maxima's own kill runs."
+and turns ia_decorations back on (its default); kill(x) forgets the range of
+x. Then Maxima's own kill runs."
   (dolist (a (cdr l))
-    (cond ((eq a '$all) (setf *ranges* nil))
+    (cond ((eq a '$all) (setf *ranges* nil $ia_decorations t))
           ((symbolp a) (setf *ranges* (remove a *ranges* :key #'second)))))
   (funcall *orig-kill* l))
 
@@ -201,11 +207,14 @@ numeric interval is the noun %ia; ia(x) with one argument, kept as typed, is
 $ia."
 (and (consp x) (consp (car x)) (member (caar x) '(%ia $ia)) t))
 
-(defun make-interval (a b)
-"Both ends nil is the empty interval, shown as $interval_empty_form says."
-(if (and (null a) (null b))
-    (empty-max)
-    (list '(%ia simp) (end-to-max a 'down) (end-to-max b 'up))))
+(defun make-interval (a b &optional dec)
+"The Maxima interval for the library's ends A, B and decoration DEC (nil for
+a bare interval).  Decoration ill is NaI, ia(nai); both ends nil is the empty
+interval, shown as $interval_empty_form says (its decoration is always trv)."
+(cond ((eq dec 'ill) (list '(%ia simp) '$nai))
+      ((and (null a) (null b)) (empty-max))
+      (dec (list '(%ia simp) (end-to-max a 'down) (end-to-max b 'up) (dec-to-max dec)))
+      (t (list '(%ia simp) (end-to-max a 'down) (end-to-max b 'up)))))
 
 ;;; Point results.  An operator or function whose result is a single point,
 ;;; [a, a], gives the number a (point-simplify in intervalsC.cld.lisp), so
@@ -213,15 +222,18 @@ $ia."
 ;;; ia(0.1,0.1)+0.2 is worked out as intervals, so its rounding is kept.
 ;;; Typed ia(a,a) alone, setrange and the interval_ named functions still
 ;;; give intervals.
-(defun result-value (a b)
-"The result (a b) for Maxima: the number when it is a single point, else
-ia(a,b) (or the empty interval).  With bigfloat results the ends are compared
-after rounding at fpprec, so a point such as 1/3 stays an interval."
+(defun result-value (a b &optional dec)
+"The result (a b), decorated DEC, for Maxima: the number when it is a single
+point, else the interval (or the empty interval, or NaI).  With bigfloat
+results the ends are compared after rounding at fpprec, so a point such as
+1/3 stays an interval.  A decorated point becomes a number only when it is
+com, since a number counts as a com point; a point decorated dac, def or trv
+stays an interval, so its decoration is kept."
   (let ((p (point-simplify a b)))
-    (if (realp p)
+    (if (and (realp p) (member dec '(nil com)))
         (let ((lo (end-to-max p 'down)) (hi (end-to-max p 'up)))
-          (if (alike1 lo hi) lo (make-interval a b)))
-        (make-interval a b))))
+          (if (alike1 lo hi) lo (make-interval a b dec)))
+        (make-interval a b dec))))
 
 (defun float-ends-p (x)
 "Does the interval X have a float or bigfloat end?"
@@ -237,38 +249,55 @@ imaginary part?  A symbol such as p may still become a number."
            (not (eql 0 ($imagpart x))))))
 
 (defun $ia (&rest args)
-"Typed ia(a,b). The ends must be real numbers, inf or minf, or real
-constants such as %pi, %e or sqrt(2), which become the double just outside
-them. A reversed or impossible pair, or an end that is true or false, gives
-the empty interval, with a message (1788 UndefinedOperation). An end with a
-variable in it, such as ia(a,4), is an error, and so is a constant IA cannot
-enclose. ia(x) with one argument is kept as typed (ia(empty) is the empty
-interval); no arguments, or more than two, is an error."
-(when (or (null args) (cddr args))
-  (merror "ia: expected ia(a, b), but got ~M arguments" (length args)))
-(dolist (e args)
+"Typed ia(a,b), or ia(a,b,dec). The ends must be real numbers, inf or minf,
+or real constants such as %pi, %e or sqrt(2), which become the double just
+outside them. While ia_decorations is true (the default) the result is
+decorated: com, or dac if unbounded (1788 newDec), or the decoration DEC
+typed, which can only be weakened to fit (1788 setDec: an unbounded interval
+is not com; ill is NaI).  A reversed or impossible pair, or an end that is
+true or false, gives NaI with a message (1788 UndefinedOperation); while
+ia_decorations is false it gives the empty interval, and a typed decoration
+is ignored. An end with a variable in it, such as ia(a,4), is an error, and
+so is a constant IA cannot enclose. ia(empty) is the empty interval and
+ia(nai) is NaI (the empty interval while ia_decorations is false); any other
+ia(x) with one argument is kept as typed; no arguments, or more than three,
+is an error."
+(when (or (null args) (cdddr args))
+  (merror "ia: expected ia(a, b) or ia(a, b, dec), but got ~M arguments" (length args)))
+(when (and (cddr args) (not (member (third args) '($com $dac $def $trv $ill))))
+  (merror "ia: the decoration must be com, dac, def, trv or ill; found ~M" (third args)))
+(dolist (e (if (cddr args) (butlast args) args))
   (when (never-real-p e)
     (merror "ia: the ends must be real numbers, inf or minf; found ~M" e)))
 (with-bigfloat-ends
 (let* ((a (first args)) (b (second args))
+       (dec (and (cddr args) (intern (subseq (symbol-name (third args)) 1) :maxima)))
        (lo (end-value a 'down)) (hi (end-value b 'up)))
   (flet ((end-p (v) (or (numberp v) (member v '(inf minf))))
-         (boolean-p (v) (member v '(t nil))))
+         (boolean-p (v) (member v '(t nil)))
+         (impossible (why)
+           (signal 'undefined-operation :operation "ia" :detail why)
+           (if $ia_decorations (make-interval nil nil 'ill) (empty-max))))
     (cond ((and (null (rest args)) (eq a '$nai))
-           ;; NaI belongs to decorated intervals (IEEE 1788); a Maxima
-           ;; interval is bare, so as for the text "[nai]": empty, signalled
-           (signal 'undefined-operation :operation "ia"
-                   :detail "NaI is not a bare interval")
-           (empty-max))
+           ;; NaI belongs to decorated intervals (IEEE 1788).  Bare, it is
+           ;; the empty interval, signalled, as for the text "[nai]".
+           (if $ia_decorations
+               (make-interval nil nil 'ill)
+               (impossible "NaI is not a bare interval")))
           ((null (rest args))                       ; ia(empty), or kept as typed
            (list (if (eq a '$empty) '(%ia simp) '($ia simp)) a))
           ((or (boolean-p a) (boolean-p b))
-           (signal 'undefined-operation :operation "ia"
-                   :detail "an end is true or false, not a number")
-           (empty-max))
+           (impossible "an end is true or false, not a number"))
           ((and (end-p lo) (end-p hi))
-           (let ((result (interval-from-nums lo hi)))
-             (if result (make-interval lo hi) (empty-max))))
+           (cond ((not (valid-ends-p lo hi))
+                  (impossible (format nil "ends ~(~a~), ~(~a~)" lo hi)))
+                 ((not $ia_decorations)
+                  (if (eq dec 'ill)
+                      (impossible "decoration ill")
+                      (make-interval lo hi)))
+                 (dec (let ((r (set-dec lo hi dec)))
+                        (make-interval (first r) (second r) (third r))))
+                 (t (make-interval lo hi (third (new-dec lo hi))))))
           (t (let ((bad (if (end-p lo) b a)))
                (if ($constantp bad)
                    (merror "ia: cannot enclose the constant ~M; give that end as a number"
@@ -301,8 +330,11 @@ except inside limit, where an end that is not a number is held."
   (declare (ignore y))
   (let ((args (mapcar #'(lambda (e) (simpcheck e z)) (cdr form))))
     (if (or (equal args '($empty))
+            (equal args '($nai))
             (and (= (length args) 2) (every #'end-number-p args))
-            (and (boundp 'limitp) (symbol-value 'limitp) (= (length args) 2)))
+            (and (= (length args) 3) (assoc (third args) *max-decorations*)
+                 (every #'end-number-p (butlast args)))
+            (and (boundp 'limitp) (symbol-value 'limitp) (<= 2 (length args) 3)))
         (cons '(%ia simp) args)
         (apply #'$ia args))))
 
@@ -320,7 +352,8 @@ its ends."
   (setq minus nil odds nil evens nil)
   (setq sign
         (if (or (equal (cdr x) '($empty))
-                (notevery #'end-number-p (cdr x)))
+                (nai-form-p x)
+                (notevery #'end-number-p (interval-ends x)))
             '$pnz
             (let* ((p (with-bigfloat-ends (interval-pair x)))
                    (lo (first p)) (hi (second p)))
@@ -350,9 +383,25 @@ its ends."
   "X as the library's (lo hi): an interval's ends, (nil nil) for the empty
 interval, a constant's enclosure (%pi, %e), or a number as the point (x x)."
   (cond ((interval-p x)
-         (if (equal (cdr x) '($empty)) (list nil nil) (mapcar #'from-max (cdr x))))
+         (if (or (equal (cdr x) '($empty)) (nai-form-p x))
+             (list nil nil)
+             (mapcar #'from-max (interval-ends x))))
         ((constant-pair x))
         (t (list (from-max x) (from-max x)))))
+
+(defun ia-operand (x)
+  "X as an operand for ia-call: (lo hi), or while ia_decorations is true
+(lo hi dec).  The decoration is the one written on X; for a bare interval,
+a number or a constant it is com (dac if unbounded), as 1788 newDec gives.
+Ends that make no interval (as in [3,1]) give NaI, or bare the empty
+interval."
+  (let* ((p (interval-pair x))
+         (valid (or (null (first p)) (valid-ends-p (first p) (second p)))))
+    (cond ((not $ia_decorations) (if valid p (list nil nil)))
+          ((not valid) (nai))
+          ((and (interval-p x) (form-dec x))
+           (if (eq (form-dec x) 'ill) (nai) (list (first p) (second p) (form-dec x))))
+          (t (new-dec (first p) (second p))))))
 
 (defvar *constant-enclosures* nil
 "Constants that may stand in as intervals once an interval is present, as
@@ -367,7 +416,9 @@ interval, a constant's enclosure (%pi, %e), or a number as the point (x x)."
 symbols as in ia(a,b)."
   (and (interval-p x)
        (or (equal (cdr x) '($empty))
-           (and (= (length (cdr x)) 2) (every #'end-number-p (cdr x))))))
+           (nai-form-p x)
+           (let ((e (interval-ends x)))
+             (and (= (length e) 2) (every #'end-number-p e))))))
 
 (defun operand-p (e)
 "Is it a numeric interval, a number or a known constant?"
@@ -395,12 +446,12 @@ symbols as in ia(a,b)."
 (defun list-to-interval (x)
   "[a,b] as ia(a,b); reversed or impossible ends give the empty
 interval, with a message."
-  (let ((r (interval-from-nums (end-value (second x) 'down)
-                               (end-value (third x) 'up))))
-    (if r
-        (list '(%ia simp) (end-to-max (first r) 'down)
-              (end-to-max (second r) 'up))
-        (list '(%ia simp) '$empty))))
+  (let* ((lo (end-value (second x) 'down)) (hi (end-value (third x) 'up))
+         (r (interval-from-nums lo hi)))
+    (cond (r (make-interval (first r) (second r)
+                            (and $ia_decorations (third (new-dec (first r) (second r))))))
+          ($ia_decorations (list '(%ia simp) '$nai))
+          (t (list '(%ia simp) '$empty)))))
 
 (defun lists-as-intervals (args)
   "ARGS, with each [a,b] made an interval if interval_lists allows it here."
@@ -411,7 +462,7 @@ interval, with a message."
 
 (defun combine-terms (ia-fn terms)
   "TERMS with the numbers and intervals among them combined into one by
-IA-FN (interval-add-tight or interval-mult-tight), put first, followed by
+IA-FN ('interval-add-tight or 'interval-mult-tight), put first, followed by
 the other terms as they were."
   (let ((vars (remove-if #'operand-p terms))
         (consts (remove-if-not #'operand-p terms)))
@@ -424,16 +475,16 @@ is kept: as the number 0.1, later float arithmetic would round it."
   ;; an empty partial result is nil; keep it as the pair (nil nil)
   (if (and (null (rest consts)) (float-ends-p (first consts)))
       (first consts)
-      (let ((r (reduce (lambda (p q) (or (apply ia-fn (append p q)) (list nil nil)))
-                       (mapcar #'interval-pair consts))))
-        (result-value (first r) (second r)))))
+      (let ((r (reduce (lambda (p q) (ia-call ia-fn p q))
+                       (mapcar #'ia-operand consts))))
+        (result-value (first r) (second r) (third r)))))
 
 (defun opera (expr)
   "The terms of the sum or product EXPR, with its numbers and intervals
 combined: by the tight (IEEE 1788) sum or product of intervalsC.cld.lisp."
   (let ((op (caar expr)) (terms (cdr expr)))
-    (cond ((equal op 'mplus) (combine-terms #'interval-add-tight terms))
-          ((equal op 'mtimes) (combine-terms #'interval-mult-tight terms)))))
+    (cond ((equal op 'mplus) (combine-terms 'interval-add-tight terms))
+          ((equal op 'mtimes) (combine-terms 'interval-mult-tight terms)))))
 
 ;;; A sum whose terms include another sum, as in (ia(1,2)+x)+(ia(0,1)+y),
 ;;; is looked at as one flat sum, so that its intervals meet and combine;
@@ -464,7 +515,7 @@ combined: by the tight (IEEE 1788) sum or product of intervalsC.cld.lisp."
   "A product of only numbers, constants and intervals, with an interval among
 them, as one interval: expand can hand over -1*ia(-4,4) without simplifying it."
   (if (and (ia-term-p term) (every #'operand-p (cdr term)))
-      (combine-consts #'interval-mult-tight (cdr term))
+      (combine-consts 'interval-mult-tight (cdr term))
       term))
 
 (defun coefficient-and-rest (term)
@@ -478,7 +529,7 @@ factors."
          (rest (remove-if #'operand-p factors)))
     (cons (cond ((null coefs) 1)
                 ((null (rest coefs)) (first coefs))
-                (t (combine-consts #'interval-mult-tight coefs)))
+                (t (combine-consts 'interval-mult-tight coefs)))
           rest)))
 
 (defun collect-interval-terms (terms)
@@ -501,7 +552,7 @@ and groups with no interval are left as they were."
     (loop for (rest coefs originals) in (reverse groups)
           if (and rest (rest coefs) (some #'ia-arg-p coefs))
             collect (simplifya (list* '(mtimes)
-                                      (combine-consts #'interval-add-tight coefs)
+                                      (combine-consts 'interval-add-tight coefs)
                                       rest)
                                nil)
           else append (reverse originals))))
@@ -581,16 +632,12 @@ and groups with no interval are left as they were."
         (when (and (integerp (first pp)) (eql (first pp) (second pp)))
           (setf power (first pp)))))
     (cond ((and (numeric-ends-p base) (integerp power))
-           (let* ((pair (interval-pair base))
-                  (r (interval-pown (first pair) (second pair) power)))
-             (result-value (first r) (second r))))
+           (let ((r (ia-call 'interval-pown (ia-operand base) power)))
+             (result-value (first r) (second r) (third r))))
           ((and (numeric-ends-p power)
                 (or (numeric-ends-p base) (numberp (from-max base))))
-           (let* ((bp (interval-pair base))
-                  (pp (interval-pair power))
-                  (r (interval-pow (first bp) (second bp)
-                                   (first pp) (second pp))))
-             (result-value (first r) (second r))))
+           (let ((r (ia-call 'interval-pow (ia-operand base) (ia-operand power))))
+             (result-value (first r) (second r) (third r))))
           (t (simpexpt x w z))))))
 
 (setf (get 'mexpt 'operators) 'ia-expt)
@@ -616,6 +663,7 @@ and groups with no interval are left as they were."
 
 (defun wxxml-ia (x l r)
   "wxMaxima's XML for an interval: as interval(a, b), or as a function."
+  ;; a decorated interval, ia(a, b, dec), keeps the function display
   (if (and (= (length (cdr x)) 2) (not (equal (cdr x) '($empty))))
       (funcall 'wxxml-matchfix
                (cons '($interval simp)
@@ -679,4 +727,13 @@ operators on or off."
 (setf (get '$ia_ops 'assign) 'ia-ops-assign)
 (setf $ia_ops t)                  ; every load turns it on
 
-(format t "~&interval_lists: true~%")
+;;; The switch ia_decorations (true by default): see intervalA-maxima.cld.lisp.
+(defun ia-decorations-assign (var val)
+  "The assign function of ia_decorations: VAL must be true or false."
+  (unless (member val '(t nil))
+    (merror "~M must be true or false; found ~M" var val)))
+
+(setf (get '$ia_decorations 'assign) 'ia-decorations-assign)
+(setf $ia_decorations t)          ; every load turns it on
+
+(format t "~&interval_lists: true~%ia_decorations: true~%")

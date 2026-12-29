@@ -18,8 +18,12 @@
 ;;; error = a Maxima or Lisp error;  uneval = Maxima returned something that
 ;;; is not an interval or value (for example the call unevaluated);
 ;;; signal = the right value but not the exception the test expects;
-;;; skip = an operation with no Maxima form here;  decorated = a case with
-;;; decorations, which the Maxima interface does not have yet.
+;;; skip = an operation with no Maxima form here.
+;;;
+;;; Bare cases run with ia_decorations: false, decorated cases (a d-
+;;; operation, or a decoration or [nai] in the case) with ia_decorations:
+;;; true.  A decorated result must have the expected decoration too; the
+;;; totals are given for each kind of case.
 
 (in-package :maxima)
 
@@ -155,14 +159,17 @@
   "A Maxima end as a test end."
   (cond ((eq x '$inf) 'inf) ((eq x '$minf) 'minf) (t x)))
 
-(defun itlm-make-interval (lohi)
-  "The Maxima interval for the test interval LOHI, made as typing ia(lo, hi);
-:bad-argument if ia() refuses it."
+(defun itlm-make-interval (lohi &optional dec)
+  "The Maxima interval for the test interval LOHI (or :nai) with the
+decoration DEC (a string, or nil), made as typing ia(lo, hi) or
+ia(lo, hi, dec); :bad-argument if ia() refuses it."
   (let ((out (meval (list '($errcatch)
-                          (if (null (first lohi))
-                              '(($ia) $empty)
-                              (list '($ia) (itlm-end-to-max (first lohi))
-                                    (itlm-end-to-max (second lohi))))))))
+                          (cond ((eq lohi :nai) '(($ia) $nai))
+                                ((null (first lohi)) '(($ia) $empty))
+                                (t (append (list '($ia) (itlm-end-to-max (first lohi))
+                                                 (itlm-end-to-max (second lohi)))
+                                           (and dec (list (intern (concatenate 'string "$" (string-upcase dec))
+                                                                  :maxima))))))))))
     (if (cdr out) (second out) :bad-argument)))
 
 (defun itlm-interval-from-max (x)
@@ -173,9 +180,19 @@
          (let ((args (cdr x)))
            (cond ((equal args '($empty)) (list nil nil))
                  ((equal args '($nai)) :nai)
-                 ((= (length args) 2) (mapcar #'itlm-end-from-max args))
+                 ((<= 2 (length args) 3)
+                  (mapcar #'itlm-end-from-max (subseq args 0 2)))
                  (t :uneval))))
         (t :uneval)))
+
+(defun itlm-dec-from-max (x)
+  "The decoration of a Maxima result, as the tests write it: \"com\" for a
+number (a com point), \"trv\" for the empty interval, nil for a bare
+interval."
+  (cond ((realp x) "com")
+        ((and (consp x) (consp (car x)) (member (caar x) '(%ia $ia)))
+         (cond ((equal (cdr x) '($empty)) "trv")
+               ((= (length (cdr x)) 3) (string-downcase (subseq (symbol-name (fourth x)) 1)))))))
 
 (defun itlm-value-from-max (x)
   "A Maxima value as a test value: numbers, t, nil, inf, minf; und is nan; a
@@ -306,6 +323,14 @@ symbol such as before is the keyword :before."
 (itlm-op "powRev1" "interval_pow_rev1(x1, x2, x3)" (i i i) i)
 (itlm-op "powRev2" "interval_pow_rev2(x1, x2, x3)" (i i i) i)
 (itlm-op "b-textToInterval" "interval_from_text(x1)" (s) i)
+;; decorations
+(itlm-op "d-numsToInterval" "ia(x1, x2)" (n n) i)
+(itlm-op "d-textToInterval" "interval_from_text(x1)" (s) i)
+(itlm-op "newDec" "interval_new_dec(x1)" (i) i)
+(itlm-op "intervalPart" "interval_part(x1)" (i) i)
+(itlm-op "decorationPart" "interval_decoration(x1)" (i) v)
+(itlm-op "setDec" "interval_set_dec(x1, x2)" (i d) i)
+(itlm-op "isNaI" "interval_naip(x1)" (i) v)
 
 (defparameter *itlm-parsed* (make-hash-table :test #'equal)
   "Each Maxima input, parsed once.")
@@ -323,10 +348,15 @@ its ends are symbols until x1 and x2 are given values)."
 (defparameter *itlm-samples* (make-hash-table :test #'equal))
 (defparameter *itlm-verbose* nil)
 
+(defparameter *itlm-decorated* nil
+  "True while a decorated case runs.")
+
 (defun itlm-record (name result line &optional got)
-  "Count RESULT for NAME; keep LINE (and what Maxima gave) as an example of a
-failure: three per operation, or all when verbose."
+  "Count RESULT for NAME (and for the bare or decorated total); keep LINE
+(and what Maxima gave) as an example of a failure: three per operation, or
+all when verbose."
   (incf (gethash (list name result) *itlm-tally* 0))
+  (incf (gethash (list (if *itlm-decorated* :decorated :bare) result) *itlm-tally* 0))
   (when (and (member result '(:wrong :error :uneval :narrower :wider :signal))
              (or *itlm-verbose* (< (length (gethash name *itlm-samples*)) 3)))
     (push (format nil "~a~%      Maxima: ~a  (~(~a~))" line got result)
@@ -335,8 +365,11 @@ failure: three per operation, or all when verbose."
 (defun itlm-argument (kind tok)
   "The Maxima value for one argument token, or :skip."
   (ecase kind
-    (i (if (and (eq (first tok) :interval) (not (third tok)) (listp (second tok)))
-           (itlm-make-interval (second tok))
+    (i (if (eq (first tok) :interval)
+           (itlm-make-interval (second tok) (third tok))
+           :skip))
+    (d (if (eq (first tok) :word)
+           (intern (concatenate 'string "$" (string-upcase (second tok))) :maxima)
            :skip))
     ((n k) (if (eq (first tok) :word)
                (let ((v (itlm-parse-num (second tok))))
@@ -360,12 +393,13 @@ failure: three per operation, or all when verbose."
          (toks (itlm-tokens (subseq lhs sp)))
          (want (itlm-tokens rhs))
          (raised nil)
-         (got nil))
+         (got nil)
+         (*itlm-decorated* (or (eql 0 (search "d-" name))
+                               (some (lambda (tk) (and (eq (first tk) :interval)
+                                                       (or (third tk) (eq (second tk) :nai))))
+                                     (append toks want))))
+         ($ia_decorations (and *itlm-decorated* t)))
     (cond
-      ((some (lambda (tk) (and (eq (first tk) :interval)
-                               (or (third tk) (eq (second tk) :nai))))
-             (append toks want))
-       (itlm-record name :decorated text))
       ((or (null entry) (/= (length toks) (length (third entry))))
        (itlm-record name :skip text))
       (t
@@ -398,22 +432,34 @@ failure: three per operation, or all when verbose."
            (setf result :signal))
          (itlm-record name result text got))))))
 
+(defun itlm-judge-one (v tok)
+  "Judge one Maxima interval result V against the wanted token TOK: the
+ends, and in a decorated case the decoration (NaI must match NaI)."
+  (let ((ours (itlm-interval-from-max v))
+        (want (second tok)))
+    (cond ((eq ours :uneval) :uneval)
+          ((or (eq ours :nai) (eq want :nai)) (if (eq ours want) :exact :wrong))
+          ;; ia(empty) is written the same bare or decorated, so an empty
+          ;; result matches a bare [empty] (as intervalPart gives) too
+          ((and *itlm-decorated*
+                (not (equal (and (third tok) (string-downcase (third tok)))
+                            (itlm-dec-from-max v)))
+                (not (and (null (third tok)) (equal ours '(nil nil)))))
+           :wrong)
+          (t (itlm-judge-interval ours want)))))
+
 (defun itlm-judge (entry v want)
   "Judge the Maxima value V for the operation ENTRY against the wanted tokens."
   (ecase (fourth entry)
-    (i (let ((ours (itlm-interval-from-max v)))
-         (cond ((eq ours :uneval) :uneval)
-               ((eq ours :nai) :wrong)
-               (t (itlm-judge-interval ours (second (first want)))))))
+    (i (itlm-judge-one v (first want)))
     (ii (let ((p (itlm-pair-from-max v)))
           (if (eq p :uneval)
               :uneval
-              (let ((a (itlm-interval-from-max (first p)))
-                    (b (itlm-interval-from-max (second p))))
-                (if (or (member a '(:uneval :nai)) (member b '(:uneval :nai)))
+              (let ((a (itlm-judge-one (first p) (first want)))
+                    (b (itlm-judge-one (second p) (second want))))
+                (if (or (eq a :uneval) (eq b :uneval))
                     :uneval
-                    (itlm-combine (itlm-judge-interval a (second (first want)))
-                                  (itlm-judge-interval b (second (second want)))))))))
+                    (itlm-combine a b))))))
     (v (let ((ours (itlm-value-from-max v)))
          (if (eq ours :uneval)
              :uneval
@@ -447,20 +493,24 @@ verbose, lists every failure."
                        (alpha-char-p (char text 0))
                        (not (search "testcase" text)))
               (itlm-run-line text))))))
-    (let* ((kinds '(:exact :wider :narrower :wrong :error :uneval :signal :skip :decorated))
+    (let* ((kinds '(:exact :wider :narrower :wrong :error :uneval :signal :skip))
            (names (sort (remove-duplicates
-                         (loop for k being the hash-keys of *itlm-tally* collect (first k))
+                         (loop for k being the hash-keys of *itlm-tally*
+                               when (stringp (first k)) collect (first k))
                          :test #'string=)
                         #'string<))
            (totals (make-list (length kinds) :initial-element 0)))
-      (format t "~%~20a ~6a ~6a ~6a ~6a ~6a ~6a ~6a ~6a ~6a~%"
-              "operation" "exact" "wider" "narrow" "WRONG" "error" "uneval" "signal" "skip" "decor")
-      (format t "~a~%" (make-string 83 :initial-element #\-))
+      (format t "~%~20a ~6a ~6a ~6a ~6a ~6a ~6a ~6a ~6a~%"
+              "operation" "exact" "wider" "narrow" "WRONG" "error" "uneval" "signal" "skip")
+      (format t "~a~%" (make-string 76 :initial-element #\-))
       (dolist (nm names)
         (let ((row (mapcar (lambda (r) (gethash (list nm r) *itlm-tally* 0)) kinds)))
           (setf totals (mapcar #'+ totals row))
           (format t "~20a ~{~6d ~}~%" nm row)))
-      (format t "~a~%" (make-string 83 :initial-element #\-))
+      (format t "~a~%" (make-string 76 :initial-element #\-))
+      (dolist (m '(:bare :decorated))
+        (format t "~20a ~{~6d ~}~%" (format nil "  ~(~a~)" m)
+                (mapcar (lambda (r) (gethash (list m r) *itlm-tally* 0)) kinds)))
       (format t "~20a ~{~6d ~}~%" "TOTAL" totals)
       (format t "~%Failures~a:~%" (if verbose "" " (up to 3 per operation)"))
       (dolist (nm names)
