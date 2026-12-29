@@ -203,6 +203,20 @@ by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
 
+**2026-12-28. Maxima knows the sign of an interval.** `is(ia(1,2) < 3)` is
+now `true` (it was `unknown`), `sign(ia(1,2))` is `pos`, `sign(ia(0,2))` is
+`pz`, and so on, from the ends: an answer holds for every point of the
+interval, so `is(ia(1,4) < 3)` stays `unknown`. This uses a hook Maxima
+already has (the `sign-function` property, as for `floor`), so no change to
+Maxima is needed. Commands that ask about signs now get an answer:
+`integrate(1/x, x, ia(1,2), 3)` no longer asks a question, and
+`limit(ia(1,2)*x, x, inf)` is `inf`. Also fixed: `sign(ia(1,inf))` and
+`is(ia(1,inf) > 0)` stopped with an error after symbol ends were removed
+(earlier the same day), because Maxima's sign code takes a limit of anything
+containing `inf`, and the limit puts a symbol in its place for a moment.
+Inside a limit such an interval is now held; typed `ia(a,b)` is still an
+error.
+
 **2026-12-28. NaI, "Not an Interval" (IEEE 1788).** An interval that cannot
 exist, such as `ia(3,1)`, `ia(inf,inf)`, `ia(true,2)` or the list `[5,1]`
 used as an interval, is now `ia(nai)` (it was `ia(empty)`), with the same
@@ -646,6 +660,7 @@ does not edit Maxima's files.
 | `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
 | `$ia` | the typed `ia(a,b)` itself: checks numbers, encloses constant ends (`end-value`, `constant-enclosure`), gives NaI, `ia(nai)`, for a reversed or impossible pair (`nai-max`, `nai-p`), and is an error for an end with a variable in it; returns the noun `((%ia simp) a b)`, which prints as `ia(a,b)` (properties `verb`, `noun` and `reversealias` on `$ia` and `%ia`) |
 | `simp-ia-held` and `simp-ia-noun`, the simplifiers of `$ia` and `%ia` | a quoted `'ia(a,b)` is checked as typing it would be, so its ends cannot get past the checks |
+| `ia-sign`, the `sign-function` of `%ia` | the sign of an interval for Maxima's sign code (`is`, `sign`, `<`, `>`, and the sign questions of `integrate`, `limit`, `solve`), from its ends |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 | `ia_ops` | the switch: `ia_ops: false$` puts back Maxima's own simplifiers and top-level step |
 
@@ -904,7 +919,7 @@ Instead, a proposed change to Maxima's source (`src/mutils.lisp` and
 
 Maxima's own `simplus`, `simptimes` and `simpexpt` then add, multiply and
 raise such forms as they do numbers, calling the package's functions for the
-arithmetic. With it, `ia(1,2)^2` is `ia(1,4)`, and 446 of the 472 tests in
+arithmetic. With it, `ia(1,2)^2` is `ia(1,4)`, and 454 of the 480 tests in
 `tests/rtest_ia.mac` pass. The other 26 are things IA's own hooks do and the
 core route does not: `emptyset`, `%pi` joined into an interval, lists as
 intervals, `ia(1,1)*x` as `x`, and `0` times `ia(empty)` or `ia(nai)`, which

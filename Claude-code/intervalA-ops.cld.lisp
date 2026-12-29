@@ -284,16 +284,48 @@ interval); no arguments, or more than two, is an error."
 ;;; without a check of its own it would let any ends through.  A %ia whose
 ;;; ends are numbers, inf or minf (or ia(empty)) is left as it is; any other
 ;;; is checked as ia(a, b) would be: constants enclosed, symbols an error.
+;;; Inside limit, Maxima puts a symbol of its own in place of inf, so an
+;;; interval with an infinite end, such as ia(1,inf), briefly has a symbol end:
+;;; the sign code takes a limit of anything containing inf (INFSIMP).  Such an
+;;; interval is held as it is while limit runs (LIMITP true); typed input is
+;;; still checked.
 (defun simp-ia-noun (form y z)
-  "Simplifier for the noun %ia: numeric ends stay, others go through ia()."
+  "Simplifier for the noun %ia: numeric ends stay, others go through ia(),
+except inside limit, where an end that is not a number is held."
   (declare (ignore y))
   (let ((args (mapcar #'(lambda (e) (simpcheck e z)) (cdr form))))
     (if (or (equal args '($empty)) (equal args '($nai))
-            (and (= (length args) 2) (every #'end-number-p args)))
+            (and (= (length args) 2) (every #'end-number-p args))
+            (and (boundp 'limitp) (symbol-value 'limitp) (= (length args) 2)))
         (cons '(%ia simp) args)
         (apply #'$ia args))))
 
 (setf (get '%ia 'operators) 'simp-ia-noun)
+
+;;; The sign of an interval, for Maxima's sign code (is, sign, <, >, and the
+;;; sign questions of integrate, limit and solve).  Maxima calls the function
+;;; named by an operator's SIGN-FUNCTION property, as it does for floor and
+;;; sin.  The answer holds for every point of the interval: ia(1,2) is pos,
+;;; ia(0,2) is pz, ia(-1,1) is pnz (it could be either).  The empty interval
+;;; and NaI give pnz: nothing is known.
+(defun ia-sign (x)
+  "Set Maxima's SIGN (and clear MINUS, ODDS, EVENS) for the interval X, from
+its ends."
+  (setq minus nil odds nil evens nil)
+  (setq sign
+        (if (or (nai-p x) (equal (cdr x) '($empty))
+                (notevery #'end-number-p (cdr x)))
+            '$pnz
+            (let* ((p (with-bigfloat-ends (interval-pair x)))
+                   (lo (first p)) (hi (second p)))
+              (cond ((and (realp lo) (> lo 0)) '$pos)
+                    ((and (realp lo) (realp hi) (= lo 0) (= hi 0)) '$zero)
+                    ((and (realp lo) (= lo 0)) '$pz)
+                    ((and (realp hi) (< hi 0)) '$neg)
+                    ((and (realp hi) (= hi 0)) '$nz)
+                    (t '$pnz))))))
+
+(setf (get '%ia 'sign-function) 'ia-sign)
 
 ;;; interval(a, b) is a second name for ia(a, b), with the same checks and the
 ;;; same result (shown as ia(a,b)).  Fateman notes that wxMaxima shows

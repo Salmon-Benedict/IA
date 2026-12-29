@@ -1961,6 +1961,39 @@ ia(empty)$
 eval_string(string(ia(nai)));
 ia(nai)$
 
+/* The sign of an interval, from its ends (Maxima's sign code, through the
+   sign-function of %ia): true only when true for every point */
+[sign(ia(1,2)), sign(ia(-2,-1)), sign(ia(0,2)), sign(ia(-2,0)), sign(ia(-1,1))];
+[pos, neg, pz, nz, pnz]$
+
+[sign(ia(0.5,1.5)), sign(ia(1.0b0,2.0b0)), sign(ia(empty)), sign(ia(3,1))];
+[pos, pos, pnz, pnz]$
+
+[is(ia(1,2) < 3), is(ia(1,4) < 3), is(ia(4,5) < 3), is(x + ia(1,2) > x)];
+[true, unknown, false, true]$
+
+/* infinite ends: Maxima's sign code takes a limit of anything with inf in
+   it, and the interval is held while it does */
+[sign(ia(1,inf)), sign(ia(minf,-1)), sign(ia(minf,inf))];
+[pos, neg, pnz]$
+
+[is(ia(1,inf) > 0), is(ia(minf,2) < 3)];
+[true, true]$
+
+/* integrate no longer asks the sign of an interval end: the integral of 1/x
+   from [1,2] to 3 is log(3) - log([1,2]), and the interval part must hold
+   [-log(2), 0] */
+block([r: integrate(1/x, x, ia(1,2), 3) - log(3)],
+  [is(rationalize(first(r)) <= -log(2)), second(r)]);
+[true, 0.0]$
+
+[limit(ia(1,2)*x, x, inf), limit(ia(-2,-1)*x, x, inf), limit(ia(1,2)/x, x, 0, plus)];
+[inf, minf, inf]$
+
+/* still an error when typed */
+block([r: errcatch(ia(a, b))], is(r = []));
+true$
+
 /* rat and taylor forms are left to Maxima (they are not lists inside) */
 block([e: rat(a+b+1)], expand(ratdisrep(e^2) - (a+b+1)^2));
 0$
