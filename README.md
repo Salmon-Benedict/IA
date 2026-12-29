@@ -76,7 +76,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
-A good run ends with `513/513 tests passed`, in either way of joining IA to
+A good run ends with `525/525 tests passed`, in either way of joining IA to
 Maxima (see "Two ways into Maxima").
 
 ### Optional tests (extra downloads)
@@ -225,6 +225,16 @@ The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
+
+**2026-12-29. Exceptions: `ia_exceptions` and `interval_exceptions()`.**
+An IEEE 1788 exception (UndefinedOperation, PossiblyUndefinedOperation,
+IntvlPartOfNaI) still gives the operation's result, and by default still
+prints its message, as before. New: `ia_exceptions: silent$` drops the
+message, and `ia_exceptions: stop$` makes it a Maxima error, which
+`errcatch` catches. Whatever the setting, `interval_exceptions()` lists the
+exceptions met so far, such as `[UndefinedOperation]`, as IEEE 754 keeps
+its flags, and `interval_clear_exceptions()` starts the list again. See
+"Exceptions" under "Use".
 
 **2026-12-29. Prototype 2 is the default where Maxima has the hook.**
 `IAstart.cld.lisp` now chooses how IA joins Maxima's `+`, `*` and `^`. A
@@ -547,6 +557,34 @@ While it is off, a typed decoration is ignored, NaI is the empty interval,
 and everything is as before 2026-12-29. The sign of an interval (`is`,
 `sign`) does not depend on its decoration.
 
+### Exceptions
+
+IEEE 1788 names three exceptions that IA can meet. Each one is signalled,
+and the operation still gives its result, so a computation goes on:
+
+| Exception | When | Result |
+|---|---|---|
+| UndefinedOperation | the input makes no interval: `ia(3,1)`, `interval_from_text("[3,1]")`, the decoration `ill` | `ia(nai)` (bare: `ia(empty)`) |
+| PossiblyUndefinedOperation | text whose exact ends are reversed but round to an interval: `interval_from_text("[0.30000000000000001, 0.3]")` | the interval |
+| IntvlPartOfNaI | `interval_part(ia(nai))` | `ia(empty)` |
+
+`ia_exceptions` says how an exception is shown:
+
+    ia_exceptions: message$   /* the default: print it and go on */
+    ia_exceptions: silent$    /* go on, printing nothing */
+    ia_exceptions: stop$      /* a Maxima error: errcatch(ia(3,1)) is [] */
+
+(`stop`, not `error`: `error` is a Maxima variable, the last error message.)
+Whatever the setting, IA keeps a list of the exceptions met, once each, in
+the order first met, as IEEE 754 keeps its flags:
+
+    interval_clear_exceptions()$
+    ia(3,1)$  interval_part(ia(nai))$
+    interval_exceptions();    /* [UndefinedOperation, IntvlPartOfNaI] */
+
+`kill(all)` leaves the switch and the list as they are; loading IA sets
+`ia_exceptions` back to `message`.
+
 ## .lsp / .cld.lisp Convention
 
 .lsp files are mostly written by me, and the .cld.lisp files are almost completely written by Claude.
@@ -616,7 +654,8 @@ Current work is on updating my files so that they take over the Claude scaffoldi
 - 1788 exceptions show as a message, and the operation still returns its
   result: `ia(3,1)` prints
   `interval: UndefinedOperation in ia: ends 3, 1` and gives
-  `ia(nai)` (`ia(empty)` with `ia_decorations: false`)
+  `ia(nai)` (`ia(empty)` with `ia_decorations: false`). `ia_exceptions`
+  chooses message, silent or stop: see "Exceptions" under "Use"
 - Conversion of Maxima's ratios and infinities
 - Point results: when an operator or function gives a single point, Maxima
   shows the number, so `ia(1,1)*x` is `x` and `exp(ia(0,0))` is `1`
@@ -660,9 +699,9 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script tests/itl-tests.cld.lisp /path/to/ITF1788/
 
-- 513 checks for the Maxima operators, functions, named intervals, complex
-  rectangles and disks, and decorations, in `rtest_ia.mac` (Maxima's test
-  format); all but the last 29 run with `ia_decorations: false`. Run from this folder:
+- 525 checks for the Maxima operators, functions, named intervals, complex
+  rectangles and disks, decorations and exceptions, in `rtest_ia.mac`
+  (Maxima's test format); all but the last 41 run with `ia_decorations: false`. Run from this folder:
 
       maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
@@ -1071,7 +1110,7 @@ raise such forms as they do numbers, calling the package's functions for the
 arithmetic. Since 2026-12-29 the change also hands a sum's or product's
 number part to the package once, as `x + 0` or `x * 1`, so that `ia(1,1)*x`
 becomes `x`; and the symbols named in `:joins` join an interval as numbers
-do, so `%pi*ia(1,2)` is one interval. With it, all 513 tests in
+do, so `%pi*ia(1,2)` is one interval. With it, all 525 tests in
 `tests/rtest_ia.mac` pass, decorations included, and the whole ITF1788 suite
 through Maxima gives the same results as the old way.
 

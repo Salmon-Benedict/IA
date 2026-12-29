@@ -137,12 +137,54 @@ otherwise FN on the ends, and the result is (lo hi), (nil nil) if empty."
 (defmacro with-bigfloat-ends (&body body)
   "Run BODY as one operation: bigfloats seen in it make its results bigfloats.
 An IEEE 1788 exception raised inside it (such as UndefinedOperation for a
-reversed interval) is shown as a message; the operation still returns its
-result."
+reversed interval) is recorded and handled as ia_exceptions says
+(ia-exception)."
   `(let ((*bigfloat-ends* nil))
-     (handler-bind ((interval-exception
-                      (lambda (c) (mtell "interval: ~a~%" c))))
+     (handler-bind ((interval-exception #'ia-exception))
        ,@body)))
+
+;;; Exceptions (IEEE 1788 section 12.12) in Maxima.  The library signals an
+;;; exception and goes on with the operation's result (empty or NaI, say).
+;;; Each one signalled inside an operation is recorded, as IEEE 754 records
+;;; its flags, and then shown as ia_exceptions says:
+;;;   message  (the default) print "interval: <name> in <operation>: ..." and
+;;;            go on with the result
+;;;   silent   go on with the result, printing nothing
+;;;   stop     stop with a Maxima error (errcatch catches it); not "error",
+;;;            which is a Maxima variable (the last error message)
+;;; interval_exceptions() gives the names recorded, in the order first met,
+;;; such as [UndefinedOperation]; interval_clear_exceptions() forgets them.
+(defvar $ia_exceptions '$message
+  "How IA shows an IEEE 1788 exception: message, silent or stop.")
+
+(defvar *ia-exceptions-raised* nil
+  "The 1788 names (Maxima symbols, such as $UndefinedOperation) of the
+exceptions met since interval_clear_exceptions(), in the order first met.")
+
+(defvar *ia-last-exception* nil
+  "The last exception condition handled, so that one signalled through
+nested operations is recorded and shown once.")
+
+(defun ia-exception (c)
+  "Record the interval exception C and show it as ia_exceptions says."
+  (unless (eq c *ia-last-exception*)
+    (setf *ia-last-exception* c)
+    (let ((name (intern (concatenate 'string "$" (exception-name c)) :maxima)))
+      (unless (member name *ia-exceptions-raised*)
+        (setf *ia-exceptions-raised* (append *ia-exceptions-raised* (list name)))))
+    (case $ia_exceptions
+      ($silent nil)
+      ($stop (merror "interval: ~M" (princ-to-string c)))
+      (t (mtell "interval: ~a~%" c)))))
+
+(defun $interval_exceptions ()
+  "The 1788 exceptions met since interval_clear_exceptions(), as a list."
+  (cons '(mlist simp) (copy-list *ia-exceptions-raised*)))
+
+(defun $interval_clear_exceptions ()
+  "Forget the exceptions recorded; interval_exceptions() is then []."
+  (setf *ia-exceptions-raised* nil)
+  '$done)
 
 ;;; Converting operands between Maxima and the library
 (defun negated-infinity (x)

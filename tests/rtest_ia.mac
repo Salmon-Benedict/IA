@@ -2143,3 +2143,54 @@ errcatch(ia_decorations: 7);
 /* powers: IA's ^ hook keeps Maxima's ratsimpexpons (rtest4 #42) */
 ev(x^(a+1/a), ratsimpexpons);
 x^((a^2+1)/a)$
+
+/* Exceptions (IEEE 1788 section 12.12): ia_exceptions is message, silent
+   or stop; interval_exceptions() records them, in the order first met. */
+
+/* exceptions: message is the default */
+ia_exceptions;
+message$
+
+/* exceptions: cleared */
+(interval_clear_exceptions(), interval_exceptions());
+[]$
+
+/* exceptions: an operation without one records none */
+(ia(1,2)+ia(3,4), interval_exceptions());
+[]$
+
+/* exceptions: UndefinedOperation, result still given */
+[ia(3,1), interval_exceptions()];
+[ia(nai), [UndefinedOperation]]$
+
+/* exceptions: recorded once, in the order first met */
+(interval_part(ia(nai)), ia(3,1), interval_exceptions());
+[UndefinedOperation, IntvlPartOfNaI]$
+
+/* exceptions: PossiblyUndefinedOperation */
+(interval_clear_exceptions(), interval_from_text("[0.30000000000000001, 0.3]"), interval_exceptions());
+[PossiblyUndefinedOperation]$
+
+/* exceptions: silent still records */
+(interval_clear_exceptions(), ia_exceptions: silent, [ia(3,1), interval_exceptions()]);
+[ia(nai), [UndefinedOperation]]$
+
+/* exceptions: stop is a Maxima error */
+(ia_exceptions: stop, errcatch(ia(3,1)));
+[]$
+
+/* exceptions: stop leaves an operation without one alone */
+errcatch(ia(1,2)+ia(3,4));
+[ia(4,6,com)]$
+
+/* exceptions: only message, silent or stop */
+(errcatch(ia_exceptions: loud), ia_exceptions);
+stop$
+
+/* exceptions: kill(all) leaves the switch and the record */
+(kill(all), [ia_exceptions, interval_exceptions()]);
+[stop, [UndefinedOperation]]$
+
+/* exceptions: back to message */
+(ia_exceptions: message, interval_clear_exceptions(), ia_exceptions);
+message$

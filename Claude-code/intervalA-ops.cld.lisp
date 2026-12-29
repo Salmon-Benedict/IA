@@ -135,8 +135,9 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
 
 (defun ia-kill (l)
   "kill, with the named ranges removed too: kill(all) forgets every range,
-kill(x) the range of x. Then Maxima's own kill runs.  The switches ia_ops
-and ia_decorations are left as they are."
+kill(x) the range of x. Then Maxima's own kill runs.  The switches ia_ops,
+ia_decorations and ia_exceptions, and the exceptions recorded, are left as
+they are."
   (dolist (a (cdr l))
     (cond ((eq a '$all) (setf *ranges* nil))
           ((symbolp a) (setf *ranges* (remove a *ranges* :key #'second)))))
@@ -611,4 +612,15 @@ operators on or off."
 (setf (get '$ia_decorations 'assign) 'ia-decorations-assign)
 (setf $ia_decorations t)          ; every load turns it on
 
-(format t "~&interval_lists: true~%ia_decorations: true~%")
+;;; The switch ia_exceptions (message by default): see intervalA-maxima.cld.lisp.
+(defun ia-exceptions-assign (var val)
+  "The assign function of ia_exceptions: VAL must be message, silent or stop."
+  (cond ((member val '($message $silent $stop)) nil)
+        ((equal val $error)   ; error was typed: Maxima's last error message
+         (merror "~M must be message, silent or stop (error is a Maxima variable; use stop)" var))
+        (t (merror "~M must be message, silent or stop; found ~M" var val))))
+
+(setf (get '$ia_exceptions 'assign) 'ia-exceptions-assign)
+(setf $ia_exceptions '$message)   ; every load sets it to message
+
+(format t "~&interval_lists: true~%ia_decorations: true~%ia_exceptions: message~%")
