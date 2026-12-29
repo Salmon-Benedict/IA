@@ -569,8 +569,8 @@ variable, is kept beside it, as beside the empty interval: x + ia(nai)."
 - x is ((mexpt) base power). z says whether its arguments are already simplified.
 - Handles an interval raised to any integer power through interval-pown
   (IEEE 1788 pown, tight).
-  A power of -1 is the reciprocal, which also gives division, since Maxima
-  stores a/b as a*b^(-1).
+  A power of -1 is the reciprocal.  Division typed as a/b is done before
+  this, by ia-quotient (intervalA-maxima-2.cld.lisp), in one rounding.
 - Handles an interval (or a number) raised to an interval through
   interval-pow (IEEE 1788 pow), X^Y = {x^y}. A base below 0 has no real
   value for a range of exponents, so that gives the empty interval.

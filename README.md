@@ -75,7 +75,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
-A good run ends with `481/481 tests passed`.
+A good run ends with `486/486 tests passed`.
 
 ### Optional tests (extra downloads)
 
@@ -90,6 +90,18 @@ A good run has 0 wider and 0 WRONG in every row.
     sbcl --script tests/itl-1788.cld.lisp /path/to/ITF1788/
 
 A good run ends with `TOTAL 9119` exact and 0 WRONG.
+
+**The whole ITF1788 suite, through Maxima**
+
+    maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ load("tests/itl-maxima.cld.lisp")$ itl_maxima("/path/to/ITF1788/")$'
+
+Each case is typed as a user would type it: the arguments are made with
+`ia(lo, hi)`, then `x1 + x2`, `x1 / x2`, `sqrt(x1)`, `interval_hull(x1, x2)`
+and so on. It takes about 4 minutes. A good run ends with `TOTAL 7419` exact,
+0 wider and 0 errors. The 10 narrower cases are the library's own (above).
+The 4 WRONG are `ia(3,1)` and the like, which give `ia(nai)` (decorated
+1788) where the bare suite expects the empty interval. 1,687 cases with
+decorations are counted apart: decorations are not in Maxima yet.
 
 Source: the ITF1788 test suite, https://github.com/oheim/ITF1788
 
@@ -202,6 +214,17 @@ The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
+
+**2026-12-28. Division is tight; reverse functions take 1788's short form.**
+The whole ITF1788 suite now also runs through Maxima, each case typed as a
+user would (`tests/itl-maxima.cld.lisp`). It showed that `a/b` was not
+tight: Maxima stores `a/b` as `a*b^(-1)`, so IA took the reciprocal and then
+multiplied, rounding twice (`ia(-30.0,-15.0)/ia(3.0,5.0)` gave
+`[-10.000000000000002, -2.9999999999999996]`, and 1 over a very small number
+overflowed to `inf`). A quotient of intervals is now divided at once by the
+tight 1788 division; all 495 division cases are exact. And the reverse
+functions, such as `interval_sqr_rev(C)`, can now be called without X, as in
+1788 (X is then `ia(minf,inf)`); before, that was a Lisp error.
 
 **2026-12-28. Maxima knows the sign of an interval.** `is(ia(1,2) < 3)` is
 now `true` (it was `unknown`), `sign(ia(1,2))` is `pos`, `sign(ia(0,2))` is
@@ -385,6 +408,7 @@ The top folder:
 - `mpfr-tests-gen.py`: makes `mpfr-tests.json` (Python with `gmpy2`; only needed to make new cases)
 - `itl-tests.cld.lisp`: runs the external ITF1788 test cases on the library's operations
 - `itl-1788.cld.lisp`: runs the whole ITF1788 suite on `intervalsC.cld.lisp`
+- `itl-maxima.cld.lisp`: runs the whole ITF1788 suite through Maxima, each case typed as a user would (`x1 + x2`, `sqrt(x1)`, `interval_hull(x1, x2)`, ...)
 - `compare-mpmath.cld.py`: compares `intervalsC.cld.lisp` with mpmath's interval arithmetic on random intervals (Python with `mpmath`, and SBCL)
 
 ## Use
@@ -471,7 +495,8 @@ Current work is on updating my files so that they take over the Claude scaffoldi
     `_fma`, `_exp2`, `_exp10`, `_expm1`, `_log2`, `_log10`, `_logp1`,
     `_rsqrt`, `_trunc`, `_round_ties_to_even`, `_round_ties_to_away`,
     `_cancel_minus`, `_cancel_plus`
-  - reverse operations, called as `f_rev(C, X)`: `interval_abs_rev`,
+  - reverse operations, called as `f_rev(C, X)`, or `f_rev(C)` for X
+    everything, `ia(minf,inf)`: `interval_abs_rev`,
     `_sqr_rev`, `_cosh_rev`, `_sin_rev`, `_cos_rev`, `_tan_rev`,
     `_pown_rev(C, n)`, `_mul_rev(B, C, X)`, `_mul_rev_to_pair(B, C)`,
     `_pow_rev1`, `_pow_rev2`
@@ -654,7 +679,8 @@ does not edit Maxima's files.
 |---|---|
 | `ia-plus`, hooked on Maxima's `mplus` | `+` and `-` of intervals (`interval-add-tight`) |
 | `ia-times`, hooked on Maxima's `mtimes` | `*` of intervals (`interval-mult-tight`) |
-| `ia-expt`, hooked on Maxima's `mexpt` | whole-number powers of an interval (IEEE 1788 `pown`, `interval-pown`); `^(-1)` is the reciprocal, and since Maxima stores `a/b` as `a*b^(-1)`, this is also how `/` works |
+| `ia-expt`, hooked on Maxima's `mexpt` | whole-number powers of an interval (IEEE 1788 `pown`, `interval-pown`); `^(-1)` is the reciprocal (`1/x`) |
+| `ia-quotient`, hooked on Maxima's `mquotient` | `a/b` of intervals, numbers and constants, at once by the tight 1788 division (`interval-div-tight`), before Maxima turns it into `a*b^(-1)`, which would round twice |
 | `ia-expt-2` (in `intervalA-maxima-2.cld.lisp`), also on `mexpt`, replacing `ia-expt` as the hook | an interval or number raised to an interval, or to `%pi`/`%e`, and `sqrt` and other fractional number powers of an interval (IEEE 1788 `pow`, `interval-pow`, exact for perfect powers); `%e^X` is `exp`; whole-number powers, including `ia(n,n)`, still go to `ia-expt` |
 | `ia-sin`, `ia-cos`, `ia-tan`, `ia-log`, `ia-abs`, `ia-asin`, `ia-acos`, `ia-atan`, `ia-sinh`, `ia-cosh`, `ia-tanh`, `ia-asinh`, `ia-acosh`, `ia-atanh`, `ia-floor`, `ia-ceiling`, `ia-signum`, hooked on `%sin`, `%cos`, ..., `$floor`, `$ceiling`, `%signum` | the function of a numeric interval; anything else is passed to Maxima's own simplifier |
 | `ia-max`, `ia-min`, `ia-atan2`, hooked on `$max`, `$min`, `%atan2` | the same, for functions of several arguments |
@@ -761,8 +787,7 @@ Results: 9,119 exact, 18 narrower than the expected answer, 0 wider, 0 wrong,
 0 Lisp errors. The 74 cases that expect an exception raise it, except one,
 `"[1.0000000000000001, 1.0000000000000002]"`, where the suite expects
 `PossiblyUndefinedOperation` but the ends are in order (its decorated twin
-expects none), so none is raised. The 18 narrower ones (9 cases, each in a bare and a decorated
-version, in `cosRevBin`, `sinRevBin`, `tanRevBin`, `pownRev` and `powRev2`)
+expects none), so none is raised. The 18 narrower ones (10 bare and 8 decorated cases, in `cosRevBin`, `sinRevBin`, `tanRevBin`, `pownRev` and `powRev2`)
 were checked at high precision with mpmath: they contain the true answer and
 are the tightest doubles, where the suite's expected answer is a little looser.
 406 cases are skipped: 403 are for functions that are not in IEEE 1788 (`sec`,
@@ -919,7 +944,7 @@ Instead, a proposed change to Maxima's source (`src/mutils.lisp` and
 
 Maxima's own `simplus`, `simptimes` and `simpexpt` then add, multiply and
 raise such forms as they do numbers, calling the package's functions for the
-arithmetic. With it, `ia(1,2)^2` is `ia(1,4)`, and 454 of the 480 tests in
+arithmetic. With it, `ia(1,2)^2` is `ia(1,4)`, and 460 of the 486 tests in
 `tests/rtest_ia.mac` pass. The other 26 are things IA's own hooks do and the
 core route does not: `emptyset`, `%pi` joined into an interval, lists as
 intervals, `ia(1,1)*x` as `x`, and `0` times `ia(empty)` or `ia(nai)`, which

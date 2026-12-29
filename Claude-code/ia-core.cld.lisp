@@ -31,8 +31,8 @@ Use, from the IA folder, in a Maxima built with the hook:
 In a Maxima without the hook it says so and changes nothing.
 
 Tried on 2026-12-28 (Maxima built with the hook, SBCL): ia(1,2)^2 is
-ia(1,4), %e^ia(0,1), 2^ia(1,2) and ia(4,9)^(1/2) are right, and 454 of the
-480 tests in tests/rtest_ia.mac pass (with this file loaded again after the
+ia(1,4), %e^ia(0,1), 2^ia(1,2) and ia(4,9)^(1/2) are right, and 460 of the
+486 tests in tests/rtest_ia.mac pass (with this file loaded again after the
 test file's kill(all) and reload of IA).  The other 26 are things IA's own
 hooks on + and * do and the core route does not: emptyset, %pi joined into
 an interval, lists as intervals, ia(1,1)*x as x, and 0 times the empty

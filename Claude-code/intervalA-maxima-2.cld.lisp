@@ -134,6 +134,45 @@ ARITY, if given, is the number of arguments required."
 (def-ia-function-n ia-min $min interval-min)
 (def-ia-function-n ia-atan2 %atan2 interval-atan2 2)
 
+;;; Division.  Maxima keeps a/b as typed (mquotient) only until it is
+;;; simplified, when it becomes a * b^(-1).  Taking the reciprocal and then
+;;; multiplying rounds twice: ia(-30.0,-15.0)/ia(3.0,5.0) gave
+;;; [-10.000000000000002, -2.9999999999999996], and 1 over a very small
+;;; number overflows to inf.  So a quotient of intervals (or of an interval
+;;; and a number or constant) is done here, at once, by the tight 1788
+;;; division.  Anything else goes to Maxima's own simplifier.  Products such
+;;; as x*a/b, where the numerator is not an interval, still take the long
+;;; way.
+(unless (get 'mquotient 'ia-original-operators)
+  (setf (get 'mquotient 'ia-original-operators) (get 'mquotient 'operators)))
+(pushnew '(mquotient . ia-quotient) *ia-hooked-functions* :test #'equal)
+
+(defun ia-quotient (x w z)
+  "Simplifier for a/b while IA is on: an interval over an interval, number
+or constant (or the other way round) by interval-div-tight."
+  (with-bigfloat-ends
+    (let* ((args (mapcar #'as-interval
+                         (if z
+                             (cdr x)
+                             (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
+           (num (first args))
+           (den (second args)))
+      (cond ((/= (length args) 2)
+             (funcall (get 'mquotient 'ia-original-operators) x w z))
+            ((and (or (nai-max-p num) (nai-max-p den))
+                  (or (nai-max-p num) (usable-operand-p num))
+                  (or (nai-max-p den) (usable-operand-p den)))
+             (nai-max))
+            ((and (or (numeric-interval-p num) (numeric-interval-p den))
+                  (usable-operand-p num) (usable-operand-p den))
+             (let ((a (interval-pair num)) (b (interval-pair den)))
+               (let ((r (interval-div-tight (first a) (second a)
+                                            (first b) (second b))))
+                 (result-value (first r) (second r)))))
+            (t (funcall (get 'mquotient 'ia-original-operators) x w z))))))
+
+(setf (get 'mquotient 'operators) 'ia-quotient)
+
 ;;; Powers: sqrt(X) and exp(X) arrive here too, as X^(1/2) and %e^X.
 
 (defun ia-expt-2 (x w z)
@@ -195,15 +234,15 @@ ARITY, if given, is the number of arguments required."
 (defun ia-arg (x kind)
   "One argument for a library call, as a list of Lisp values."
   (ecase kind
-    (i (interval-pair (as-interval x)))
+    ((i x) (interval-pair (as-interval x)))
     ((n k) (list (from-max x)))))
 
 ;;; Named ia-check-arg: Maxima has its own macro check-arg (clmacs.lisp).
 (defun ia-check-arg (name x kind)
   "Error unless X suits KIND: i an interval, a number or a constant, n a real
-number, k an integer."
+number, k an integer; x is an interval, as i."
   (ecase kind
-    (i (unless (or (empty-symbol-p x) (numeric-interval-p x)
+    ((i x) (unless (or (empty-symbol-p x) (numeric-interval-p x)
                    (end-number-p x) (constant-pair x))
          (merror "~M: expected an interval whose ends are real numbers, inf or minf; found ~M"
                  name x)))
@@ -225,12 +264,21 @@ false, and keywords (from interval-overlap) as symbols."
 
 (defmacro def-named (mname fn kinds result)
   "Define the Maxima function MNAME on the library function FN.  KINDS lists
-the argument kinds (i, n, k); RESULT is i (interval), ii (two intervals, as a
-list), v (value) or vv (two values, as a list)."
-  (let ((vars (loop for nil in kinds collect (gensym))))
-    `(defun ,mname ,vars
+the argument kinds (i, n, k, and x: an interval that may be left out, as the
+last arguments, and is then ia(minf, inf)); RESULT is i (interval), ii (two
+intervals, as a list), v (value) or vv (two values, as a list)."
+  (let* ((vars (loop for nil in kinds collect (gensym)))
+         (lambda-list
+           (loop with opt = nil
+                 for v in vars for k in kinds
+                 when (and (eq k 'x) (not opt)) collect '&optional
+                   and do (setf opt t)
+                 collect (if (eq k 'x)
+                             `(,v (list '(%ia simp) '$minf '$inf))
+                             v))))
+    `(defun ,mname ,lambda-list
        (when (or ,@(loop for v in vars for k in kinds
-                         when (eq k 'i) collect `(nai-max-p ,v)))
+                         when (member k '(i x)) collect `(nai-max-p ,v)))
          (return-from ,mname
            ,(ecase result
               (i '(nai-max))
@@ -296,16 +344,16 @@ list), v (value) or vv (two values, as a list)."
 (def-named $interval_cancel_minus interval-cancel-minus (i i) i)
 (def-named $interval_cancel_plus interval-cancel-plus (i i) i)
 ;; reverse operations: the x in X with f(x) in C, called as f_rev(C, X)
-(def-named $interval_abs_rev interval-abs-rev (i i) i)
-(def-named $interval_sqr_rev interval-sqr-rev (i i) i)
-(def-named $interval_cosh_rev interval-cosh-rev (i i) i)
-(def-named $interval_sin_rev interval-sin-rev (i i) i)
-(def-named $interval_cos_rev interval-cos-rev (i i) i)
-(def-named $interval_tan_rev interval-tan-rev (i i) i)
-(def-named $interval_mul_rev interval-mul-rev (i i i) i)
+(def-named $interval_abs_rev interval-abs-rev (i x) i)
+(def-named $interval_sqr_rev interval-sqr-rev (i x) i)
+(def-named $interval_cosh_rev interval-cosh-rev (i x) i)
+(def-named $interval_sin_rev interval-sin-rev (i x) i)
+(def-named $interval_cos_rev interval-cos-rev (i x) i)
+(def-named $interval_tan_rev interval-tan-rev (i x) i)
+(def-named $interval_mul_rev interval-mul-rev (i i x) i)
 (def-named $interval_mul_rev_to_pair interval-mul-rev-to-pair (i i) ii)
-(def-named $interval_pow_rev1 interval-pow-rev1 (i i i) i)
-(def-named $interval_pow_rev2 interval-pow-rev2 (i i i) i)
+(def-named $interval_pow_rev1 interval-pow-rev1 (i i x) i)
+(def-named $interval_pow_rev2 interval-pow-rev2 (i i x) i)
 
 (defun $interval_pown_rev (c n &optional (x (list '(%ia simp) '$minf '$inf)))
   "x in X with x^n in C, called as interval_pown_rev(C, n) or (C, n, X)."

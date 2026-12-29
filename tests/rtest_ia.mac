@@ -1994,6 +1994,27 @@ block([r: integrate(1/x, x, ia(1,2), 3) - log(3)],
 block([r: errcatch(ia(a, b))], is(r = []));
 true$
 
+/* a/b is divided at once, by the tight 1788 division, not as a*b^(-1),
+   which rounds twice (and 1/b can overflow) */
+ia(-30.0,-15.0) / ia(3.0,5.0);
+ia(-10.0,-3.0)$
+
+[ia(1,2) / ia(3,4), ia(1,2) / 3, 6 / ia(1,2), ia(1,2) / ia(0,1), ia(1,2) / ia(-1,1)];
+[ia(1/4,2/3), ia(1/3,2/3), ia(3,6), ia(1,inf), ia(minf,inf)]$
+
+block([d: 2.0^-1060], ia(d,d) / ia(d,d));
+1.0$
+
+[ia(1,2) / ia(nai), ia(1,2) / ia(empty), x / ia(1,2)];
+[ia(nai), ia(empty), ia(1/2,1)*x]$
+
+/* the reverse functions: X may be left out (it is then ia(minf,inf)) */
+[interval_sqr_rev(ia(0,4)), interval_sqr_rev(ia(0,4), ia(1,5))];
+[ia(-2,2), ia(1,2)]$
+
+[interval_mul_rev(ia(1,2), ia(3,4)), interval_abs_rev(ia(1,2)), interval_sin_rev(ia(nai))];
+[ia(3/2,4), ia(-2,2), ia(nai)]$
+
 /* rat and taylor forms are left to Maxima (they are not lists inside) */
 block([e: rat(a+b+1)], expand(ratdisrep(e^2) - (a+b+1)^2));
 0$
