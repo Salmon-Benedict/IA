@@ -2135,3 +2135,7 @@ errcatch(ia_decorations: 7);
 
 (ia_decorations: true, ?\*ranges\*: false, 0);
 0$
+
+/* powers: IA's ^ hook keeps Maxima's ratsimpexpons (rtest4 #42) */
+ev(x^(a+1/a), ratsimpexpons);
+x^((a^2+1)/a)$

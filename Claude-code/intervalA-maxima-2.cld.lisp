@@ -176,6 +176,8 @@ or constant (or the other way round) by interval-div-tight."
 - Every power Maxima simplifies comes here, so the arguments are simplified
   once: when there is no interval, Maxima's simpexpt gets the simplified
   arguments and is told so (z = t), rather than simplifying them again.
+  Except while ratsimpexpons is true: simpexpt then ratsimps the exponent
+  as it simplifies it, so it gets the expression as it came.
 "
   (with-bigfloat-ends
   (let* ((simplified (if z
@@ -202,6 +204,7 @@ or constant (or the other way round) by interval-div-tight."
           ;; whole-number power of a numeric interval: interval-pown
           ((and (numeric-interval-p base) (integerp power))
            (ia-expt (list (car x) base power) w t))
+          ((and (not z) $ratsimpexpons) (simpexpt x w z))
           (t (simpexpt (cons (car x) simplified) w t))))))
 
 (setf (get 'mexpt 'operators) 'ia-expt-2)

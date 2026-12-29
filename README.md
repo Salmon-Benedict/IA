@@ -75,7 +75,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
-A good run ends with `512/512 tests passed`.
+A good run ends with `513/513 tests passed`.
 
 ### Optional tests (extra downloads)
 
@@ -619,7 +619,7 @@ whole ITF1788 suite 9,119 exact, 0 wider, 0 wrong, and the 18 known narrower
 (the same as the scaffolding alone); imagine-tests 60 ok; `rtest_ia.mac`
 405/406. The one Maxima check that failed then (reading `(%log %sin)` as a
 Lisp list) passes now. On 2026-12-29, with decorations in Maxima:
-`rtest_ia.mac` 512/512, and the whole ITF1788 suite through Maxima 9,097
+`rtest_ia.mac` 513/513, and the whole ITF1788 suite through Maxima 9,097
 exact (7,423 bare, 1,674 decorated), 0 wider, 0 wrong (see "Test Suite").
 
 The counts below were measured on the scaffolding alone, before 2026-12-24.
@@ -640,7 +640,7 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script tests/itl-tests.cld.lisp /path/to/ITF1788/
 
-- 512 checks for the Maxima operators, functions, named intervals, complex
+- 513 checks for the Maxima operators, functions, named intervals, complex
   rectangles and disks, and decorations, in `rtest_ia.mac` (Maxima's test
   format); all but the last 29 run with `ia_decorations: false`. Run from this folder:
 
