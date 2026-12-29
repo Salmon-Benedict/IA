@@ -31,13 +31,13 @@ Use, from the IA folder, in a Maxima built with the hook:
 In a Maxima without the hook it says so and changes nothing.
 
 Tried on 2026-12-28 (Maxima built with the hook, SBCL): ia(1,2)^2 is
-ia(1,4), %e^ia(0,1), 2^ia(1,2) and ia(4,9)^(1/2) are right, and 460 of the
-486 tests in tests/rtest_ia.mac pass (with this file loaded again after the
-test file's kill(all) and reload of IA).  The other 26 are things IA's own
+ia(1,4), %e^ia(0,1), 2^ia(1,2) and ia(4,9)^(1/2) are right, and 457 of the
+482 tests in tests/rtest_ia.mac pass (with this file loaded again after the
+test file's kill(all) and reload of IA).  The other 25 are things IA's own
 hooks on + and * do and the core route does not: emptyset, %pi joined into
-an interval, lists as intervals, ia(1,1)*x as x, and 0 times the empty
-interval or NaI, which Maxima makes 0 before it asks the hook (IEEE 1788
-says empty, and NaI).
+an interval, lists as intervals, and ia(1,1)*x as x.  Also, 0 times the
+empty interval is 0 (IEEE 1788 says empty), because Maxima makes 0*x into 0
+before it asks the hook; no test covers it.
 
 Written by Claude (an AI) for Stewart Breier's interval package.
 |#
@@ -45,12 +45,6 @@ Written by Claude (an AI) for Stewart Breier's interval package.
 (in-package :maxima)
 
 (defun ia-core-binary (fn x y)
-  "FN on X and Y, or NaI if either is NaI."
-  (if (or (nai-max-p x) (nai-max-p y))
-      (nai-max)
-      (ia-core-binary-1 fn x y)))
-
-(defun ia-core-binary-1 (fn x y)
   "FN on the interval pairs of X and Y, as a Maxima value."
   (with-bigfloat-ends
     (let ((r (apply fn (append (interval-pair x) (interval-pair y)))))

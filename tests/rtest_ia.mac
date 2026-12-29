@@ -262,17 +262,17 @@ y+x$
 (?\*ranges\*: false, 0);
 0$
 
-/* reversed: NaI, which propagates */
+/* reversed: the empty interval (bare IEEE 1788) */
 ia(2,1)+1;
-ia(nai)$
+ia(empty)$
 
 /* typed reversed */
 ia(3,1);
-ia(nai)$
+ia(empty)$
 
 /* typed inf low */
 ia(inf,inf);
-ia(nai)$
+ia(empty)$
 
 /* typed good */
 ia(1,3);
@@ -296,7 +296,7 @@ ia(empty)$
 
 /* wrapper reversed */
 interval_add(ia(2,1),ia(1,2));
-ia(nai)$
+ia(empty)$
 
 /* switch emptyset */
 (interval_empty_form: emptyset, sqrt(ia(-2,-1)));
@@ -642,7 +642,7 @@ string(ia(-1.0b0,inf)+ia(1,2));
 
 /* bf reversed */
 ia(2.0b0,1.0b0);
-ia(nai)$
+ia(empty)$
 
 /* bf with symbol */
 string(x+ia(1.0b0,2.0b0)+1);
@@ -878,13 +878,13 @@ ia(empty)$
 
 /* known errors from the 2026-12-17 review, fixed with the tight functions */
 
-/* NaI first of 3 */
+/* empty first of 3 */
 ia(3,1)+ia(1,2)+ia(3,4);
-ia(nai)$
+ia(empty)$
 
-/* NaI first * */
+/* empty first * */
 ia(3,1)*ia(1,2)*ia(3,4);
-ia(nai)$
+ia(empty)$
 
 /* ratio + float (encloses) */
 block([r: ia(1/3,1/3)+ia(-0.3333333333333333,-0.3333333333333333)], is(?interval\-p(r) and rationalize(first(r)) <= (1/3 + rationalize(-0.3333333333333333)) and rationalize(second(r)) >= (1/3 + rationalize(-0.3333333333333333))));
@@ -950,11 +950,11 @@ string((ia_typed("setrange(p,0,%pi)"), ia_typed("p+1")));
 
 /* false end */
 ia(false,2);
-ia(nai)$
+ia(empty)$
 
 /* true end */
 ia(true,1);
-ia(nai)$
+ia(empty)$
 
 /* no arguments */
 errcatch(ia());
@@ -1164,7 +1164,7 @@ ia(minf,3)$
 
 /* -inf as high end */
 ia(2,-inf);
-ia(nai)$
+ia(empty)$
 
 /* -inf alone */
 -inf;
@@ -1214,7 +1214,7 @@ ia(3,8)$
 
 /* list reversed */
 ia_typed("[5,1]*[3,4]");
-ia(nai)$
+ia(empty)$
 
 /* list intersect */
 ia_typed("[1,3] ∩ [2,4]");
@@ -1888,7 +1888,7 @@ is(interval(1,2) = ia(1,2));
 true$
 
 interval(3,1);
-ia(nai)$
+ia(empty)$
 
 block([r: errcatch(interval(0,%i))], is(r = []));
 true$
@@ -1933,33 +1933,21 @@ ia(0, 1.4142135623730951)$
 (ia_ops: true, 0);
 0$
 
-/* NaI, "Not an Interval": made by impossible ends, it propagates through
-   every operation, also a union, where the empty interval drops out */
-ia(nai);
-ia(nai)$
+/* No NaI: a Maxima interval is a bare IEEE 1788 interval, and NaI exists
+   only for decorated intervals.  Impossible ends give the empty interval,
+   with the UndefinedOperation message; so does ia(nai) typed, as the text
+   "[nai]" does */
+[ia(3,1), ia(nai), interval_from_text("[3,1]"), interval_from_text("[nai]")];
+[ia(empty), ia(empty), ia(empty), ia(empty)]$
 
-block([n: ia(3,1)], [n + 1, 2*n, 0*n, n - n, n*ia(empty), sin(n), sqrt(n), n^2, 2^n, %e^n]);
-[ia(nai), ia(nai), ia(nai), ia(nai), ia(nai), ia(nai), ia(nai), ia(nai), ia(nai), ia(nai)]$
+block([e: ia(3,1)], [e + 1, e ∪ ia(1,2), interval_mid(e), interval_emptyp(e)]);
+[ia(empty), ia(1,2), und, true]$
 
-block([n: ia(3,1)], [n ∪ ia(1,2), n ∩ ia(1,2), ia(empty) ∪ ia(1,2), max(n, ia(1,2))]);
-[ia(nai), ia(nai), ia(1,2), ia(nai)]$
+block([r: errcatch(ia(3,1))], [length(r), interval_emptyp(first(r))]);
+[1, true]$
 
-block([n: ia(3,1)], [x + n, x*n, n^x]);
-[x + ia(nai), ia(nai)*x, ia(nai)^x]$
-
-block([n: ia(3,1)], [interval_add(n, ia(1,2)), interval_hull(n, ia(1,2)), interval_sqr(n), interval_pown(n, 2)]);
-[ia(nai), ia(nai), ia(nai), ia(nai)]$
-
-/* numbers of NaI are und (1788 NaN); tests on it are false */
-block([n: ia(3,1)], [interval_mid(n), interval_inf(n), interval_midrad(n), interval_emptyp(n), interval_member(1, n)]);
-[und, und, [und, und], false, false]$
-
-/* sqrt of negatives is the empty interval, a valid answer, not NaI */
 sqrt(ia(-2,-1));
 ia(empty)$
-
-eval_string(string(ia(nai)));
-ia(nai)$
 
 /* The sign of an interval, from its ends (Maxima's sign code, through the
    sign-function of %ia): true only when true for every point */
@@ -2005,15 +1993,15 @@ ia(-10.0,-3.0)$
 block([d: 2.0^-1060], ia(d,d) / ia(d,d));
 1.0$
 
-[ia(1,2) / ia(nai), ia(1,2) / ia(empty), x / ia(1,2)];
-[ia(nai), ia(empty), ia(1/2,1)*x]$
+[ia(1,2) / ia(empty), x / ia(1,2)];
+[ia(empty), ia(1/2,1)*x]$
 
 /* the reverse functions: X may be left out (it is then ia(minf,inf)) */
 [interval_sqr_rev(ia(0,4)), interval_sqr_rev(ia(0,4), ia(1,5))];
 [ia(-2,2), ia(1,2)]$
 
-[interval_mul_rev(ia(1,2), ia(3,4)), interval_abs_rev(ia(1,2)), interval_sin_rev(ia(nai))];
-[ia(3/2,4), ia(-2,2), ia(nai)]$
+[interval_mul_rev(ia(1,2), ia(3,4)), interval_abs_rev(ia(1,2)), interval_sin_rev(ia(empty))];
+[ia(3/2,4), ia(-2,2), ia(empty)]$
 
 /* rat and taylor forms are left to Maxima (they are not lists inside) */
 block([e: rat(a+b+1)], expand(ratdisrep(e^2) - (a+b+1)^2));
