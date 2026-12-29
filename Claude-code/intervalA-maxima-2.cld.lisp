@@ -402,12 +402,22 @@ the form m?r."
     (let ((p (ia-operand (as-interval x))))
       (interval-to-exact (first p) (second p) (third p)))))
 
+(defmacro noting-undefined ((flag) &body body)
+  "Run BODY with FLAG true afterwards if it signalled UndefinedOperation.
+The signal goes on to the other handlers (the message, the record)."
+  `(let ((,flag nil))
+     (handler-bind ((undefined-operation (lambda (c) (declare (ignore c)) (setf ,flag t))))
+       (values (progn ,@body) ,flag))))
+
 (defun $interval_from_exact (text)
-  "The interval written by interval_to_exact, with no rounding."
+  "The interval written by interval_to_exact, with no rounding.  While
+ia_decorations is true, text that makes no interval, such as \"[3,1]\",
+gives NaI (as interval_from_text does); valid \"[empty]\" gives ia(empty)."
   (with-bigfloat-ends
-    (let ((r (exact-to-interval text)))
+    (multiple-value-bind (r bad) (noting-undefined (bad) (exact-to-interval text))
       (if $ia_decorations
-          (let ((r (cond ((null r) (list nil nil 'trv))
+          (let ((r (cond ((and (null r) bad) (nai))
+                         ((null r) (list nil nil 'trv))
                          ((third r) r)
                          (t (new-dec (first r) (second r))))))
             (make-interval (first r) (second r) (third r)))
@@ -425,10 +435,11 @@ and a 17th for the decoration while ia_decorations is true."
   "The interval from 16 interchange octets (a Maxima list), or 17 with a
 decoration.  While ia_decorations is false the decoration is dropped (NaI is
 then the empty interval); while it is true, 16 octets are decorated by 1788
-newDec."
+newDec.  Octets that are no interval give NaI while it is true."
   (with-bigfloat-ends
-    (let ((r (interval-decode (rest octets))))
+    (multiple-value-bind (r bad) (noting-undefined (bad) (interval-decode (rest octets)))
       (cond ((not $ia_decorations) (make-interval (first r) (second r)))
+            ((and (null r) bad) (make-interval nil nil 'ill))
             ((third r) (make-interval (first r) (second r) (third r)))
             ((null r) (make-interval nil nil 'trv))
             (t (let ((d (new-dec (first r) (second r))))

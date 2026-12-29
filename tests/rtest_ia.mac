@@ -2194,3 +2194,23 @@ stop$
 /* exceptions: back to message */
 (ia_exceptions: message, interval_clear_exceptions(), ia_exceptions);
 message$
+
+/* exactToInterval: text that makes no interval is NaI when decorated */
+interval_from_exact("[3,1]");
+ia(nai)$
+
+/* exactToInterval: valid [empty] is still the empty interval */
+interval_from_exact("[empty]");
+ia(empty)$
+
+/* decode: octets that are no interval are NaI when decorated */
+interval_decode([1,2,3]);
+ia(nai)$
+
+/* exactToInterval and decode: bare, the empty interval as before */
+(ia_decorations: false, [interval_from_exact("[3,1]"), interval_decode([1,2,3])]);
+[ia(empty), ia(empty)]$
+
+/* back to decorated, exceptions cleared */
+(ia_decorations: true, interval_clear_exceptions(), interval_exceptions());
+[]$

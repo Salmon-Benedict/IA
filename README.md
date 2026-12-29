@@ -76,7 +76,7 @@ Source of the answers: MPFR, https://www.mpfr.org/
 
     maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
-A good run ends with `525/525 tests passed`, in either way of joining IA to
+A good run ends with `530/530 tests passed`, in either way of joining IA to
 Maxima (see "Two ways into Maxima").
 
 ### Optional tests (extra downloads)
@@ -234,7 +234,10 @@ message, and `ia_exceptions: stop$` makes it a Maxima error, which
 `errcatch` catches. Whatever the setting, `interval_exceptions()` lists the
 exceptions met so far, such as `[UndefinedOperation]`, as IEEE 754 keeps
 its flags, and `interval_clear_exceptions()` starts the list again. See
-"Exceptions" under "Use".
+"Exceptions" under "Use". Also fixed: with decorations on,
+`interval_from_exact("[3,1]")` and `interval_decode` of octets that are no
+interval now give `ia(nai)`, as `interval_from_text` does; they gave
+`ia(empty)`, which is a real interval, not a sign of bad input.
 
 **2026-12-29. Prototype 2 is the default where Maxima has the hook.**
 `IAstart.cld.lisp` now chooses how IA joins Maxima's `+`, `*` and `^`. A
@@ -564,7 +567,7 @@ and the operation still gives its result, so a computation goes on:
 
 | Exception | When | Result |
 |---|---|---|
-| UndefinedOperation | the input makes no interval: `ia(3,1)`, `interval_from_text("[3,1]")`, the decoration `ill` | `ia(nai)` (bare: `ia(empty)`) |
+| UndefinedOperation | the input makes no interval: `ia(3,1)`, `interval_from_text("[3,1]")`, `interval_from_exact("[3,1]")`, `interval_decode` of octets that are no interval, the decoration `ill` | `ia(nai)` (bare: `ia(empty)`) |
 | PossiblyUndefinedOperation | text whose exact ends are reversed but round to an interval: `interval_from_text("[0.30000000000000001, 0.3]")` | the interval |
 | IntvlPartOfNaI | `interval_part(ia(nai))` | `ia(empty)` |
 
@@ -699,9 +702,9 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script tests/itl-tests.cld.lisp /path/to/ITF1788/
 
-- 525 checks for the Maxima operators, functions, named intervals, complex
+- 530 checks for the Maxima operators, functions, named intervals, complex
   rectangles and disks, decorations and exceptions, in `rtest_ia.mac`
-  (Maxima's test format); all but the last 41 run with `ia_decorations: false`. Run from this folder:
+  (Maxima's test format); all but the last 46 run with `ia_decorations: false`. Run from this folder:
 
       maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
 
@@ -1110,7 +1113,7 @@ raise such forms as they do numbers, calling the package's functions for the
 arithmetic. Since 2026-12-29 the change also hands a sum's or product's
 number part to the package once, as `x + 0` or `x * 1`, so that `ia(1,1)*x`
 becomes `x`; and the symbols named in `:joins` join an interval as numbers
-do, so `%pi*ia(1,2)` is one interval. With it, all 525 tests in
+do, so `%pi*ia(1,2)` is one interval. With it, all 530 tests in
 `tests/rtest_ia.mac` pass, decorations included, and the whole ITF1788 suite
 through Maxima gives the same results as the old way.
 
