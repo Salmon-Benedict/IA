@@ -221,7 +221,9 @@ tight: Maxima stores `a/b` as `a*b^(-1)`, so IA took the reciprocal and then
 multiplied, rounding twice (`ia(-30.0,-15.0)/ia(3.0,5.0)` gave
 `[-10.000000000000002, -2.9999999999999996]`, and 1 over a very small number
 overflowed to `inf`). A quotient of intervals is now divided at once by the
-tight 1788 division; all 495 division cases are exact. And the reverse
+tight 1788 division; all 495 division cases are exact. Dividing by a plain
+number is tight too: `ia(1,2)/3.0b0` and `ia(1.0,2.0)/3.0` no longer go
+through a reciprocal rounded by Maxima. And the reverse
 functions, such as `interval_sqr_rev(C)`, can now be called without X, as in
 1788 (X is then `ia(minf,inf)`); before, that was a Lisp error.
 
@@ -385,7 +387,7 @@ The top folder:
 
 `SJB-code/`: Stewart Breier's code:
 
-- `intervals.lsp`, `lisp-h.lsp`: Stewart Breier's core library (developed with SBCL), loaded after the scaffolding, so its functions are the ones in use. Since 2026-12-24 its operations (defined with `def-interval-op`) turn their inputs into exact rationals, compute exactly, and round the answer outward once to the type that came in: exact in, exact out; singles or doubles in, doubles out (`type-rank`, `typein`, `exact`, `round-up`, `round-down`, and `incfloat`/`decfloat` in `lisp-h.lsp`). Answers that go through `log` and `exp` (`X^Y` with a non-integer exponent) are doubles even for exact inputs. Operations take their intervals as ends, `(interval-add 1 2 3 4)`, or as lists, `(interval-add '(1 2) '(3 4))` (`flatten-intervals`). `interval-sqrt` is his too (2026-12-25): the low end rounded down and the high end rounded up (`sqrt-low`, `sqrt-high`), exact roots of perfect squares (`perfect-square-p`, `exact-root-new`), and the negative part of an interval ignored, as IEEE 1788 says. Bigfloats are still to do.
+- `intervals.lsp`, `lisp-h.lsp`: Stewart Breier's core library (developed with SBCL), loaded after the scaffolding, so its functions are the ones in use. Since 2026-12-24 its operations (defined with `def-interval-op`) turn their inputs into exact rationals, compute exactly, and round the answer outward once to the type that came in: exact in, exact out; singles or doubles in, doubles out (`type-rank`, `typein`, `exact`, `round-up`, `round-down`, and `incfloat`/`decfloat` in `lisp-h.lsp`). Answers that go through `log` and `exp` (`X^Y` with a non-integer exponent) are doubles even for exact inputs. Operations take their intervals as ends, `(interval-add 1 2 3 4)`, or as lists, `(interval-add '(1 2) '(3 4))` (`flatten-intervals`). `interval-sqrt` is his too (2026-12-25): the low end rounded down and the high end rounded up (`sqrt-low`, `sqrt-high`), exact roots of perfect squares (`perfect-square-p`, `exact-root-new`), and the negative part of an interval ignored, as IEEE 1788 says. Bigfloat ends are his too: `bigfloat-p`, `bigfloat-way-in` (a bigfloat as the exact rational it equals) and `bigfloat-way-out` (rounded outward at a given precision).
 - `imagine.lsp`: complex intervals as rectangles (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`) and as circles, written {center; radius} (`circle-add`, `circle-sub`, `circle-mult`, `circle-recip`, `circle-div`); work in progress
 
 `Claude-code/`: Claude's code:
@@ -482,7 +484,7 @@ Current work is on updating my files so that they take over the Claude scaffoldi
 
 - `interval_add`, `interval_sub`, `interval_mult`, `interval_div`,
   `interval_hull`, `interval_intersect`, `interval_sqr`, `interval_recip`
-  (tight, from `intervalsC.cld.lisp`). Each returns an interval, such as
+  (tight; the library's `interval-add` and the rest). Each returns an interval, such as
   `ia(4,6)`, so results can be used in further calculations
 - The other IEEE 1788 operations as named functions:
   - numbers: `interval_inf`, `_sup`, `_mid`, `_rad`, `_midrad`, `_wid`,
@@ -528,8 +530,10 @@ rounding in `intervals.lsp`: IA-tests 232 ok, 0 FAIL; `intervalsC-tests.cld.lisp
 86 ok, 0 FAIL; the MPFR cases all exact; the 559 ITF1788 cases all exact; the
 whole ITF1788 suite 9,119 exact, 0 wider, 0 wrong, and the 18 known narrower
 (the same as the scaffolding alone); imagine-tests 60 ok; `rtest_ia.mac`
-405/406. Still open: one Maxima check (reading `(%log %sin)` as a Lisp list)
-fails; not yet traced.
+405/406. The one Maxima check that failed then (reading `(%log %sin)` as a
+Lisp list) passes now. On 2026-12-29: `rtest_ia.mac` 482/482, and the
+whole ITF1788 suite through Maxima 7,423 exact, 0 wider, 0 wrong (see
+"Test Suite").
 
 The counts below were measured on the scaffolding alone, before 2026-12-24.
 
@@ -549,7 +553,7 @@ The counts below were measured on the scaffolding alone, before 2026-12-24.
 
       sbcl --script tests/itl-tests.cld.lisp /path/to/ITF1788/
 
-- 481 checks for the Maxima operators, functions, named intervals, complex
+- 482 checks for the Maxima operators, functions, named intervals, complex
   rectangles and disks, in `rtest_ia.mac` (Maxima's test format). Run from this folder:
 
       maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
@@ -668,12 +672,16 @@ The limitations found so far:
 | Functions outside IEEE 1788 are left unevaluated | `gamma`, `erf`, `sec` of an interval |
 | The dependency problem: each occurrence of a variable is independent, so the result can be much wider than the true range | `x^2 - 3*x + 2` on [1,2] gives `[-3,3]`; the true range is about `[-0.25,0]` |
 | Named ranges apply everywhere, including to the output of other commands | after `setrange(p,1,2)`, `solve(p^2=4)` shows `[ia(1,2) = -2, ...]` |
-| Not yet tried | `diff`, `integrate`, `limit`, lists, matrices, plotting |
+| Only partly tried | `integrate` and `limit` work where they need the sign of an interval (see the update of 2026-12-28); `diff`, lists, matrices and plotting are not yet tried |
 
 **How it connects to Maxima**
 
-Loading `intervalA-ops.cld.lisp` changes the running Maxima in four places. It
-does not edit Maxima's files.
+Loading `intervalA-ops.cld.lisp` changes the running Maxima in the places
+below. It does not edit Maxima's files. The arithmetic itself is the
+library's: `interval-add-tight`, `interval-mult-tight` and
+`interval-div-tight` are other names for `interval-add`,
+`interval-multiply` and `interval-div` in `intervals.lsp`, which are
+tight.
 
 | Lisp definition | What it does |
 |---|---|
@@ -726,8 +734,9 @@ math library.
 
 - Arithmetic: `interval-add-tight`, `-sub-tight`, `-mult-tight`,
   `-div-tight`, `-recip-tight`, `-sqr-tight`, `interval-fma`, `interval-neg`,
-  `-pos`. These are separate from the library's `interval-add` and the rest,
-  which are left as they are.
+  `-pos`. Since 2026-12-24 the `-tight` names only call the library's
+  `interval-add` and the rest, which are tight; they are kept because the
+  Maxima interface and the test runners use them.
 - Powers and roots: `interval-sqrt`, `-rsqrt`, `-pown`, `-pow`, `-rootn`,
   `-hypot`, and the tight `X^Y` (`interval-interval-tight`).
 - Exponentials and logarithms: `interval-exp`, `-exp2`, `-exp10`, `-expm1`,
@@ -825,15 +834,17 @@ checked against the text of the standard.
 - In Maxima (decided 2026-12-29): the 1788 type is inf-sup binary64. Exact
   and bigfloat ends are kept as extensions, and `ia(1,2)` keeps exact ends.
   Bigfloat results are correct enclosures, tight at `fpprec` for `+ - * /`
-  and integer powers, but only as tight as a double for `sqrt`, `sin`,
-  `exp`, `atan` and `x^ia(...)`. Making those tight at `fpprec` is planned,
-  so that bigfloats could become a second 1788 type.
+  and whole-number powers, but only as tight as a double for `sqrt`, `exp`,
+  `log`, the trigonometric and hyperbolic functions, and other powers.
+  Making those tight at `fpprec` is planned, so that bigfloats could become
+  a second 1788 type.
 
 **Not done**
 
 - Only binary64, so there are no mixed-format operations. Bigfloats are
   handled by the Maxima interface (exact on the way in, rounded outward at
-  `fpprec` on the way out), not as a second 1788 format.
+  `fpprec` on the way out), not yet as a second 1788 format (see
+  "Conformance notes").
 - Decorations are reachable only from Lisp, not yet from Maxima.
 - Speed: a function value takes about 5 ms, since each is computed with
   exact rationals.
@@ -854,10 +865,6 @@ checked against the text of the standard.
 
 **Known limitations**
 
-- Dividing by a plain bigfloat or float, as in `ia(1,2)/3.0b0`: Maxima
-  computes `3.0b0^(-1)` itself, rounded to nearest, before the interval code sees
-  it, so the result can miss the true value. `ia(1,2)/ia(3.0b0,3.0b0)`
-  is a correct enclosure.
 - With `interval_empty_form: false`, an empty result cannot be used as input.
 - In a typed product, each factor is treated as independent, so
   `ia(-3,2)*ia(-3,2)` is `ia(-6,9)`; `ia(-3,2)^2` is
@@ -876,7 +883,11 @@ checked against the text of the standard.
   `run_testsuite(share_tests=only)`, give the same results as without it.
 - The float results of `sqrt`, `exp`, `log`, `sin`, `cos`, `tan` and fractional
   powers are the tightest doubles (see "IEEE 1788 functions"), but they are
-  doubles, so with bigfloat inputs they are good to about 16 digits.
+  doubles, so with bigfloat inputs they are good to about 16 digits, at any
+  `fpprec` (to do 7).
+- A number typed as a power, as in `ia(1.0,2.0)*10.0^-1`, is computed by
+  Maxima, rounded to nearest, before IA sees it. Typed as a quotient,
+  `ia(1.0,2.0)/10.0`, it is divided by IA, rounded outward.
 - `%pi` and `%e` are replaced only where they stand next to an interval as a
   plain term or factor, so `ia(1,2)+%pi-%pi` gives
   `ia(4.14...,5.14...) - %pi`, and `ia(1,2)*%pi/%pi` gives
