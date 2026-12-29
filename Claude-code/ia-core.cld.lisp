@@ -46,7 +46,7 @@ Written by Claude (an AI) for Stewart Breier's interval package.
 
 (defun ia-core-binary (fn x y)
   "FN on X and Y, or NaI if either is NaI."
-  (if (or (nai-p x) (nai-p y))
+  (if (or (nai-max-p x) (nai-max-p y))
       (nai-max)
       (ia-core-binary-1 fn x y)))
 

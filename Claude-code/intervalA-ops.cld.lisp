@@ -313,7 +313,7 @@ except inside limit, where an end that is not a number is held."
 its ends."
   (setq minus nil odds nil evens nil)
   (setq sign
-        (if (or (nai-p x) (equal (cdr x) '($empty))
+        (if (or (nai-max-p x) (equal (cdr x) '($empty))
                 (notevery #'end-number-p (cdr x)))
             '$pnz
             (let* ((p (with-bigfloat-ends (interval-pair x)))
@@ -516,7 +516,7 @@ and groups with no interval are left as they were."
                  (if z
                      (cdr x)
                      (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))))
-    (when (some #'nai-p args)
+    (when (some #'nai-max-p args)
       (return-from ia-plus (absorb-into-nai 'mplus args)))
     (if (notany (lambda (a) (or (ia-arg-p a) (ia-term-p a))) args)
         (simplus x w z)                    ; no intervals: ordinary Maxima
@@ -542,7 +542,7 @@ and groups with no interval are left as they were."
                 (if z
                     (cdr x)
                     (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))))
-    (when (some #'nai-p args)
+    (when (some #'nai-max-p args)
       (return-from ia-times (absorb-into-nai 'mtimes args)))
     (if (notany (lambda (a) (or (numeric-ends-p a) (empty-symbol-p a))) args)
         (simptimes x w z)                    ; no intervals: ordinary Maxima
@@ -555,7 +555,7 @@ and groups with no interval are left as they were."
   "A sum or product (OP mplus or mtimes) of ARGS, one of which is NaI: the
 numbers, intervals and constants go into NaI, and anything else, such as a
 variable, is kept beside it, as beside the empty interval: x + ia(nai)."
-  (let ((others (remove-if (lambda (a) (or (nai-p a) (interval-p a) (operand-p a)))
+  (let ((others (remove-if (lambda (a) (or (nai-max-p a) (interval-p a) (operand-p a)))
                            args)))
     (if others
         (cons (list op 'simp) (cons (nai-max) others))

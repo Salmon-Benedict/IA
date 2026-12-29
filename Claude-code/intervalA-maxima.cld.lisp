@@ -55,7 +55,7 @@ Claude wrote the converters and macros that migrate the CLisp code.
   "The Maxima expression for NaI, ia(nai)."
   (list '(%ia simp) '$nai))
 
-(defun nai-p (x)
+(defun nai-max-p (x)
   "Is the Maxima value X NaI, ia(nai)?"
   (and (consp x) (consp (car x)) (member (caar x) '(%ia $ia))
        (equal (cdr x) '($nai))))
@@ -150,7 +150,7 @@ end; it matters only when the result is given as a bigfloat."
 it checks both arguments, calls the library function FN with their four
 ends, and returns ia(lo,hi)."
   `(defun ,name (x y)
-     (cond ((or (nai-p x) (nai-p y)) (nai-max))
+     (cond ((or (nai-max-p x) (nai-max-p y)) (nai-max))
            (t (check-ends ',name x)
               (check-ends ',name y)
               (with-bigfloat-ends
@@ -162,7 +162,7 @@ ends, and returns ia(lo,hi)."
 it checks the argument, calls the library function FN with its two ends, and
 returns ia(lo,hi)."
   `(defun ,name (x)
-     (cond ((nai-p x) (nai-max))
+     (cond ((nai-max-p x) (nai-max))
            (t (check-ends ',name x)
               (with-bigfloat-ends
                 (to-interval (,fn (wrapper-end x 1) (wrapper-end x 2))))))))

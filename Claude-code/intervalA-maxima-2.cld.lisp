@@ -75,7 +75,7 @@ for ia_ops."
                                 (cdr x)
                                 (mapcar (lambda (a) (simplifya a nil)) (cdr x)))))
               (arg (first args)))
-         (cond ((and args (null (rest args)) (nai-p arg)) (nai-max))
+         (cond ((and args (null (rest args)) (nai-max-p arg)) (nai-max))
                ((and args (null (rest args)) (numeric-interval-p arg))
                 (apply-interval-fn #',fn arg))
                (t (funcall (get ',op 'ia-original-operators) x w z))))))
@@ -118,8 +118,8 @@ ARITY, if given, is the number of arguments required."
                            (if z
                                (cdr x)
                                (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
-         (when (and (some #'nai-p args)
-                    (every (lambda (a) (or (nai-p a) (usable-operand-p a))) args))
+         (when (and (some #'nai-max-p args)
+                    (every (lambda (a) (or (nai-max-p a) (usable-operand-p a))) args))
            (return-from ,name (nai-max)))
          (if (and args (some #'interval-p args) (every #'usable-operand-p args)
                   ,(if arity `(= (length args) ,arity) t))
@@ -156,9 +156,9 @@ ARITY, if given, is the number of arguments required."
                             (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
          (base (first args))
          (power (second args)))
-    (when (and (or (nai-p base) (nai-p power))
-               (or (nai-p base) (usable-operand-p base) (eq base '$%e))
-               (or (nai-p power) (usable-operand-p power)))
+    (when (and (or (nai-max-p base) (nai-max-p power))
+               (or (nai-max-p base) (usable-operand-p base) (eq base '$%e))
+               (or (nai-max-p power) (usable-operand-p power)))
       (return-from ia-expt-2 (nai-max)))
     ;; ia(n,n) with n a whole number is the exponent n: pown
     (when (and (numeric-interval-p power) (not (equal (cdr power) '($empty)))
@@ -230,7 +230,7 @@ list), v (value) or vv (two values, as a list)."
   (let ((vars (loop for nil in kinds collect (gensym))))
     `(defun ,mname ,vars
        (when (or ,@(loop for v in vars for k in kinds
-                         when (eq k 'i) collect `(nai-p ,v)))
+                         when (eq k 'i) collect `(nai-max-p ,v)))
          (return-from ,mname
            ,(ecase result
               (i '(nai-max))
@@ -380,8 +380,8 @@ the form m?r."
                 (mapcar #'as-interval
                         (if z (cdr x) (mapcar (lambda (a) (simplifya a nil)) (cdr x))))))
          (a (first args)) (b (second args)))
-    (when (and (= (length args) 2) (or (nai-p a) (nai-p b))
-               (or (nai-p a) (usable-operand-p a)) (or (nai-p b) (usable-operand-p b)))
+    (when (and (= (length args) 2) (or (nai-max-p a) (nai-max-p b))
+               (or (nai-max-p a) (usable-operand-p a)) (or (nai-max-p b) (usable-operand-p b)))
       (return-from ia-set-op (nai-max)))
     (if (and (= (length args) 2) (usable-operand-p a) (usable-operand-p b)
              (or (interval-p a) (interval-p b)))
