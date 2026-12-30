@@ -520,6 +520,7 @@ The top folder:
 - `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`; and the circles as disks, written `disk(c, r)` (every z with |z - c| <= r), with `disk_add`, `disk_sub`, `disk_mult`, `disk_recip` and `disk_div`: `disk_recip(disk(2, 1))` is `disk(2/3, 1/3)`. A number is a disk of radius 0; dividing by a disk that contains or touches 0 gives the empty interval, as `rect_div` does
 - `IAstart.cld.lisp`: a shortcut to the `IAstart.cld.lisp` in the top folder, so that `load("IAstart.cld.lisp")$` also works from inside `Claude-code/`
 - `ia-walk.cld.lisp`: prototype 3, loaded with `cl-user::*ia-way*` set to `:prototype-3`: Maxima's own `+ * ^`, a hidden tag on each interval, and `simp_intervals(expr)`, which does the interval arithmetic with IA's simplifiers on for the moment (see "Three ways into Maxima" below)
+- `prototype3-presteps.cld.lisp`: prototype 3's pre-steps, small simplifiers that come before Maxima's own where its rule would act on an interval before `simp_intervals` can: `ia-expt-zero` on `^` and `ia-atan2-hold` on `atan2`, with what each does and why, and how to add one; loaded by `ia-walk.cld.lisp`
 - `ia-core.cld.lisp`: prototype 2, how IA joins Maxima's `+ * ^` when Maxima has the number-like hook; loaded by `IAstart.cld.lisp` on such a Maxima
 - `old-way.cld.lisp`: the old way, IA's own simplifiers for `+ * ^` (`ia-plus`, `ia-times`, `ia-expt-2` as the hook); loaded by `IAstart.cld.lisp` on any other Maxima (or with `cl-user::*ia-way*` set to `:old-way`), and by prototype 3 for `simp_intervals`
 - `maxima-core-intervals.cld.lisp`: prototype 1, kept to show why it was not taken; not loaded by any file
@@ -919,8 +920,8 @@ tight.
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 | `ia_ops` | the switch: `ia_ops: false$` puts back Maxima's own simplifiers and top-level step (and, in prototype 2, takes back the registration) |
 | `ia_way` | read-only: `prototype_3`, `old_way` or `prototype_2`, the way `IAstart.cld.lisp` loaded |
-| `ia-atan2-hold` (prototype 3), on `%atan2` | the pre-step on `atan2`: held for `simp_intervals` when its arguments are numbers and intervals (not `y = x` or `y = -x`), else Maxima's own |
-| `ia-expt-zero` (prototype 3), on `mexpt` | the pre-step on `^`: `x^0` for an interval `x` by IEEE 1788 (empty stays empty), anything else to Maxima's `simpexpt` |
+| `ia-atan2-hold` (prototype 3, `prototype3-presteps.cld.lisp`), on `%atan2` | the pre-step on `atan2`: held for `simp_intervals` when its arguments are numbers and intervals (not `y = x` or `y = -x`), else Maxima's own |
+| `ia-expt-zero` (prototype 3, `prototype3-presteps.cld.lisp`), on `mexpt` | the pre-step on `^`: `x^0` for an interval `x` by IEEE 1788 (empty stays empty), anything else to Maxima's `simpexpt` |
 | `$simp_intervals` (prototype 3, `ia-walk.cld.lisp`) | `simp_intervals(expr)`: puts IA's simplifiers on for the moment (`with-ia-simplifiers`) and simplifies `expr` again, `x*y^-1` as one division |
 
 The last one is the delicate one. Maxima cancels `x - x` before the ranges are
