@@ -9,7 +9,7 @@
     (let ((q (interval-add a b c d)))
         (and (real-p (first q)) (real-p (second q)))))
 
-(defun equal-int? (a b c d)
+(defun equal-int? (a b c d) ; needs to merge as an alternate
 
     (and (= a c) (= b d))
 )
@@ -41,7 +41,7 @@ a + 0 = 0 + a = a for all a ∈ R."
         (equal-int? (interval-add a b 0 0) (list a b))
        (equal-int? (interval-add 0 0 a b) (list a b))))
 #|
-(defun Additive-inverse-int? (a b)
+(defun additive-inverse-int? (a b)
 "Additive inverses: For every a ∈ R, there is an element
 -a ∈ R such that a + (-a) = (-a) + a = 0.
 Holds only for points, i.e. [1, 1], [2, 2]. x - x ≠ 0"
@@ -51,7 +51,49 @@ Holds only for points, i.e. [1, 1], [2, 2]. x - x ≠ 0"
         (equal-int? (interval-add a b (flip-sign b) (flip-sign a)) '(0 0))
         (equal-int? (interval-add (flip-sign b) (flip-sign a) a b) '(0 0))))
 |#
+(defun intersection-int? (a b c d)
+"The intersection of two intervals is empty or (a, b] ∩ c, d) = {},
+if either a > d or c > b,
+otherwise, [a, b] ∩ |c, d) = [max (a, c), min (b, d)]."
 
-"The intersection of two intervals is empty or (a, b] / c, d) = D,
-if either a >d or e>b,
-otherwise, [a, b] n |c, d) = [max (a, c), min (b, d)]."
+(cond ((or (any nil a b c d) (x< d a) (x< b c)) nil)
+    (t (list (max-i a c) (min-i b d)))))
+
+(defun Inclusion-monotonicity? (a b c d a-bg b-bg)
+    "If [a] ⊆ [ã], [b] ⊆ [b̃], …, [v] ⊆ [ṽ], 
+    then f([a], [b], …, [v]) ⊆ f([ã], [b̃], …, [ṽ])."
+
+    (let ((result (and (x<= a-bg a) (x<= b b-bg))))
+    
+    ; addition
+    (let* ((sum-sm (interval-add a b c d))
+        (sum-bg (interval-add a-bg b-bg c d))
+        (an (first sum-sm)) (bn (second sum-sm))
+        (a-bgn (first sum-bg)) (b-bgn (second sum-bg)))
+    (if (not (and (x<= a-bgn an) (x<= bn b-bgn))) (setf result nil)))
+    ; subtraction
+    ; multiplication
+    ; division
+    result
+))
+(defun mag (a b)
+"magnitude / absolute value
+|[x]| = max{|x| : x ∈ [x]}"
+    (max (abs a) (abs b)))
+
+(defun Hausdorff-distance (a b c d)
+"q([a,b],[c,d]) = max(|a-c|, |b-d|)" ; bounded intervals only
+    (max (abs (- a c)) (abs (- b d))))
+
+(defun Hausdorff-algebra? (a b c d e f)
+"q([x]+[y], [x]+[z]) = q([y],[z]) q represents hausdorff-distance"
+    (let ((sum1 (interval-add a b c d)) (sum2 (interval-add a b e f)))
+        (equal (Hausdorff-distance (first sum1) (second sum1) (first sum2)
+            (second sum2)) (Hausdorff-distance c d e f))))
+
+#|
+  3. q(x[y], x[z]) = |x| q([y],[z])      hausdorff-distance, and plain abs
+  4. q([x][y], [x][z]) ≤ |[x]| q(...)    hausdorff-distance and mag
+  5. |[x] ± [y]| ≤ |[x]| + |[y]|         mag only
+  6. |[x][y]| = |[x]| |[y]|              mag only
+  |#

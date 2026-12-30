@@ -64,6 +64,17 @@ A good run ends with `86 ok, 0 FAIL`.
 
 A good run ends with `60 ok, 0 FAIL, 1 known problems`.
 
+**The axiom checks (`SJB-code/axioms.lsp`) on random intervals**
+
+    sbcl --noinform --non-interactive --load tests/axioms-tests.cld.lisp
+
+Each law is checked on 1,000 random intervals of each kind (integer,
+rational, double and unbounded ends, points, and the empty interval in each
+place), with a fixed seed. Associativity fails for some doubles (about 450
+of 1,000), as interval arithmetic expects, since each order rounds at a
+different step. A good run ends with `0 laws and kinds unexpected; 7 of 7
+false checks ok` (the last part checks that each check can say false).
+
 **2,383 cases whose answers were computed by MPFR**
 
     sbcl --script tests/json-1788.cld.lisp
@@ -452,7 +463,7 @@ The top folder:
 
 - `intervals.lsp`, `lisp-h.lsp`: Stewart Breier's core library (developed with SBCL), loaded after the scaffolding, so its functions are the ones in use. Since 2026-12-24 its operations (defined with `def-interval-op`) turn their inputs into exact rationals, compute exactly, and round the answer outward once to the type that came in: exact in, exact out; singles or doubles in, doubles out (`type-rank`, `typein`, `exact`, `round-up`, `round-down`, and `incfloat`/`decfloat` in `lisp-h.lsp`). Answers that go through `log` and `exp` (`X^Y` with a non-integer exponent) are doubles even for exact inputs. Operations take their intervals as ends, `(interval-add 1 2 3 4)`, or as lists, `(interval-add '(1 2) '(3 4))` (`flatten-intervals`). `interval-sqrt` is his too (2026-12-25): the low end rounded down and the high end rounded up (`sqrt-low`, `sqrt-high`), exact roots of perfect squares (`perfect-square-p`, `exact-root-new`), and the negative part of an interval ignored, as IEEE 1788 says. Bigfloat ends are his too: `bigfloat-p`, `bigfloat-way-in` (a bigfloat as the exact rational it equals) and `bigfloat-way-out` (rounded outward at a given precision).
 - `imagine.lsp`: complex intervals as rectangles (`rect-add`, `rect-sub`, `rect-mult`, `rect-div`) and as circles, written {center; radius} (`circle-add`, `circle-sub`, `circle-mult`, `circle-recip`, `circle-div`); work in progress
-- `axioms.lsp` (begun 2026-12-29, in progress): checks of the ring axioms for interval addition, following R. Fateman's list: closure (`closure-int?`), associativity (`assoc-int?`), with `interval?` for valid ends. Associativity holds for exact and infinite ends and the empty interval, and fails for doubles by one rounding step, as expected (both sides still enclose the exact sum). Not loaded by `ia.cld.lisp`; load it after IA.
+- `axioms.lsp` (begun 2026-12-29, in progress): checks of the ring axioms for interval addition, following R. Fateman's list: closure (`closure-int?`), associativity (`assoc-int?`), commutativity (`commut-int?`), the identity `[0,0]` (`additive-identity-int?`), with `interval?` for valid ends and `equal-int?`; the inverse (`additive-inverse-int?`, which holds for points only) is written but commented out for now. Associativity holds for exact and infinite ends and the empty interval, and fails for doubles by one rounding step, as expected (both sides still enclose the exact sum). Not loaded by `ia.cld.lisp`; load it after IA. Tested on random intervals by `tests/axioms-tests.cld.lisp`.
 
 `Claude-code/`: Claude's code:
 
@@ -472,6 +483,7 @@ The top folder:
 
 - `IA-tests.cld.lisp`: tests for the library
 - `intervalsC-tests.cld.lisp`: tests for `intervalsC.cld.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
+- `axioms-tests.cld.lisp`: runs each check in `SJB-code/axioms.lsp` on 1,000 random intervals of each kind (seed 1788) and compares it with what interval arithmetic says for that law; also checks that each check can say false
 - `imagine-tests.cld.lisp`: tests for `imagine.lsp`: 60 checks of rectangles and circles, and 1 known problem (`sbcl --script tests/imagine-tests.cld.lisp`)
 - `rtest_ia.mac`: tests for the Maxima operators, functions, named intervals and complex rectangles, in Maxima's test format
 - `json-1788.cld.lisp`: runs a JSON file of tests; by default `mpfr-tests.json`, whose expected answers come from MPFR
