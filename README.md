@@ -252,6 +252,11 @@ carries decorations, turns a point into a number as the old way does
 the hook was extended (see "Two ways into Maxima"). Two things are the old
 way's only: `[a,b]` lists as intervals, and `emptyset` as an operand. In
 prototype 2, write `ia(a,b)`; `emptyset` is still shown for an empty result.
+Fixed the same day: loading `Claude-code/intervalA-ops.cld.lisp` by itself,
+as earlier updates said to, left `+`, `*` and `^` without IA, so
+`ia(1,2) - ia(1,2)` was `0` (Maxima cancelling two equal terms) and
+`ia(1,2) + ia(3,4)` was not added. That file now chooses and loads the way
+itself, so loading it alone works again, as does `IAstart.cld.lisp`.
 
 **2026-12-29. Decorations in Maxima, on by default.** Intervals now carry
 IEEE 1788 decorations: `ia(1,2)` is `ia(1,2,com)`, and each result shows its

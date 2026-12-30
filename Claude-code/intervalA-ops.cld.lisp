@@ -624,3 +624,22 @@ operators on or off."
 (setf $ia_exceptions '$message)   ; every load sets it to message
 
 (format t "~&interval_lists: true~%ia_decorations: true~%ia_exceptions: message~%")
+
+;;; The way IA joins Maxima's + * ^, chosen here so that loading this file
+;;; alone, as well as through IAstart.cld.lisp, gives a working IA:
+;;; prototype 2 (ia-core.cld.lisp) on a Maxima with the number-like hook
+;;; (register-number-like), otherwise the old way (old-way.cld.lisp).
+;;; cl-user::*ia-way* (:auto, :prototype-2 or :old-way), set before loading,
+;;; can ask for the old way.
+(defvar cl-user::*ia-way* :auto)
+(let* ((hook (fboundp 'register-number-like))
+       (way (if (and hook (member cl-user::*ia-way* '(:auto :prototype-2)))
+                "ia-core.cld.lisp"
+                "old-way.cld.lisp")))
+  (when (and (eq cl-user::*ia-way* :prototype-2) (not hook))
+    (format t "~&IA: this Maxima has no number-like hook, so IA uses the old way.~%"))
+  (load (merge-pathnames way *load-truename*))
+  (format t "~&IA joined to Maxima's + * ^ by ~a~%"
+          (if (string= way "ia-core.cld.lisp")
+              "Maxima's number-like hook (prototype 2)"
+              "IA's own simplifiers (the old way)")))
