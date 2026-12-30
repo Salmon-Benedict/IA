@@ -404,11 +404,6 @@ x, y: numbers, or 'inf / 'minf. Infinite values are read as limits:
 
 (widen (add-infinity a c) (add-infinity b d)))
 
-(defun flip-sign (a)
-
-(cond ((eq a 'inf) 'minf)
-((eq a 'minf) 'inf)
-(t (- a))))
 
 (def-interval-op interval-sub (a b c d)
 (interval-add a b (flip-sign d) (flip-sign c)))

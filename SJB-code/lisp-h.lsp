@@ -8,13 +8,20 @@ n: the values to check."
 
   (defun real-p (n)
     (or (inf-p n)
-      ;(null n)
+      (null n) ; empty set
       (realp n))
   )
 
   (defun any (c &rest args)
   "Returns t if any parameters match condition c, otherwise nil."
     (if (some (lambda (x) (equal x c)) args) t nil))
+
+(defun flip-sign (a)
+
+(cond ((null a) nil)
+((eq a 'inf) 'minf)
+((eq a 'minf) 'inf)
+(t (- a))))
 
   (defun incfloat (q)
     (multiple-value-bind (m e s) (integer-decode-float q)

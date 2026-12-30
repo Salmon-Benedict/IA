@@ -27,14 +27,27 @@ For all a, b, c ∈ R, (a + b) + c = a + (b + c)."
 
         (equal-int? (interval-add (interval-add int-a int-b) int-c)
             (interval-add int-a (interval-add int-b int-c)))))
-        ; ((int1 (interval-add (interval-add a1 b1 a2 b2) a3 b3))
-        ; (int2 (interval-add a1 b1 (interval-add a2 b2 a3 b3))))
-        ; ((equal-int? int1 int2))
+
+(defun commut-int? (a b c d)
+"Commutativity of addition: For all a, b ∈ R, a + b = b + a."
+    (equal-int? (interval-add a b c d) (interval-add c d a b)))
+
+(defun additive-identity-int? (a b)
+"Additive identity: There is an element 0 ∈ R such that
+a + 0 = 0 + a = a for all a ∈ R."
+    (when (null a (return-from additive-identity-int? t)))
+    (and
+        (equal-int? (interval-add a b 0 0) (list a b))
+       (equal-int? (interval-add 0 0 a b) (list a b))))
 #|
-Commutativity of addition: For all a, b ∈ R, a + b = b + a.
-
-Additive identity: There is an element 0 ∈ R such that a + 0 = 0 + a = a for all a ∈ R.
-
-Additive inverses: For every a ∈ R, there is an element -a ∈ R such that a + (-a) = (-a) + a = 0. [1, 2]
-
+(defun Additive-inverse-int? (a b)
+"Additive inverses: For every a ∈ R, there is an element
+-a ∈ R such that a + (-a) = (-a) + a = 0.
+Holds only for points, i.e. [1, 1], [2, 2]. x - x ≠ 0"
+    (and (interval? (flip-sign b) (flip-sign a))
+        (not (null (flip-sign b)))
+        (not (null (flip-sign a)))
+        (equal-int? (interval-add a b (flip-sign b) (flip-sign a)) '(0 0))
+        (equal-int? (interval-add (flip-sign b) (flip-sign a) a b) '(0 0))))
 |#
+
