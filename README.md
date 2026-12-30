@@ -927,6 +927,7 @@ tight.
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 | `ia_ops` | the switch: `ia_ops: false$` puts back Maxima's own simplifiers and top-level step (and, in prototype 2, takes back the registration) |
 | `ia_way` | read-only: `prototype_3`, `old_way` or `prototype_2`, the way `IAstart.cld.lisp` loaded |
+| `ia-keep-after-kill` (`intervalA-ops.cld.lisp`) | when IA puts a simplifier on an operator, it is also put in Maxima's saved property list of the operator, so `kill("*")` (or `kill(all)` after `put("*", ...)`) keeps IA's simplifier, or prototype 3's pre-step, instead of putting Maxima's own back |
 | `ia-plus-empty`, `ia-times-empty` (prototype 3, `prototype3-presteps.cld.lisp`), on `mplus`, `mtimes` | pre-steps on `+` and `*`: the empty interval (or NaI) among the arguments is the result; anything else to Maxima's `simplus`, `simptimes` |
 | `ia-expt-zero` (prototype 3, `prototype3-presteps.cld.lisp`), on `mexpt` | the pre-step on `^`: an empty (or NaI) base or exponent is the result, `x^0` for an interval `x` by IEEE 1788 `pown`; anything else to Maxima's `simpexpt` |
 | `ia-atan2-hold`, `ia-max-hold`, `ia-min-hold`, `ia-floor-hold`, `ia-ceiling-hold`, `ia-signum-hold` (prototype 3, `def-ia-hold`), on `%atan2`, `$max`, `$min`, `$floor`, `$ceiling`, `%signum` | holds: the function of numbers and intervals is held for `simp_intervals` (for `atan2`, not when `y = x` or `y = -x`); anything else to Maxima's own |

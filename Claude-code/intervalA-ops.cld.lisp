@@ -627,11 +627,26 @@ pre-step, if it has one (*ia-deferred-off*)."
                                           (get (car p) 'ia-original-operators))))
                   *ia-hooked-functions*)))
 
+(defun ia-keep-after-kill (sym)
+  "Copy SYM's simplifier (its operators property) and IA's record of Maxima's
+own (ia-original-operators) into Maxima's saved property list of SYM, if it
+has one.  kill on a built-in symbol (kill(\"*\"), or kill(all) once \"*\" has
+a property from put) gives it back the property list Maxima saved at
+start-up, which would put Maxima's own simplifier back in place of IA's (or of
+a prototype 3 pre-step) for the rest of the session."
+  (when (and (boundp '*builtin-symbol-props*)
+             (gethash sym *builtin-symbol-props*))
+    (dolist (p '(operators ia-original-operators))
+      (when (get sym p)
+        (setf (getf (gethash sym *builtin-symbol-props*) p) (get sym p))))))
+
 (defun ia-set-simplifiers (on)
   "Put each hook's interval simplifier (ON true) or Maxima's own on its
-operator, and switch the way's own connection."
+operator, and switch the way's own connection.  A later kill of the operator
+keeps what is put here (ia-keep-after-kill)."
   (dolist (h (ia-hooks))
-    (setf (get (first h) 'operators) (if on (second h) (third h))))
+    (setf (get (first h) 'operators) (if on (second h) (third h)))
+    (ia-keep-after-kill (first h)))
   (when *ia-way-switch* (funcall *ia-way-switch* on))
   (setf *ia-simplifiers-on* (and on t)))
 
