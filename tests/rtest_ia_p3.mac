@@ -147,6 +147,31 @@ string(ia(1,2)^2);
 [y^0, 2^3, (p+q)^0];
 [1, 8, 1]$
 
+/* the pre-step on atan2: numbers and intervals are held for simp_intervals,
+   which does IEEE 1788 atan2 in one step */
+string(atan2(ia(0,0), ia(0,0)));
+"atan2(ia(0,0,com),ia(0,0,com))"$
+
+string(simp_intervals(atan2(ia(0,0), ia(0,0))));
+"ia(empty)"$
+
+string(simp_intervals(atan2(ia(0,0), ia(minf,0))));
+"ia(3.141592653589793,3.1415926535897936,trv)"$
+
+string(simp_intervals(atan2(ia(0,inf), ia(0,0))));
+"ia(1.5707963267948966,1.5707963267948968,trv)"$
+
+string(simp_intervals(atan2(ia(1,2), ia(3,4))));
+"ia(0.24497866312686414,0.5880026035475676,com)"$
+
+/* one quantity: Maxima's own exact rule is kept */
+(x: ia(1,2), [atan2(x, x), atan2(-x, x)]);
+[%pi/4, -%pi/4]$
+
+/* no interval: Maxima's own */
+[atan2(1, 2), atan2(0, -1), atan2(z, 0)];
+[atan(1/2), %pi, atan2(z, 0)]$
+
 /* bare intervals */
 string((ia_decorations: false, simp_intervals(ia(1,2) + ia(3,4))));
 "ia(4,6)"$

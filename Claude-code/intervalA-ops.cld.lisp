@@ -612,12 +612,19 @@ by prototype 3's simp_intervals) or none (prototype 2, ia-core.cld.lisp).")
   "A function of one argument, ON, that ia-switch calls for the way in use:
 prototype 2's registration with Maxima, or nil.")
 
+(defvar *ia-deferred-off* nil
+  "Prototype 3's pre-steps on functions, as (op . simplifier): used for OP in
+place of Maxima's own simplifier while IA's are off (ia-walk.cld.lisp).")
+
 (defun ia-hooks ()
   "Each hook as (symbol interval-version maxima-version): the way's + * ^,
-then the functions."
+then the functions.  In prototype 3 a function's maxima-version is its
+pre-step, if it has one (*ia-deferred-off*)."
   (append *ia-way-hooks*
           (mapcar #'(lambda (p) (list (car p) (cdr p)
-                                      (get (car p) 'ia-original-operators)))
+                                      (or (and *ia-deferred*
+                                               (cdr (assoc (car p) *ia-deferred-off*)))
+                                          (get (car p) 'ia-original-operators))))
                   *ia-hooked-functions*)))
 
 (defun ia-set-simplifiers (on)
