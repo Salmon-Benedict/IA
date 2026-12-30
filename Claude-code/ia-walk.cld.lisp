@@ -28,6 +28,10 @@ How it works:
   and intervals it is done by IA (IEEE 1788, tight, decorated); anything
   with a symbol in it stays.  Each result is a new interval, with a new tag.
 
+One pre-step on Maxima's ^ (ia-expt-zero, below): an empty base with a 0
+exponent stays empty, since Maxima makes any x^0 into 1 before
+simp_intervals can see it.
+
 Why it is sound: an interval stands for one unknown real number in it.  What
 Maxima does to an expression holds for every real number, so it holds for
 that one; simp_intervals then encloses the expression's value (inclusion
@@ -49,9 +53,9 @@ cl-user::*ia-way* is :prototype-3:
     load("IAstart.cld.lisp")$
 
 Not the default: Maxima's own simplifier sees an interval before
-simp_intervals does, and some of its rules are not IEEE 1788's (x^0 is 1,
-also for the empty interval; signum, max, min and atan2 lose decorations;
-ceiling(ia(minf,inf)) runs Maxima's limit code out of stack).
+simp_intervals does, and some of its rules are not IEEE 1788's (signum,
+max, min and atan2 lose decorations; ceiling(ia(minf,inf)) runs Maxima's
+limit code out of stack).
 
 Written by Claude (an AI) for Stewart Breier's interval package.
 |#
@@ -97,6 +101,34 @@ are back in place afterwards."
   (with-ia-simplifiers
     (simplifya (ia-unsimp e) nil)))
 
+;;; The one pre-step on Maxima's own ^.  Maxima's simpexpt makes any x^0
+;;; into 1 as soon as it is simplified, before simp_intervals is even called,
+;;; so neither simp_intervals nor a step inside it can see that the base was
+;;; the empty interval (IEEE 1788: pown(empty, 0) is empty).  This check
+;;; comes first: an empty (or NaI) base with a 0 exponent stays as it is; an
+;;; interval to the power 0 is IA's pown, which keeps the decoration
+;;; (pown(ia(minf,15,dac), 0) is ia(1,1,dac); a com result is the number 1).
+;;; Everything else goes straight on to Maxima's own simpexpt.
+(defun ia-expt-zero (x w z)
+  "Maxima's simplifier for ^ in prototype 3: x^0 for an interval x by IEEE
+1788, anything else by Maxima's own simpexpt."
+  (let* ((args (if z (cdr x) (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
+         (base (first args))
+         (pot (second args)))
+    (cond ((and (zerop1 pot) (or (empty-form-p base) (nai-form-p base)))
+           base)
+          ((and (eql pot 0) (numeric-ends-p base))
+           (ia-expt (list '(mexpt) base 0) w t))
+          (t (simpexpt (cons (car x) args) w t)))))
+
+;;; In prototype 3, "Maxima's own" simplifier for ^ (what ia-switch puts back,
+;;; and what simp_intervals puts back when it is done) is ia-expt-zero.
+;;; Loading the old way or prototype 2 again puts simpexpt back.
+(setf *ia-way-hooks*
+      (mapcar (lambda (h) (if (eq (first h) 'mexpt) (list 'mexpt (second h) 'ia-expt-zero) h))
+              *ia-way-hooks*))
+
 (setf *ia-deferred* t
       $ia_way '$prototype_3)
-(ia-switch $ia_ops)        ; Maxima's own simplifiers and top-level step
+(ia-switch $ia_ops)        ; Maxima's own simplifiers and top-level step,
+                           ; with the pre-step on ^

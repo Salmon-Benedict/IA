@@ -15,7 +15,7 @@
 ia_way;
 prototype_3$
 
-(kill(x, y, a, b, v, w), ia_decorations: true, 0);
+(kill(x, y, a, b, v, w, e, n), ia_decorations: true, 0);
 0$
 
 /* Maxima's own + * ^: intervals are left as they are */
@@ -112,6 +112,40 @@ string(interval_add(x, y));
 
 string(ia(sqrt(2), 2));
 "ia(1.414213562373095,2,com)"$
+
+/* the pre-step on ^: the empty interval to the power 0 stays empty
+   (IEEE 1788 pown), however it gets there */
+string(ia(empty)^0);
+"ia(empty)"$
+
+string((e: ia(empty), e^0));
+"ia(empty)"$
+
+string(subst(n = 0, e^n));
+"ia(empty)"$
+
+string(simp_intervals(ia(empty)^0));
+"ia(empty)"$
+
+string(ia(nai)^0);
+"ia(nai)"$
+
+string(ia(empty)^0.0);
+"ia(empty)"$
+
+/* an interval to the power 0: pown keeps the decoration; com is the number 1 */
+string(ia(minf,15,dac)^0);
+"ia(1,1,dac)"$
+
+ia(1,2)^0;
+1$
+
+/* other powers are Maxima's own until simp_intervals */
+string(ia(1,2)^2);
+"ia(1,2,com)^2"$
+
+[y^0, 2^3, (p+q)^0];
+[1, 8, 1]$
 
 /* bare intervals */
 string((ia_decorations: false, simp_intervals(ia(1,2) + ia(3,4))));
