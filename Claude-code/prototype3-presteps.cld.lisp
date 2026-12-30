@@ -101,10 +101,10 @@ Written by Claude (an AI) for Stewart Breier's interval package.
 
 (defun ia-simplified-args (x z)
   "The arguments of X, simplified (Z true: they already are).  A pre-step
-that hands on to Maxima's own simplifier passes it these with Z as it came:
-Maxima's own then does its own step on the arguments, as it would have
-(simpexpt applies ratsimpexpons to the exponent there), which is quick,
-since they are already simplified."
+that hands on to Maxima's own simplifier tells it they are simplified (Z
+true), so it does not simplify them again; but the pre-step on ^ passes Z as
+it came, since simpexpt does more than simplify in that step (it applies
+ratsimpexpons to the exponent)."
   (if z (cdr x) (mapcar (lambda (a) (simplifya a nil)) (cdr x))))
 
 (defun ia-absorbing-p (a)
@@ -202,7 +202,7 @@ values (POSSIBLE, from ia-may-be) can reach?"
 it is among the terms, else Maxima's own simplus."
   (let ((args (ia-simplified-args x z)))
     (or (ia-absorbing args)
-        (simplus (cons (car x) args) w z))))
+        (simplus (cons (car x) args) w t))))
 
 (defun ia-times-loses-domain-p (args)
   "Would Maxima's x^a * x^b = x^(a+b) lose a restriction on an interval x
@@ -236,7 +236,7 @@ simptimes."
   (let ((args (ia-simplified-args x z)))
     (or (ia-absorbing args)
         (and (ia-times-loses-domain-p args) (ia-held x args))
-        (simptimes (cons (car x) args) w z))))
+        (simptimes (cons (car x) args) w t))))
 
 ;;; ------------------------------------------------------------------
 ;;; ^ : ia-expt-zero
@@ -331,11 +331,11 @@ simp_intervals when its arguments are numbers and intervals, else Maxima's own."
               (string-left-trim "$%" (symbol-name op)))
      (let ((args (mapcar #'as-interval (ia-simplified-args x z))))
        (if (and args
+                (some #'numeric-interval-p args)     ; at least one interval (quick)
                 (every #'usable-operand-p args)      ; numbers, intervals, %pi, %e
-                (some #'numeric-interval-p args)     ; at least one interval
                 ,@(and also `((funcall ,also args))))
            (cons (list (caar x) 'simp) args)         ; held for simp_intervals
-           (funcall (get ',op 'ia-original-operators) (cons (car x) args) w z)))))
+           (funcall (get ',op 'ia-original-operators) (cons (car x) args) w t)))))
 
 ;;; atan2: when y is x, or -x, Maxima's own rule is kept: it knows the two are
 ;;; one quantity (atan2(x,x) is %pi/4 for x > 0), which IA's atan2 of two
@@ -384,7 +384,7 @@ own."
                       (member $logexpand '($all $super))
                       (some #'ia-inside-p (cdr a)))))
         (ia-held x args)
-        (funcall (get '%log 'ia-original-operators) (cons (car x) args) w z))))
+        (funcall (get '%log 'ia-original-operators) (cons (car x) args) w t))))
 
 (defun ia-may-leave-p (e lo hi open)
   "May the values of E reach out of [LO, HI] (LO or HI nil: no bound; OPEN:
@@ -416,7 +416,7 @@ held for simp_intervals when z may reach out of ~(~a~)'s domain, else Maxima's o
                 (consp a) (consp (car a)) (eq (caar a) ',inverse)
                 (ia-may-leave-p (second a) ,lo ,hi ,open))
            (ia-held x args)
-           (funcall (get ',op 'ia-original-operators) (cons (car x) args) w z)))))
+           (funcall (get ',op 'ia-original-operators) (cons (car x) args) w t)))))
 
 (def-ia-inverse-hold ia-sin-hold %sin %asin -1 1)
 (def-ia-inverse-hold ia-cos-hold %cos %acos -1 1)

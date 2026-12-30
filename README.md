@@ -1261,9 +1261,10 @@ Things to know:
 
   With them, the ITF1788 suite through Maxima gives 9097 exact and 0 WRONG,
   as the old way does, and Maxima's own test suite (15,551 tests) passes
-  with prototype 3 loaded. It runs a little slower: about 93 s without IA,
-  100 s with prototype 3 (mean of two runs), 107 s in one run with the
-  domain pre-steps.
+  with prototype 3 loaded. It runs about 12% slower: 96 s without IA,
+  108 s with prototype 3 (means of two runs each, taken in turn). For
+  comparison, prototype 2 on the patched Maxima: 112 s without IA, 123 s
+  with it (about 10%).
 - `ia_ops` has no effect in prototype 3: Maxima's own simplifiers are
   always in place, and `simp_intervals` uses IA's whatever `ia_ops` is.
 
