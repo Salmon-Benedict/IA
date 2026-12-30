@@ -15,7 +15,7 @@
 ia_way;
 prototype_3$
 
-(kill(x, y, a, b, v, w, e, n), ia_decorations: true, 0);
+(kill(x, y, a, b, v, w, e, n, n2, p, q), ia_decorations: true, 0);
 0$
 
 /* Maxima's own + * ^: intervals are left as they are */
@@ -171,6 +171,60 @@ string(simp_intervals(atan2(ia(1,2), ia(3,4))));
 /* no interval: Maxima's own */
 [atan2(1, 2), atan2(0, -1), atan2(z, 0)];
 [atan(1/2), %pi, atan2(z, 0)]$
+
+/* holds: max, min, floor, ceiling, signum of numbers and intervals are held
+   for simp_intervals (Maxima's own would decide by sign) */
+string(ceiling(ia(minf,inf)));
+"ceiling(ia(minf,inf,dac))"$
+
+string(simp_intervals(ceiling(ia(minf,inf))));
+"ia(minf,inf,def)"$
+
+string(simp_intervals(floor(ia(minf,inf))));
+"ia(minf,inf,def)"$
+
+string(simp_intervals(min(ia(1,5), ia(minf,inf))));
+"ia(minf,5,dac)"$
+
+string(simp_intervals(max(ia(minf,inf), ia(minf,inf))));
+"ia(minf,inf,dac)"$
+
+string(simp_intervals(max(ia(-7,-5,trv), ia(2,4,def))));
+"ia(2,4,trv)"$
+
+string(simp_intervals(min(ia(-7,-5,trv), ia(2,4,def))));
+"ia(-7,-5,trv)"$
+
+string(simp_intervals(signum(ia(-5,-2,trv))));
+"ia(-1,-1,trv)"$
+
+string(simp_intervals(signum(ia(0,0,dac))));
+"ia(0,0,dac)"$
+
+/* no interval: Maxima's own */
+[max(p, q), floor(p), signum(-3), max(1, 2), floor(2.5)];
+[max(p, q), floor(p), -1, 2, 2]$
+
+/* empty absorbs: Maxima's rules for real numbers (0*x = 0, x - x = 0,
+   x/x = 1) are not used on the empty interval */
+(e: ia(empty), string([0*e, e - e, e/e, e^n, 2^e, p + e, p*e]));
+"[ia(empty),ia(empty),ia(empty),ia(empty),ia(empty),ia(empty),ia(empty)]"$
+
+string(simp_intervals(sin(e) + 1));
+"ia(empty)"$
+
+/* NaI absorbs, empty too */
+(n2: ia(nai), string([n2 + e, e*n2, n2 - n2]));
+"[ia(nai),ia(nai),ia(nai)]"$
+
+/* an interval that is not empty: Maxima's own rules, as before */
+(x: ia(1,2), [x - x, x/x, is(2*x + x = 3*x)]);
+[0, 1, true]$
+
+/* a pre-step hands on to Maxima's own simplifier as Maxima would have:
+   simpexpt still applies ratsimpexpons to an exponent (Maxima's rtest4) */
+string(ev(z^(k+1/k), ratsimpexpons));
+"z^((k^2+1)/k)"$
 
 /* bare intervals */
 string((ia_decorations: false, simp_intervals(ia(1,2) + ia(3,4))));

@@ -29,10 +29,11 @@ How it works:
   with a symbol in it stays.  Each result is a new interval, with a new tag.
 
 Pre-steps, where Maxima's own rule would act on an interval before
-simp_intervals can, are in prototype3-presteps.cld.lisp (loaded below): on
-^, an empty base with a 0 exponent stays empty, since Maxima makes any x^0
-into 1; on atan2, atan2 of numbers and intervals is held for simp_intervals,
-since Maxima's own decides by signs.
+simp_intervals can, are in prototype3-presteps.cld.lisp (loaded below): the
+empty interval absorbs in + * ^ (Maxima's 0*x = 0, x - x = 0, x/x = 1 and
+x^0 = 1 hold for numbers, not for the empty interval), and atan2, max, min,
+floor, ceiling and signum of intervals are held for simp_intervals (Maxima's
+own decide by sign).
 
 Why it is sound: an interval stands for one unknown real number in it.  What
 Maxima does to an expression holds for every real number, so it holds for
@@ -54,10 +55,8 @@ cl-user::*ia-way* is :prototype-3:
     :lisp (defparameter cl-user::*ia-way* :prototype-3)
     load("IAstart.cld.lisp")$
 
-Not the default: Maxima's own simplifier sees an interval before
-simp_intervals does, and some of its rules are not IEEE 1788's (signum,
-max and min lose decorations; ceiling(ia(minf,inf)) runs Maxima's
-limit code out of stack).
+Not the default: the default is prototype 2 on a Maxima with the
+number-like hook, otherwise the old way.
 
 Written by Claude (an AI) for Stewart Breier's interval package.
 |#

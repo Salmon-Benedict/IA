@@ -111,7 +111,7 @@ has its own tests:
     maxima --very-quiet --batch-string=':lisp (defparameter cl-user::*ia-way* :prototype-3)
     load("IAstart.cld.lisp")$ batch("tests/rtest_ia_p3.mac", test)$'
 
-A good run ends with `48/48 tests passed`.
+A good run ends with `63/63 tests passed`.
 
 ### Optional tests (extra downloads)
 
@@ -139,9 +139,10 @@ decorated result must have the right decoration too. It takes about 8
 minutes. A good run ends with `TOTAL 9097` exact, 0 wider, 0 WRONG and 0
 errors: 7,423 bare and 1,674 decorated. The 18 narrower cases (10 bare, 8
 decorated) are the library's own (below). That is for the old way and
-prototype 2. With `cl-user::*ia-way*` set to `:prototype-3` first, each result is given to `simp_intervals`, and the run gives 9083
-exact; the others are where Maxima's own simplifier acts on an interval
-first (see "Prototype 3" under "Three ways into Maxima").
+prototype 2. With `cl-user::*ia-way*` set to `:prototype-3` first, each
+result is given to `simp_intervals`, and the run gives the same: 9097 exact
+and 0 WRONG (see "Prototype 3" under "Three ways into Maxima" for the
+pre-steps that make it so).
 
 Source: the ITF1788 test suite, https://github.com/oheim/ITF1788
 
@@ -276,10 +277,16 @@ stays, and `simp_intervals` makes it `ia(-1,1,com)`. Set equality is
 
     :lisp (defparameter cl-user::*ia-way* :prototype-3)
 
-Loading says which way is in use and how to switch. It is not the default
-because Maxima's own simplifier sees an interval first, and some of its
-rules are not IEEE 1788's (`signum`, `max` and `min` lose decorations;
-`ceiling(ia(minf,inf))` runs out of stack). Prototype 3 has its own tests,
+Loading says which way is in use and how to switch. Where Maxima's own
+simplifier would act on an interval before `simp_intervals` can, small
+pre-steps come first (`prototype3-presteps.cld.lisp`): the empty interval
+absorbs in `+`, `*` and `^` (Maxima's `0*x = 0`, `x - x = 0`, `x/x = 1`
+and `x^0 = 1` hold for numbers, not for the empty interval), and `atan2`,
+`max`, `min`, `floor`, `ceiling` and `signum` of intervals are held for
+`simp_intervals` (Maxima's own decide by sign, which lost decorations and,
+for `ia(minf,inf)`, ran out of stack). With them, the whole ITF1788 suite
+through Maxima gives the same as the old way, and Maxima's own test suite
+passes with prototype 3 loaded. Prototype 3 has its own tests,
 `rtest_ia_p3.mac`. See "Three ways into Maxima".
 
 **2026-12-29. Exceptions: `ia_exceptions` and `interval_exceptions()`.**
@@ -520,7 +527,7 @@ The top folder:
 - `imagine-maxima.cld.lisp`: connects `imagine.lsp` to Maxima as `rect_add`, `rect_sub`, `rect_mult` and `rect_div`, on rectangles written `ia(a,b)+%i*ia(c,d)` (loaded by `intervalA-ops.cld.lisp`): `rect_div(ia(1,2)+%i*ia(3,4), 1+%i)` is `ia(2,3)+%i*ia(1/2,3/2)`; and the circles as disks, written `disk(c, r)` (every z with |z - c| <= r), with `disk_add`, `disk_sub`, `disk_mult`, `disk_recip` and `disk_div`: `disk_recip(disk(2, 1))` is `disk(2/3, 1/3)`. A number is a disk of radius 0; dividing by a disk that contains or touches 0 gives the empty interval, as `rect_div` does
 - `IAstart.cld.lisp`: a shortcut to the `IAstart.cld.lisp` in the top folder, so that `load("IAstart.cld.lisp")$` also works from inside `Claude-code/`
 - `ia-walk.cld.lisp`: prototype 3, loaded with `cl-user::*ia-way*` set to `:prototype-3`: Maxima's own `+ * ^`, a hidden tag on each interval, and `simp_intervals(expr)`, which does the interval arithmetic with IA's simplifiers on for the moment (see "Three ways into Maxima" below)
-- `prototype3-presteps.cld.lisp`: prototype 3's pre-steps, small simplifiers that come before Maxima's own where its rule would act on an interval before `simp_intervals` can: `ia-expt-zero` on `^` and `ia-atan2-hold` on `atan2`, with what each does and why, and how to add one; loaded by `ia-walk.cld.lisp`
+- `prototype3-presteps.cld.lisp`: prototype 3's pre-steps, small simplifiers that come before Maxima's own where its rule would act on an interval before `simp_intervals` can: empty absorbs on `+`, `*` and `^` (`ia-plus-empty`, `ia-times-empty`, `ia-expt-zero`), and holds on `atan2`, `max`, `min`, `floor`, `ceiling` and `signum` (`def-ia-hold`), with what each does and why, and how to add one; loaded by `ia-walk.cld.lisp`
 - `ia-core.cld.lisp`: prototype 2, how IA joins Maxima's `+ * ^` when Maxima has the number-like hook; loaded by `IAstart.cld.lisp` on such a Maxima
 - `old-way.cld.lisp`: the old way, IA's own simplifiers for `+ * ^` (`ia-plus`, `ia-times`, `ia-expt-2` as the hook); loaded by `IAstart.cld.lisp` on any other Maxima (or with `cl-user::*ia-way*` set to `:old-way`), and by prototype 3 for `simp_intervals`
 - `maxima-core-intervals.cld.lisp`: prototype 1, kept to show why it was not taken; not loaded by any file
@@ -920,8 +927,9 @@ tight.
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 | `ia_ops` | the switch: `ia_ops: false$` puts back Maxima's own simplifiers and top-level step (and, in prototype 2, takes back the registration) |
 | `ia_way` | read-only: `prototype_3`, `old_way` or `prototype_2`, the way `IAstart.cld.lisp` loaded |
-| `ia-atan2-hold` (prototype 3, `prototype3-presteps.cld.lisp`), on `%atan2` | the pre-step on `atan2`: held for `simp_intervals` when its arguments are numbers and intervals (not `y = x` or `y = -x`), else Maxima's own |
-| `ia-expt-zero` (prototype 3, `prototype3-presteps.cld.lisp`), on `mexpt` | the pre-step on `^`: `x^0` for an interval `x` by IEEE 1788 (empty stays empty), anything else to Maxima's `simpexpt` |
+| `ia-plus-empty`, `ia-times-empty` (prototype 3, `prototype3-presteps.cld.lisp`), on `mplus`, `mtimes` | pre-steps on `+` and `*`: the empty interval (or NaI) among the arguments is the result; anything else to Maxima's `simplus`, `simptimes` |
+| `ia-expt-zero` (prototype 3, `prototype3-presteps.cld.lisp`), on `mexpt` | the pre-step on `^`: an empty (or NaI) base or exponent is the result, `x^0` for an interval `x` by IEEE 1788 `pown`; anything else to Maxima's `simpexpt` |
+| `ia-atan2-hold`, `ia-max-hold`, `ia-min-hold`, `ia-floor-hold`, `ia-ceiling-hold`, `ia-signum-hold` (prototype 3, `def-ia-hold`), on `%atan2`, `$max`, `$min`, `$floor`, `$ceiling`, `%signum` | holds: the function of numbers and intervals is held for `simp_intervals` (for `atan2`, not when `y = x` or `y = -x`); anything else to Maxima's own |
 | `$simp_intervals` (prototype 3, `ia-walk.cld.lisp`) | `simp_intervals(expr)`: puts IA's simplifiers on for the moment (`with-ia-simplifiers`) and simplifies `expr` again, `x*y^-1` as one division |
 
 The last one is the delicate one. Maxima cancels `x - x` before the ranges are
@@ -1206,28 +1214,32 @@ Things to know:
   each interval a new tag.
 - No named ranges or `[a,b]` lists: `x: ia(1,2)` is an ordinary assignment,
   and `setrange(x, 1, 2)` means it; Maxima adds lists as lists.
-- Maxima's own simplifier acts on an interval before `simp_intervals` does.
-  For values this is sound (it uses identities of real numbers), but the
-  ITF1788 run through Maxima finds where it differs from IEEE 1788:
-  `signum`, `max` and `min` of intervals are worked out by Maxima from
-  their signs, which loses decorations; and
-  `ceiling`, `floor`, `max` and `min` with an infinite end can make Maxima's
-  `limit` code run out of stack. Those operations work in the old way and
-  prototype 2. This is why prototype 3 is not the default.
-- One pre-step on Maxima's `^` (`ia-expt-zero`): Maxima makes any `x^0`
-  into `1` as soon as it is simplified, before `simp_intervals` can see it,
-  so an empty base would be lost. The pre-step keeps `ia(empty)^0` (and
-  `ia(nai)^0`) as it is, and gives an interval to the power `0` by IA's
-  `pown`, so `ia(minf,15,dac)^0` is `ia(1,1,dac)`; everything else goes on
-  to Maxima's own `simpexpt`.
-- A pre-step on `atan2` (`ia-atan2-hold`): Maxima's own `atan2` decides by
-  the signs of its arguments, so it made `atan2(ia(0,0), ia(0,0))` an
-  error, gave `%pi` or `atan(y/x)` (rounded twice) for others, and lost
-  decorations. Now `atan2` of numbers and intervals is held as typed, and
-  `simp_intervals` does IEEE 1788 `atan2` in one step:
-  `simp_intervals(atan2(ia(0,0), ia(0,0)))` is `ia(empty)`. When `y` is
-  `x` or `-x`, Maxima's own exact rule is kept, since it knows they are one
-  quantity: with `x: ia(1,2)`, `atan2(x, x)` is `%pi/4`.
+- Pre-steps (`Claude-code/prototype3-presteps.cld.lisp`). Maxima
+  simplifies an expression as soon as it is typed, before `simp_intervals`
+  is called, and for a few operations its rule is not IEEE 1788's on an
+  interval. A pre-step is a small simplifier that comes first on one
+  operator, catches those cases, and hands everything else on to Maxima's
+  own, unchanged. Two kinds:
+  - **Empty absorbs**, on `+`, `*` and `^`: Maxima's `0*x = 0`,
+    `x - x = 0`, `x/x = 1` and `x^0 = 1` hold for every real number, so for
+    an interval, but not for the empty interval, which holds none. With
+    `e: ia(empty)`, `0*e`, `e - e`, `e/e`, `e^0` and `x + e` are all
+    `ia(empty)` (and with NaI, `ia(nai)`). An interval to the power `0` is
+    IA's `pown`, so `ia(minf,15,dac)^0` is `ia(1,1,dac)`.
+  - **Holds**, on `atan2`, `max`, `min`, `floor`, `ceiling` and `signum`:
+    Maxima's own decide by the sign of an interval, which lost decorations
+    (`signum(ia(-5,-2,trv))` was `-1`), made `atan2(ia(0,0), ia(0,0))` an
+    error, and for `ia(minf,inf)` sent `floor`, `ceiling`, `max` and `min`
+    into Maxima's `limit` code until it ran out of stack. Now such a
+    function of numbers and intervals is held as typed, and `simp_intervals`
+    does it by IEEE 1788 in one step: `simp_intervals(atan2(ia(0,0),
+    ia(0,0)))` is `ia(empty)`. For `atan2(x, x)` and `atan2(-x, x)`,
+    Maxima's exact rule is kept, since it knows they are one quantity:
+    with `x: ia(1,2)`, `atan2(x, x)` is `%pi/4`.
+
+  With them, the ITF1788 suite through Maxima gives 9097 exact and 0 WRONG,
+  as the old way does, and Maxima's own test suite (15,551 tests) passes
+  with prototype 3 loaded, in about the same time.
 - `ia_ops` has no effect in prototype 3: Maxima's own simplifiers are
   always in place, and `simp_intervals` uses IA's whatever `ia_ops` is.
 
