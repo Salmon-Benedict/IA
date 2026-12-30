@@ -15,7 +15,7 @@
 ia_way;
 prototype_3$
 
-(kill(x, y, a, b, v, w, e, n, n2, p, q), ia_decorations: true, 0);
+(kill(x, y, a, b, v, w, e, n, n2, p, q, dx, dw, du), ia_decorations: true, 0);
 0$
 
 /* Maxima's own + * ^: intervals are left as they are */
@@ -225,6 +225,45 @@ string(simp_intervals(sin(e) + 1));
    simpexpt still applies ratsimpexpons to an exponent (Maxima's rtest4) */
 string(ev(z^(k+1/k), ratsimpexpons));
 "z^((k^2+1)/k)"$
+
+/* domains: Maxima's cancellations of a function and its inverse
+   (sqrt(x)^2 = x, exp(log(x)) = x, ...) are held where they would drop a
+   restriction on the interval; the answers are IEEE 1788's, as the old way
+   gives them */
+(dx: ia(-1,4), dw: ia(-2,-1), du: ia(2,3), 0);
+0$
+
+string(simp_intervals(sqrt(dx)^2));
+"ia(0,4,trv)"$
+
+string(simp_intervals(sqrt(dx)*sqrt(dx)));
+"ia(0,4,trv)"$
+
+string(simp_intervals(sqrt(dw)^2));
+"ia(empty)"$
+
+string(simp_intervals(sqrt(dw)/sqrt(dw)));
+"ia(empty)"$
+
+string(simp_intervals(exp(log(dx))));
+"ia(0.0,4.000000000000001,trv)"$
+
+string(simp_intervals(sin(asin(dx))));
+"ia(-1.0,1.0,trv)"$
+
+string(simp_intervals(tanh(atanh(dx))));
+"ia(-1,1,trv)"$
+
+/* log(w^2) = 2*log(w) would be empty: not an enclosure of log([1,4]) */
+string(simp_intervals(log(dw^2)));
+"ia(0,1.3862943611198908,com)"$
+
+/* nothing lost: Maxima's own rewrite stays (exact, and x is one quantity) */
+string([sqrt(du)^2, exp(log(du)), dx*dx, log(dw^3)]);
+"[ia(2,3,com),ia(2,3,com),ia(-1,4,com)^2,3*log(ia(-2,-1,com))]"$
+
+string(simp_intervals(dx*dx));
+"ia(0,16,com)"$
 
 /* bare intervals */
 string((ia_decorations: false, simp_intervals(ia(1,2) + ia(3,4))));
