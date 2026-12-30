@@ -35,8 +35,9 @@ For all a, b, c ∈ R, (a + b) + c = a + (b + c)."
 (defun additive-identity-int? (a b)
 "Additive identity: There is an element 0 ∈ R such that
 a + 0 = 0 + a = a for all a ∈ R."
-    (when (null a (return-from additive-identity-int? t)))
+    (when (null a) (return-from additive-identity-int? t))
     (and
+        (interval? a b)
         (equal-int? (interval-add a b 0 0) (list a b))
        (equal-int? (interval-add 0 0 a b) (list a b))))
 #|
@@ -51,3 +52,6 @@ Holds only for points, i.e. [1, 1], [2, 2]. x - x ≠ 0"
         (equal-int? (interval-add (flip-sign b) (flip-sign a) a b) '(0 0))))
 |#
 
+"The intersection of two intervals is empty or (a, b] / c, d) = D,
+if either a >d or e>b,
+otherwise, [a, b] n |c, d) = [max (a, c), min (b, d)]."
