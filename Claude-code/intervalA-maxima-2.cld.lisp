@@ -187,7 +187,7 @@ or constant (or the other way round) by interval-div-tight."
          (base (first args))
          (power (second args)))
     ;; ia(n,n) with n a whole number is the exponent n: pown
-    (when (and (numeric-interval-p power) (not (equal (cdr power) '($empty)))
+    (when (and (numeric-interval-p power) (not (empty-form-p power))
                (interval-p base))
       (let ((pp (interval-pair power)))
         (when (and (integerp (first pp)) (eql (first pp) (second pp)))

@@ -6,10 +6,11 @@ ia-times, in place of simplus and simptimes) and ^ (ia-expt-2, in place of
 simpexpt): each looks for intervals among its arguments, computes with them,
 and hands anything else to Maxima's own simplifier.
 
-IAstart.cld.lisp loads this file when Maxima has no number-like hook
-(register-number-like, a proposed change to Maxima's source); with the hook,
-it loads prototype 2 (ia-core.cld.lisp) instead, where Maxima's own
-simplifier does the work and calls IA for the arithmetic.  The rest of IA
+IAstart.cld.lisp loads this file by default when Maxima has no number-like
+hook (register-number-like, a proposed change to Maxima's source), and
+always when cl-user::*ia-way* is :old-way.  Prototype 3 (ia-walk.cld.lisp)
+loads it too, for simp_intervals, which puts these simplifiers on
+only while it works.  The rest of IA
 (ia(), named ranges, division, sin, cos, ..., the named functions) is the
 same either way, in intervalA-ops.cld.lisp and the files it loads.
 

@@ -37,11 +37,28 @@ Claude wrote the converters and macros that migrate the CLisp code.
 (defvar $interval_empty_form '$interval_empty
   "How an empty interval is shown: interval_empty, emptyset or false.")
 
+(defvar *ia-deferred* nil
+  "True in prototype 3 (ia-walk.cld.lisp): IA leaves + * ^ and the functions
+to Maxima, and does the interval arithmetic only in simp_intervals.  Each
+interval then carries a hidden tag, so that x - x is 0 for one interval x
+but two intervals made separately do not cancel.")
+
+(defun ia-tagged (form)
+  "The interval FORM with a new hidden tag at its end while prototype 3 is in
+use; otherwise FORM as it is.  A tag is a symbol made by gensym and marked
+with the property ia-tag (Maxima makes symbols by gensym too, as limit does
+for inf)."
+  (if *ia-deferred*
+      (let ((g (gensym "IA")))
+        (setf (get g 'ia-tag) t)
+        (append form (list g)))
+      form))
+
 (defun empty-max ()
   "The Maxima expression for the empty interval, per $interval_empty_form."
   (cond ((eq $interval_empty_form '$emptyset) '$emptyset)
         ((null $interval_empty_form) nil)      ; Maxima false is Lisp nil
-        (t (list '(%ia simp) '$empty))))  ; default, and any bad value
+        (t (ia-tagged (list '(%ia simp) '$empty)))))  ; default, and any bad value
 
 ;;; ------------------------------------------------------------------
 ;;; Decorations (IEEE 1788 section 8).  While ia_decorations is true (the
@@ -70,23 +87,38 @@ ill is not among them: an interval decorated ill is NaI, ia(nai).")
   "Is X an interval form, %ia or $ia, with any arguments?"
   (and (consp x) (consp (car x)) (member (caar x) '(%ia $ia)) t))
 
+(defun ia-tag-p (x)
+  "Is X the hidden tag of an interval (prototype 3, ia-walk.cld.lisp): a
+symbol made by ia-tagged?"
+  (and x (symbolp x) (get x 'ia-tag) t))
+
+(defun ia-args (x)
+  "The arguments of the interval form X, without its hidden tag, if any:
+(a b), (a b dec), ($empty) or ($nai)."
+  (let ((args (cdr x)))
+    (if (and args (ia-tag-p (car (last args)))) (butlast args) args)))
+
+(defun ia-tag (x)
+  "The hidden tag of the interval form X, or nil if it has none."
+  (let ((e (car (last x)))) (and (ia-tag-p e) e)))
+
 (defun nai-form-p (x)
   "Is X the interval form ia(nai)?"
-  (and (ia-form-p x) (equal (cdr x) '($nai))))
+  (and (ia-form-p x) (equal (ia-args x) '($nai))))
 
 (defun empty-form-p (x)
   "Is X the interval form ia(empty)?"
-  (and (ia-form-p x) (equal (cdr x) '($empty))))
+  (and (ia-form-p x) (equal (ia-args x) '($empty))))
 
 (defun decorated-form-p (x)
   "Is X an interval form ia(a, b, dec) with one of the four decorations?"
-  (and (ia-form-p x) (= (length (cdr x)) 3)
+  (and (ia-form-p x) (= (length (ia-args x)) 3)
        (assoc (fourth x) *max-decorations*) t))
 
 (defun interval-ends (x)
   "The ends (a b) of the interval form ia(a, b) or ia(a, b, dec); for any
-other form, its arguments as they are."
-  (if (decorated-form-p x) (list (second x) (third x)) (cdr x)))
+other form, its arguments as they are (without a hidden tag)."
+  (if (decorated-form-p x) (list (second x) (third x)) (ia-args x)))
 
 (defun form-dec (x)
   "The library decoration written on the interval form X: com, dac, def or
@@ -244,7 +276,7 @@ end; it matters only when the result is given as a bigfloat."
 or empty, or NaI."
   (unless (or (eq x '$emptyset)
               (and (consp x) (consp (car x)) (member (caar x) '(%ia $ia mlist))
-                   (or (equal (cdr x) '($empty))
+                   (or (empty-form-p x)
                        (nai-form-p x)
                        (let ((e (if (ia-form-p x) (interval-ends x) (cdr x))))
                          (and (= (length e) 2)

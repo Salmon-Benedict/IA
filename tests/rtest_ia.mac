@@ -4,9 +4,10 @@
  * complex disks (disk_add ...).
  * Part of Stewart Breier's interval package.  Written by Claude (an AI).
  *
- * Run from this folder:
+ * Run from the IA folder, in the default way (the old way, or prototype 2
+ * on a Maxima with the number-like hook); prototype 3 has its own tests in
+ * rtest_ia_p3.mac:
  *   maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
- *   (from the IA folder)
  *
  * The format is Maxima's own: an input, then its expected result.  Two
  * things differ from a plain rtest file:
@@ -15,13 +16,17 @@
  *   bigfloat ends is compared exactly, as text, with string().
  * - Named intervals and [a,b] lists work at the Maxima prompt, which a test
  *   file does not use; ia_typed("...") evaluates its input as the prompt does.
- * - The file runs with either way of joining IA to Maxima's + * ^ (ia_way:
- *   old_way or prototype_2).  Lists as intervals and emptyset as an operand
+ * - The file runs with either way that does + * ^ at once (ia_way:
+ *   old_way or prototype_2), not with prototype 3; the first test checks.  Lists as intervals and emptyset as an operand
  *   are the old way's only; for those tests the expected answer says what
  *   each way gives.
  * - The tests up to the section "Decorations" are for bare intervals, so
  *   they run with ia_decorations: false; that section turns it on.
  */
+
+/* this file is for the old way or prototype 2 (see above) */
+is(ia_way # prototype_3);
+true$
 
 (ia_decorations: false, 0);
 0$

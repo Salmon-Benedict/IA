@@ -115,7 +115,7 @@ and converts the result back."
 (defun empty-value-p (x)
   "The empty interval, ia(empty) (or emptyset while interval_empty_form is
 emptyset): no disk."
-  (or (and (interval-p x) (equal (cdr x) '($empty)))
+  (or (and (interval-p x) (empty-form-p x))
       (empty-symbol-p x)))
 
 (defun disk-real (x)

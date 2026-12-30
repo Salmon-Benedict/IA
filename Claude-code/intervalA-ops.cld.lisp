@@ -10,6 +10,18 @@ Starter skeleton written by Claude (an AI).
 
 (defvar *ranges* nil)
 
+(defvar *ia-simplifiers-on* nil
+  "Are IA's simplifiers on Maxima's operators just now?")
+
+(defmacro with-ia-simplifiers (&body body)
+  "Run BODY with IA's simplifiers on Maxima's operators, putting Maxima's own
+back afterwards if they were there before: for prototype 3's simp_intervals,
+and for enclosing a constant while ia_ops is false."
+  `(if *ia-simplifiers-on*
+       (progn ,@body)
+       (unwind-protect (progn (ia-set-simplifiers t) ,@body)
+         (ia-set-simplifiers nil))))  ; ia-set-simplifiers is near the end of this file
+
 (defvar $ia_ops t
   "If false, Maxima's own operators and functions are used, not the interval
 ones; see the end of this file.")
@@ -35,17 +47,13 @@ arithmetic."
   "(lo hi) enclosing the real constant expression X, worked out by IA's own
 interval arithmetic (switched on for the moment if ia_ops is false); nil if
 that does not give a numeric interval or number."
-  (let ((ops-on $ia_ops))
-    (unwind-protect
-         (progn
-           (unless ops-on (ia-switch t))
-           (let ((r (simplifya (as-point-intervals x) nil)))
-             (cond ((and (numeric-interval-p r) (not (equal (cdr r) '($empty)))
-                         (not (nai-form-p r)))
-                    (interval-pair r))
-                   ((numberp (from-max r)) (list (from-max r) (from-max r)))
-                   (t nil))))
-      (unless ops-on (ia-switch nil)))))
+  (with-ia-simplifiers
+    (let ((r (simplifya (as-point-intervals x) nil)))
+      (cond ((and (numeric-interval-p r) (not (empty-form-p r))
+                  (not (nai-form-p r)))
+             (interval-pair r))
+            ((numberp (from-max r)) (list (from-max r) (from-max r)))
+            (t nil)))))
 
 (defun end-value (x dir)
 "One end typed by the user, for the library: a number, inf / minf, or the
@@ -65,8 +73,14 @@ comes back as it is."
                       (t (second e)))))))))
 
 (defun $setrange (v lo hi)
-"Side effect: the new item stays in the list.
+"Side effect: the new item stays in the list.  In prototype 3 there are no
+named ranges: setrange(v, lo, hi) is the assignment v: ia(lo, hi).
 Returns: '$done"
+  (when *ia-deferred*
+    (unless (symbolp v)          ; setrange's arguments are evaluated
+      (merror "setrange: the variable already has the value ~M; in prototype 3, assign it with v: ia(lo, hi)" v))
+    (meval (list '(msetq) v (list '($ia) lo hi)))
+    (return-from $setrange '$done))
 
   (with-bigfloat-ends
   (let ((result (interval-from-nums (end-value lo 'down) (end-value hi 'up))))
@@ -98,7 +112,7 @@ Returns: '$done"
 (defun numeric-interval-value-p (v)
   "An interval with numeric ends, or the empty interval."
   (and (interval-p v)
-       (or (equal (cdr v) '($empty))
+       (or (empty-form-p v)
            (nai-form-p v)
            (every (lambda (e) (let ((u (from-max e)))
                                 (or (numberp u) (member u '(inf minf)))))
@@ -112,6 +126,7 @@ s: x+y stores the expression x+y and keeps its dependency on x and y."
   (let ((var (cadr l)))
     (if (or (not (symbolp var))
             (not $ia_ops)                          ; switched off
+            *ia-deferred*                          ; prototype 3: tags do it
             (and (boundp 'bindlist) (member var (symbol-value 'bindlist))))
         (funcall *orig-msetq* l)                         ; x[i]: ..., or a local
         (let* ((val (meval (caddr l)))
@@ -212,10 +227,11 @@ $ia."
 "The Maxima interval for the library's ends A, B and decoration DEC (nil for
 a bare interval).  Decoration ill is NaI, ia(nai); both ends nil is the empty
 interval, shown as $interval_empty_form says (its decoration is always trv)."
-(cond ((eq dec 'ill) (list '(%ia simp) '$nai))
+(cond ((eq dec 'ill) (ia-tagged (list '(%ia simp) '$nai)))
       ((and (null a) (null b)) (empty-max))
-      (dec (list '(%ia simp) (end-to-max a 'down) (end-to-max b 'up) (dec-to-max dec)))
-      (t (list '(%ia simp) (end-to-max a 'down) (end-to-max b 'up)))))
+      (dec (ia-tagged (list '(%ia simp) (end-to-max a 'down) (end-to-max b 'up)
+                            (dec-to-max dec))))
+      (t (ia-tagged (list '(%ia simp) (end-to-max a 'down) (end-to-max b 'up))))))
 
 ;;; Point results.  An operator or function whose result is a single point,
 ;;; [a, a], gives the number a (point-simplify in intervalsC.cld.lisp), so
@@ -286,7 +302,7 @@ is an error."
                (make-interval nil nil 'ill)
                (impossible "NaI is not a bare interval")))
           ((null (rest args))                       ; ia(empty), or kept as typed
-           (list (if (eq a '$empty) '(%ia simp) '($ia simp)) a))
+           (if (eq a '$empty) (ia-tagged (list '(%ia simp) a)) (list '($ia simp) a)))
           ((or (boolean-p a) (boolean-p b))
            (impossible "an end is true or false, not a number"))
           ((and (end-p lo) (end-p hi))
@@ -327,16 +343,18 @@ is an error."
 ;;; still checked.
 (defun simp-ia-noun (form y z)
   "Simplifier for the noun %ia: numeric ends stay, others go through ia(),
-except inside limit, where an end that is not a number is held."
+except inside limit, where an end that is not a number is held.  A hidden
+tag (prototype 3) is kept, so that the interval stays the same quantity."
   (declare (ignore y))
-  (let ((args (mapcar #'(lambda (e) (simpcheck e z)) (cdr form))))
+  (let ((tag (ia-tag form))
+        (args (mapcar #'(lambda (e) (simpcheck e z)) (ia-args form))))
     (if (or (equal args '($empty))
             (equal args '($nai))
             (and (= (length args) 2) (every #'end-number-p args))
             (and (= (length args) 3) (assoc (third args) *max-decorations*)
                  (every #'end-number-p (butlast args)))
             (and (boundp 'limitp) (symbol-value 'limitp) (<= 2 (length args) 3)))
-        (cons '(%ia simp) args)
+        (append (list '(%ia simp)) args (and tag (list tag)))
         (apply #'$ia args))))
 
 (setf (get '%ia 'operators) 'simp-ia-noun)
@@ -352,7 +370,7 @@ except inside limit, where an end that is not a number is held."
 its ends."
   (setq minus nil odds nil evens nil)
   (setq sign
-        (if (or (equal (cdr x) '($empty))
+        (if (or (empty-form-p x)
                 (nai-form-p x)
                 (notevery #'end-number-p (interval-ends x)))
             '$pnz
@@ -384,7 +402,7 @@ its ends."
   "X as the library's (lo hi): an interval's ends, (nil nil) for the empty
 interval, a constant's enclosure (%pi, %e), or a number as the point (x x)."
   (cond ((interval-p x)
-         (if (or (equal (cdr x) '($empty)) (nai-form-p x))
+         (if (or (empty-form-p x) (nai-form-p x))
              (list nil nil)
              (mapcar #'from-max (interval-ends x))))
         ((constant-pair x))
@@ -416,7 +434,7 @@ interval."
 "An interval whose ends are numbers, inf or minf (or the empty interval), not
 symbols as in ia(a,b)."
   (and (interval-p x)
-       (or (equal (cdr x) '($empty))
+       (or (empty-form-p x)
            (nai-form-p x)
            (let ((e (interval-ends x)))
              (and (= (length e) 2) (every #'end-number-p e))))))
@@ -482,7 +500,7 @@ interval, with a message."
          (power (second args)))
     ;; ia(n,n) with n a whole number is the exponent n (as before,
     ;; so negative bases still work: ia(-3,-2)^ia(3,3))
-    (when (and (interval-p power) (not (equal (cdr power) '($empty))))
+    (when (and (interval-p power) (not (empty-form-p power)))
       (let ((pp (interval-pair power)))
         (when (and (integerp (first pp)) (eql (first pp) (second pp)))
           (setf power (first pp)))))
@@ -520,13 +538,13 @@ interval, with a message."
 (defun wxxml-ia (x l r)
   "wxMaxima's XML for an interval: as interval(a, b), or as a function."
   ;; a decorated interval, ia(a, b, dec), keeps the function display
-  (if (and (= (length (cdr x)) 2) (not (equal (cdr x) '($empty))))
+  (if (and (= (length (ia-args x)) 2) (not (empty-form-p x)))
       (funcall 'wxxml-matchfix
                (cons '($interval simp)
                      (mapcar (lambda (e) (if (eq e '$minf) '((mminus simp) $inf) e))
-                             (cdr x)))
+                             (ia-args x)))
                l r)
-      (funcall 'wxxml-function x l r)))
+      (funcall 'wxxml-function (cons (car x) (ia-args x)) l r)))
 
 (defun ia-wxmaxima-display ()
   "Give ia(a, b) wxMaxima's interval display, if wxMaxima's code is loaded."
@@ -537,6 +555,25 @@ interval, with a message."
     t))
 
 (ia-wxmaxima-display)
+
+;;; The hidden tag of an interval (prototype 3) is not shown: Maxima's 2D
+;;; and 1D display (also string()) and tex() show ia(a, b) or ia(a, b, dec).
+;;; args(x) still shows it.
+(defun ia-dimension (form result)
+  "Maxima's 2D display of an interval, without its hidden tag."
+  (dimension-function (cons (car form) (ia-args form)) result))
+
+(defun ia-msize (x l r)
+  "Maxima's 1D display (and string()) of an interval, without its hidden tag."
+  (msize-function (cons (car x) (ia-args x)) l r nil))
+
+(defun ia-tex (x l r)
+  "tex() of an interval, without its hidden tag."
+  (tex-function (cons (car x) (ia-args x)) l r nil))
+
+(setf (get '%ia 'dimension) 'ia-dimension
+      (get '%ia 'grind) 'ia-msize
+      (get '%ia 'tex) 'ia-tex)
 
 ;;; ------------------------------------------------------------------
 ;;; The switch ia_ops (true by default).
@@ -557,8 +594,9 @@ interval, with a message."
   "The interval version of the top-level step, kept for switching back.")
 
 (defvar $ia_way '$old_way
-  "How IA is joined to Maxima's + * ^: old_way (old-way.cld.lisp) or
-prototype_2 (ia-core.cld.lisp).  Set by loading; read-only in Maxima.")
+  "How IA is joined to Maxima's + * ^: old_way (old-way.cld.lisp),
+prototype_2 (ia-core.cld.lisp) or prototype_3 (ia-walk.cld.lisp).  Set by
+loading; read-only in Maxima.")
 
 (defun ia-way-assign (var val)
   "ia_way is read-only: it tells which way IAstart.cld.lisp loaded."
@@ -567,8 +605,8 @@ prototype_2 (ia-core.cld.lisp).  Set by loading; read-only in Maxima.")
 
 (defvar *ia-way-hooks* nil
   "The hooks of the way IA is joined to Maxima's + * ^, as (symbol
-interval-version maxima-version): the old way's (old-way.cld.lisp) or none
-(prototype 2, ia-core.cld.lisp).")
+interval-version maxima-version): the old way's (old-way.cld.lisp, also used
+by prototype 3's simp_intervals) or none (prototype 2, ia-core.cld.lisp).")
 
 (defvar *ia-way-switch* nil
   "A function of one argument, ON, that ia-switch calls for the way in use:
@@ -582,15 +620,23 @@ then the functions."
                                       (get (car p) 'ia-original-operators)))
                   *ia-hooked-functions*)))
 
-(defun ia-switch (on)
-  "Turn IA's operators on (ON true) or off: put each hook's interval simplifier
-or Maxima's own back on its operator, switch the way's own connection, and
-put IA's or Maxima's top-level step."
+(defun ia-set-simplifiers (on)
+  "Put each hook's interval simplifier (ON true) or Maxima's own on its
+operator, and switch the way's own connection."
   (dolist (h (ia-hooks))
     (setf (get (first h) 'operators) (if on (second h) (third h))))
   (when *ia-way-switch* (funcall *ia-way-switch* on))
-  (setf (symbol-function 'toplevel-macsyma-eval)
-        (if on *ia-toplevel* *orig-toplevel*)))
+  (setf *ia-simplifiers-on* (and on t)))
+
+(defun ia-switch (on)
+  "Turn IA's operators on (ON true) or off: put each hook's interval simplifier
+or Maxima's own back on its operator, switch the way's own connection, and
+put IA's or Maxima's top-level step.  In prototype 3 (*ia-deferred*) Maxima's
+own stay, whatever ON is: simp_intervals puts IA's on while it works."
+  (let ((on (and on (not *ia-deferred*))))
+    (ia-set-simplifiers on)
+    (setf (symbol-function 'toplevel-macsyma-eval)
+          (if on *ia-toplevel* *orig-toplevel*))))
 
 (defun ia-ops-assign (var val)
   "The assign function of ia_ops: VAL must be true or false; switches IA's
@@ -626,20 +672,45 @@ operators on or off."
 (format t "~&interval_lists: true~%ia_decorations: true~%ia_exceptions: message~%")
 
 ;;; The way IA joins Maxima's + * ^, chosen here so that loading this file
-;;; alone, as well as through IAstart.cld.lisp, gives a working IA:
-;;; prototype 2 (ia-core.cld.lisp) on a Maxima with the number-like hook
-;;; (register-number-like), otherwise the old way (old-way.cld.lisp).
-;;; cl-user::*ia-way* (:auto, :prototype-2 or :old-way), set before loading,
-;;; can ask for the old way.
+;;; alone, as well as through IAstart.cld.lisp, gives a working IA.
+;;; cl-user::*ia-way*, set before loading, chooses:
+;;;   :auto                   the default: prototype 2 on a Maxima with the
+;;;                           number-like hook, otherwise the old way
+;;;   :old-way                IA's own + * ^ (old-way.cld.lisp)
+;;;   :prototype-2            Maxima's number-like hook (ia-core.cld.lisp),
+;;;                           on a Maxima built with it; otherwise the old way
+;;;   :prototype-3            Maxima's own + * ^; simp_intervals(expr) does
+;;;                           the interval arithmetic (ia-walk.cld.lisp)
+;;; Loading again with another value switches the way.
 (defvar cl-user::*ia-way* :auto)
-(let* ((hook (fboundp 'register-number-like))
-       (way (if (and hook (member cl-user::*ia-way* '(:auto :prototype-2)))
-                "ia-core.cld.lisp"
-                "old-way.cld.lisp")))
-  (when (and (eq cl-user::*ia-way* :prototype-2) (not hook))
+(defparameter *ia-way-help*
+  "To change the way, before loading IAstart.cld.lisp again:
+  :lisp (defparameter cl-user::*ia-way* :prototype-3)
+  :lisp (defparameter cl-user::*ia-way* :old-way)
+  :lisp (defparameter cl-user::*ia-way* :auto)        (the default)"
+  "How to switch the way, shown when IA loads.")
+(let* ((asked cl-user::*ia-way*)
+       (hook (fboundp 'register-number-like))
+       (way (case asked
+              (:prototype-3 "ia-walk.cld.lisp")
+              (:old-way "old-way.cld.lisp")
+              ((:auto :prototype-2) (if hook "ia-core.cld.lisp" "old-way.cld.lisp"))
+              (t (format t "~&IA: cl-user::*ia-way* is ~s, not one of :auto, ~
+                            :prototype-2, :prototype-3 or :old-way; using :auto.~%"
+                         asked)
+                 (if hook "ia-core.cld.lisp" "old-way.cld.lisp")))))
+  (when (and (eq asked :prototype-2) (not hook))
     (format t "~&IA: this Maxima has no number-like hook, so IA uses the old way.~%"))
+  (setf *ia-deferred* nil)
   (load (merge-pathnames way *load-truename*))
-  (format t "~&IA joined to Maxima's + * ^ by ~a~%"
-          (if (string= way "ia-core.cld.lisp")
-              "Maxima's number-like hook (prototype 2)"
-              "IA's own simplifiers (the old way)")))
+  (cond ((string= way "ia-walk.cld.lisp")
+         (format t "~&IA: prototype 3 loaded (ia_way: prototype_3).~%~
+                    Maxima's own + * ^ are used; simp_intervals(expr) does the ~
+                    interval arithmetic,~%so ia(1,2) + ia(3,4) stays as it is until ~
+                    simp_intervals(ia(1,2) + ia(3,4)) gives ia(4,6,com).~%"))
+        ((string= way "ia-core.cld.lisp")
+         (format t "~&IA: prototype 2 loaded (ia_way: prototype_2): + * ^ of ~
+                    intervals done by Maxima's number-like hook.~%"))
+        (t (format t "~&IA: the old way loaded (ia_way: old_way): + * ^ of ~
+                      intervals done by IA's own simplifiers.~%")))
+  (format t "~a~%" *ia-way-help*))

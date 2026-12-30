@@ -1,0 +1,121 @@
+/* rtest_ia_p3.mac -- tests for prototype 3 (ia-walk.cld.lisp): Maxima's own + * ^, the hidden tag on each interval, and
+ * simp_intervals.
+ * Part of Stewart Breier's interval package.  Written by Claude (an AI).
+ *
+ * Run from the IA folder:
+ *   maxima --very-quiet --batch-string=':lisp (defparameter cl-user::*ia-way* :prototype-3)
+ *   load("IAstart.cld.lisp")$ batch("tests/rtest_ia_p3.mac", test)$'
+ *
+ * A result with an interval in it is compared as text, with string():
+ * an ia() typed as the expected answer would be a new interval, with a tag
+ * of its own, so it could never be the same.  (Floats too are compared as
+ * text, since Maxima's test runner compares them only approximately.)
+ */
+
+ia_way;
+prototype_3$
+
+(kill(x, y, a, b, v, w), ia_decorations: true, 0);
+0$
+
+/* Maxima's own + * ^: intervals are left as they are */
+string(ia(1,2) + ia(3,4));
+"ia(3,4,com)+ia(1,2,com)"$
+
+/* each ia() is a new quantity */
+string((x: ia(1,2), y: ia(1,2), x - y));
+"ia(1,2,com)-ia(1,2,com)"$
+
+/* one interval is one quantity */
+x - x;
+0$
+
+is(2*x + x = 3*x);
+true$
+
+/* the tag is not shown */
+string(x);
+"ia(1,2,com)"$
+
+/* but it is there: two intervals made separately are not equal */
+is(x = y);
+false$
+
+/* set equality is interval_equal */
+interval_equal(x, y);
+true$
+
+/* the sign code still sees the interval */
+[is(x > 0), sign(ia(1, inf)), sign(ia(minf, -1))];
+[true, pos, neg]$
+
+/* simp_intervals does the arithmetic */
+string(simp_intervals(ia(1,2) + ia(3,4)));
+"ia(4,6,com)"$
+
+string(simp_intervals(x - y));
+"ia(-1,1,com)"$
+
+string(simp_intervals(z + ia(1,2) + ia(3,4)));
+"z+ia(4,6,com)"$
+
+string(simp_intervals(expand((x+1)^2)));
+"ia(4,9,com)"$
+
+/* x*x is x^2, so pown gives the tight [0,1] */
+string((a: ia(-1,1), b: ia(-1,1), simp_intervals(a*a)));
+"ia(0,1,com)"$
+
+string(simp_intervals(a*b));
+"ia(-1,1,com)"$
+
+string(simp_intervals(sin(x)));
+"ia(0.8414709848078965,1,com)"$
+
+string(simp_intervals(log(ia(-1,1))));
+"ia(minf,0,trv)"$
+
+string(simp_intervals(ia(1,2) / ia(-1,1)));
+"ia(minf,inf,trv)"$
+
+string(simp_intervals(ia(1,2) * ia(empty)));
+"ia(empty)"$
+
+string(simp_intervals([ia(1,2) + 1, sin(t) + ia(1,2) + ia(2,3)]));
+"[ia(2,3,com),sin(t)+ia(3,5,com)]"$
+
+string(simp_intervals(t = ia(1,2) + 1));
+"t = ia(2,3,com)"$
+
+/* a function of an interval: t^2 - t on [1,2] */
+string((f(t) := t^2 - t, simp_intervals(f(x))));
+"ia(-1,3,com)"$
+
+/* each result is a new quantity */
+string((w: simp_intervals(ia(1,2) + ia(3,4)), simp_intervals(w - simp_intervals(ia(1,2) + ia(3,4)))));
+"ia(-2,2,com)"$
+
+/* ":" is an ordinary assignment; setrange is one too */
+(setrange(v, 1, 3), v - v);
+0$
+
+string(v);
+"ia(1,3,com)"$
+
+/* setrange on a variable with a value: a message, not a Lisp error */
+errcatch(setrange(w, 1, 3));
+[]$
+
+/* the named functions see through the tag */
+string(interval_add(x, y));
+"ia(2,4,com)"$
+
+string(ia(sqrt(2), 2));
+"ia(1.414213562373095,2,com)"$
+
+/* bare intervals */
+string((ia_decorations: false, simp_intervals(ia(1,2) + ia(3,4))));
+"ia(4,6)"$
+
+(ia_decorations: true, 0);
+0$

@@ -177,7 +177,7 @@ ia(lo, hi, dec); :bad-argument if ia() refuses it."
 :uneval if it is not an interval or a number."
   (cond ((realp x) (list x x))
         ((and (consp x) (consp (car x)) (member (caar x) '(%ia $ia)))
-         (let ((args (cdr x)))
+         (let ((args (ia-args x)))        ; without a hidden tag (prototype 3)
            (cond ((equal args '($empty)) (list nil nil))
                  ((equal args '($nai)) :nai)
                  ((<= 2 (length args) 3)
@@ -191,8 +191,9 @@ number (a com point), \"trv\" for the empty interval, nil for a bare
 interval."
   (cond ((realp x) "com")
         ((and (consp x) (consp (car x)) (member (caar x) '(%ia $ia)))
-         (cond ((equal (cdr x) '($empty)) "trv")
-               ((= (length (cdr x)) 3) (string-downcase (subseq (symbol-name (fourth x)) 1)))))))
+         (let ((args (ia-args x)))
+           (cond ((equal args '($empty)) "trv")
+                 ((= (length args) 3) (string-downcase (subseq (symbol-name (third args)) 1))))))))
 
 (defun itlm-value-from-max (x)
   "A Maxima value as a test value: numbers, t, nil, inf, minf; und is nan; a
@@ -421,7 +422,10 @@ all when verbose."
                                           (meval `(($errcatch) ,(itlm-parse (second entry)))))))
                                (if (null (cdr out))
                                    :error
-                                   (let ((v (second out)))
+                                   ;; prototype 3: the user asks simp_intervals
+                                   (let ((v (if *ia-deferred*
+                                                ($simp_intervals (second out))
+                                                (second out))))
                                      (setf got (let (($display2d nil)) (mstring v)))
                                      (setf got (format nil "~{~a~}" got))
                                      (itlm-judge entry v want)))))))))

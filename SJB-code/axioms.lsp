@@ -76,7 +76,7 @@ otherwise, [a, b] ∩ |c, d) = [max (a, c), min (b, d)]."
     ; division
     result
 ))
-(defun mag (a b)
+(defun interval-mag (a b)
 "magnitude / absolute value
 |[x]| = max{|x| : x ∈ [x]}"
     (max (abs a) (abs b)))
@@ -90,9 +90,15 @@ otherwise, [a, b] ∩ |c, d) = [max (a, c), min (b, d)]."
     (let ((sum1 (interval-add a b c d)) (sum2 (interval-add a b e f)))
         (equal (Hausdorff-distance (first sum1) (second sum1) (first sum2)
             (second sum2)) (Hausdorff-distance c d e f))))
-
 #|
-  3. q(x[y], x[z]) = |x| q([y],[z])      hausdorff-distance, and plain abs
+(defun Hausdorff-abs (x1 x2 y1 y2 z1 z2)
+"q(x[y], x[z]) = |x| q([y],[z]) hausdorff-distance, and plain abs"
+    (let ((product1 (interval-multiply )))
+    )
+)
+|#
+#|
+ notes
   4. q([x][y], [x][z]) ≤ |[x]| q(...)    hausdorff-distance and mag
   5. |[x] ± [y]| ≤ |[x]| + |[y]|         mag only
   6. |[x][y]| = |[x]| |[y]|              mag only
