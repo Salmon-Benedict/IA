@@ -6,6 +6,12 @@ n: the values to check."
       t
       nil))
 
+  (defun real-p (n)
+    (or (inf-p n)
+      ;(null n)
+      (realp n))
+  )
+
   (defun any (c &rest args)
   "Returns t if any parameters match condition c, otherwise nil."
     (if (some (lambda (x) (equal x c)) args) t nil))
