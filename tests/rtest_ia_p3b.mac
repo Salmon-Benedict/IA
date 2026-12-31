@@ -1,7 +1,6 @@
 /* Tests for prototype 3b (Claude-code/ia-walk-3b.cld.lisp).
-   Run from the folder above tests/ with:
-     maxima --very-quiet --batch-string=':lisp (defparameter cl-user::*ia-way* :prototype-3b)
-     load("IAstart.cld.lisp")$ batch("tests/rtest_ia_p3b.mac", test)$'
+   Prototype 3b is the default.  Run from the folder above tests/ with:
+     maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia_p3b.mac", test)$'
    Interval answers are compared as strings: a typed ia(...) in an expected
    answer would get a new hidden tag.  Expected answers are IEEE 1788's (as
    the old way gives them), or the one-quantity answer where an interval is

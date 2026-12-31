@@ -4,10 +4,11 @@
  * complex disks (disk_add ...).
  * Part of Stewart Breier's interval package.  Written by Claude (an AI).
  *
- * Run from the IA folder, in the default way (the old way, or prototype 2
- * on a Maxima with the number-like hook); prototype 3 has its own tests in
- * rtest_ia_p3.mac:
- *   maxima --very-quiet --batch-string='load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
+ * Run from the IA folder, with :auto (the old way, or prototype 2 on a
+ * Maxima with the number-like hook); prototypes 3 and 3b, the default, have
+ * their own tests in rtest_ia_p3.mac and rtest_ia_p3b.mac:
+ *   maxima --very-quiet --batch-string=':lisp (defparameter cl-user::*ia-way* :auto)
+ *   load("IAstart.cld.lisp")$ batch("tests/rtest_ia.mac", test)$'
  *
  * The format is Maxima's own: an input, then its expected result.  Two
  * things differ from a plain rtest file:
@@ -17,7 +18,7 @@
  * - Named intervals and [a,b] lists work at the Maxima prompt, which a test
  *   file does not use; ia_typed("...") evaluates its input as the prompt does.
  * - The file runs with either way that does + * ^ at once (ia_way:
- *   old_way or prototype_2), not with prototype 3; the first test checks.  Lists as intervals and emptyset as an operand
+ *   old_way or prototype_2), not with prototype 3 or 3b; the first test checks.  Lists as intervals and emptyset as an operand
  *   are the old way's only; for those tests the expected answer says what
  *   each way gives.
  * - The tests up to the section "Decorations" are for bare intervals, so
@@ -25,7 +26,7 @@
  */
 
 /* this file is for the old way or prototype 2 (see above) */
-is(ia_way # prototype_3);
+is(member(ia_way, [old_way, prototype_2]));
 true$
 
 (ia_decorations: false, 0);

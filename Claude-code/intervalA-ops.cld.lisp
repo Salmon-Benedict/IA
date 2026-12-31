@@ -697,23 +697,23 @@ operators on or off."
 ;;; The way IA joins Maxima's + * ^, chosen here so that loading this file
 ;;; alone, as well as through IAstart.cld.lisp, gives a working IA.
 ;;; cl-user::*ia-way*, set before loading, chooses:
-;;;   :auto                   the default: prototype 2 on a Maxima with the
-;;;                           number-like hook, otherwise the old way
+;;;   :prototype-3b           the default: anything with an interval held;
+;;;                           simp_intervals does it all (ia-walk-3b.cld.lisp)
+;;;   :auto                   prototype 2 on a Maxima with the number-like
+;;;                           hook, otherwise the old way
 ;;;   :old-way                IA's own + * ^ (old-way.cld.lisp)
 ;;;   :prototype-2            Maxima's number-like hook (ia-core.cld.lisp),
 ;;;                           on a Maxima built with it; otherwise the old way
 ;;;   :prototype-3            Maxima's own + * ^; simp_intervals(expr) does
 ;;;                           the interval arithmetic (ia-walk.cld.lisp)
-;;;   :prototype-3b           anything with an interval held; simp_intervals
-;;;                           does it all (ia-walk-3b.cld.lisp)
 ;;; Loading again with another value switches the way.
-(defvar cl-user::*ia-way* :auto)
+(defvar cl-user::*ia-way* :prototype-3b)
 (defparameter *ia-way-help*
   "To change the way, before loading IAstart.cld.lisp again:
+  :lisp (defparameter cl-user::*ia-way* :auto)    (prototype 2 or the old way)
   :lisp (defparameter cl-user::*ia-way* :prototype-3)
-  :lisp (defparameter cl-user::*ia-way* :prototype-3b)
   :lisp (defparameter cl-user::*ia-way* :old-way)
-  :lisp (defparameter cl-user::*ia-way* :auto)        (the default)"
+  :lisp (defparameter cl-user::*ia-way* :prototype-3b)   (the default)"
   "How to switch the way, shown when IA loads.")
 (let* ((asked cl-user::*ia-way*)
        (hook (fboundp 'register-number-like))
@@ -724,9 +724,9 @@ operators on or off."
               ((:auto :prototype-2) (if hook "ia-core.cld.lisp" "old-way.cld.lisp"))
               (t (format t "~&IA: cl-user::*ia-way* is ~s, not one of :auto, ~
                             :prototype-2, :prototype-3, :prototype-3b or :old-way; ~
-                            using :auto.~%"
+                            using the default, :prototype-3b.~%"
                          asked)
-                 (if hook "ia-core.cld.lisp" "old-way.cld.lisp")))))
+                 "ia-walk-3b.cld.lisp"))))
   (when (and (eq asked :prototype-2) (not hook))
     (format t "~&IA: this Maxima has no number-like hook, so IA uses the old way.~%"))
   (setf *ia-deferred* nil)

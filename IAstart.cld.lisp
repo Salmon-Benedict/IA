@@ -24,17 +24,18 @@ Written by Claude (an AI) for Stewart Breier's interval package.
 |#
 
 ;;; Which way IA is joined to Maxima's + * ^:
-;;;   :auto         the default: prototype 2 (ia-core.cld.lisp) if this Maxima
-;;;                 has the number-like hook, otherwise the old way
+;;;   :prototype-3b the default: anything with an interval in it held;
+;;;                 simp_intervals(expr) does the interval arithmetic
+;;;                 (ia-walk-3b.cld.lisp)
+;;;   :auto         prototype 2 (ia-core.cld.lisp) if this Maxima has the
+;;;                 number-like hook, otherwise the old way
 ;;;   :prototype-2  the same as :auto
 ;;;   :old-way      IA's own + * ^ (old-way.cld.lisp), always
 ;;;   :prototype-3  Maxima's own + * ^, and simp_intervals(expr) does the
 ;;;                 interval arithmetic (ia-walk.cld.lisp)
-;;;   :prototype-3b anything with an interval in it held; simp_intervals(expr)
-;;;                 does the interval arithmetic (ia-walk-3b.cld.lisp)
 ;;; Set it before loading, e.g.  :lisp (defparameter cl-user::*ia-way* :old-way)
 ;;; and load this file again to switch.
-(defvar cl-user::*ia-way* :auto)
+(defvar cl-user::*ia-way* :prototype-3b)
 
 (if (find-package "MAXIMA")
     (progn

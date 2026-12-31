@@ -1,8 +1,7 @@
 #|
-ia-walk-3b.cld.lisp: prototype 3b, a way of joining IA to Maxima, loaded
-when asked for:
-    :lisp (defparameter cl-user::*ia-way* :prototype-3b)
-    load("IAstart.cld.lisp")$
+ia-walk-3b.cld.lisp: prototype 3b, the default way of joining IA to Maxima:
+load("IAstart.cld.lisp")$ loads it unless cl-user::*ia-way* asks for
+another way (see IAstart.cld.lisp).
 
 How it differs from prototype 3 (ia-walk.cld.lisp).  Prototype 3 lets
 Maxima's own simplifier work on an interval, and puts pre-steps in front of

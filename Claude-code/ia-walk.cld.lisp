@@ -55,8 +55,7 @@ cl-user::*ia-way* is :prototype-3:
     :lisp (defparameter cl-user::*ia-way* :prototype-3)
     load("IAstart.cld.lisp")$
 
-Not the default: the default is prototype 2 on a Maxima with the
-number-like hook, otherwise the old way.
+Not the default: the default is prototype 3b (ia-walk-3b.cld.lisp).
 
 Written by Claude (an AI) for Stewart Breier's interval package.
 |#
