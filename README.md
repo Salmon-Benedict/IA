@@ -1394,6 +1394,9 @@ to show why `mnump` should be left alone.
    hyperbolic functions~~ (done). The `intervalsC.cld.lisp` code
    (written by Claude) is checked against mpmath, MPFR and ITF1788, and was
    read line by line by Claude on 2026-12-18; nobody else has reviewed it yet. ~~∩ (intersection) operator~~ (done).
+   In prototype 3b, the default (2026-12-30), an interval can stand anywhere
+   in an expression: anything with one in it is held, and `simp_intervals`
+   computes it with the functions above.
 2. [x] Overflow in the core library: very large float results give `inf` or
    `minf` (since the migration, 2026-12-18).
 3. [x] `unsetrange`: a way to remove a named range (`kill(x)` does not).
@@ -1434,7 +1437,10 @@ to show why `mnump` should be left alone.
     `ia(1,2)` shows as `[1 … 2]`, `ia(minf,5)` as `]−∞ … 5]` and
     `ia(1,inf)` as `[1 … ∞[`.
 
-12. [ ] Named functions should see named ranges. After `x: ia(1,3)`,
+12. [ ] Named functions should see named ranges. Fixed in prototype 3b,
+    the default, where `x: ia(1,3)` gives `x` the interval itself:
+    `interval_mid(x)` is `2` (checked 2026-12-31). Still open with `:auto`
+    (the old way or prototype 2): there `x` is a named range, and
     `sqrt(x)` is `ia(1,1.7320508075688774,com)`, but `interval_mid(x)` is an
     error ("expected an interval ...; found x"), and so are the other
     `interval_` functions. Operators work because named ranges are put in
