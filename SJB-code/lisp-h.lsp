@@ -23,20 +23,25 @@ n: the values to check."
 ((eq a 'minf) 'inf)
 (t (- a))))
 
-  (defun incfloat (q)
+(defun incfloat (q)
+    (if (zerop q) least-positive-double-float
+    (if (minusp q) (flip-sign (decfloat (abs q)))
     (multiple-value-bind (m e s) (integer-decode-float q)
        (declare (ignore s))
        (if (= q most-positive-double-float) 'inf
-        (scale-float (float (1+ m) 1d0) e))))
+        (scale-float (float (1+ m) 1d0) e))))))
 
-  (defun decfloat (q)
+(defun decfloat (q)
+    (if (zerop q) (- least-positive-double-float)
+    (if (minusp q) (flip-sign (incfloat (abs q)))
     (multiple-value-bind (m e s) (integer-decode-float q)
       (declare (ignore s))
       (cond ((and (= m  (expt 2 52)) (> e -1074)) ; lower bound
         (scale-float (float (1- (* 2 m)) 1d0) (1- e)))
-        (t (scale-float (float (1- m) 1d0) e)))))
+        (t (scale-float (float (1- m) 1d0) e)))))))
   
-  (defun sqr (a) (expt a 2))
-  (defun perfect-square-p (a)
+(defun sqr (a) (expt a 2))
+
+(defun perfect-square-p (a)
   (and (= (sqr (isqrt (numerator a))) (numerator a))
     (= (sqr (isqrt (denominator a))) (denominator a))))
