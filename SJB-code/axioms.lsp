@@ -59,7 +59,9 @@ otherwise, [a, b] ∩ |c, d) = [max (a, c), min (b, d)]."
 (cond ((or (any nil a b c d) (x< d a) (x< b c)) nil)
     (t (list (max-i a c) (min-i b d)))))
 
-(defun Inclusion-monotonicity? (a b c d a-bg b-bg)
+;;; Inclusion Monotonicity, Hausdorff-distance, magnitude. . .
+
+(defun inclusion-monotonicity? (a b c d a-bg b-bg)
     "If [a] ⊆ [ã], [b] ⊆ [b̃], …, [v] ⊆ [ṽ], 
     then f([a], [b], …, [v]) ⊆ f([ã], [b̃], …, [ṽ])."
 
@@ -82,7 +84,8 @@ otherwise, [a, b] ∩ |c, d) = [max (a, c), min (b, d)]."
     (max (abs a) (abs b)))
 
 (defun Hausdorff-distance (a b c d)
-"q([a,b],[c,d]) = max(|a-c|, |b-d|)" ; bounded intervals only
+"q([a,b],[c,d]) = max(|a-c|, |b-d|)
+Numeric return." ; bounded intervals only
     (max (abs (- a c)) (abs (- b d))))
 
 (defun Hausdorff-algebra? (a b c d e f)
@@ -91,15 +94,29 @@ otherwise, [a, b] ∩ |c, d) = [max (a, c), min (b, d)]."
         (equal (Hausdorff-distance (first sum1) (second sum1) (first sum2)
             (second sum2)) (Hausdorff-distance c d e f))))
 #|
-(defun Hausdorff-abs (x1 x2 y1 y2 z1 z2)
-"q(x[y], x[z]) = |x| q([y],[z]) hausdorff-distance, and plain abs"
-    (let ((product1 (interval-multiply )))
-    )
-)
+(defun Hausdorff-abs? (x y1 y2 z1 z2)
+"q(x[y], x[z]) = |x| q([y],[z]) Hausdorff-distance, and plain abs"
+    (let* ((product1 (interval-multiply x x y1 y2))
+    (product2 (interval-multiply x x z1 z2))
+    (hd-lt (Hausdorff-distance (first product1) (second product1)
+        (first product2) (second product2)))
+    ;(q-yz (Hausdorff-distance y1 y2 z1 z2))
+    (product-rt (* (abs x) (Hausdorff-distance y1 y2 z1 z2))))
+    (= hd-lt product-rt)))
+
+(defun Hausdorff-mag? (x1 x2 y1 y2 z1 z2)
+    "  4. q([x][y], [x][z]) ≤ |[x]| q([y],[z])  Hausdorff-distance and mag"
+
+    (let* ((p1 (interval-multiply x1 x2 y1 y2))
+        (p2 (interval-multiply x1 x2 z1 z2))
+        (hd-lt (Hausdorff-distance (first p1) (second p1)
+            (first p2) (second p2)))
+        (mag-rt (* (interval-mag x1 x2) (Hausdorff-distance y1 y2 z1 z2))))
+        (x<= hd-lt mag-rt)))
+
 |#
 #|
  notes
-  4. q([x][y], [x][z]) ≤ |[x]| q(...)    hausdorff-distance and mag
   5. |[x] ± [y]| ≤ |[x]| + |[y]|         mag only
   6. |[x][y]| = |[x]| |[y]|              mag only
   |#
