@@ -595,7 +595,8 @@ interval, with a message."
 
 (defvar $ia_way '$old_way
   "How IA is joined to Maxima's + * ^: old_way (old-way.cld.lisp),
-prototype_2 (ia-core.cld.lisp) or prototype_3 (ia-walk.cld.lisp).  Set by
+prototype_2 (ia-core.cld.lisp), prototype_3 (ia-walk.cld.lisp) or
+prototype_3b (ia-walk-3b.cld.lisp).  Set by
 loading; read-only in Maxima.")
 
 (defun ia-way-assign (var val)
@@ -703,11 +704,14 @@ operators on or off."
 ;;;                           on a Maxima built with it; otherwise the old way
 ;;;   :prototype-3            Maxima's own + * ^; simp_intervals(expr) does
 ;;;                           the interval arithmetic (ia-walk.cld.lisp)
+;;;   :prototype-3b           anything with an interval held; simp_intervals
+;;;                           does it all (ia-walk-3b.cld.lisp)
 ;;; Loading again with another value switches the way.
 (defvar cl-user::*ia-way* :auto)
 (defparameter *ia-way-help*
   "To change the way, before loading IAstart.cld.lisp again:
   :lisp (defparameter cl-user::*ia-way* :prototype-3)
+  :lisp (defparameter cl-user::*ia-way* :prototype-3b)
   :lisp (defparameter cl-user::*ia-way* :old-way)
   :lisp (defparameter cl-user::*ia-way* :auto)        (the default)"
   "How to switch the way, shown when IA loads.")
@@ -715,17 +719,25 @@ operators on or off."
        (hook (fboundp 'register-number-like))
        (way (case asked
               (:prototype-3 "ia-walk.cld.lisp")
+              (:prototype-3b "ia-walk-3b.cld.lisp")
               (:old-way "old-way.cld.lisp")
               ((:auto :prototype-2) (if hook "ia-core.cld.lisp" "old-way.cld.lisp"))
               (t (format t "~&IA: cl-user::*ia-way* is ~s, not one of :auto, ~
-                            :prototype-2, :prototype-3 or :old-way; using :auto.~%"
+                            :prototype-2, :prototype-3, :prototype-3b or :old-way; ~
+                            using :auto.~%"
                          asked)
                  (if hook "ia-core.cld.lisp" "old-way.cld.lisp")))))
   (when (and (eq asked :prototype-2) (not hook))
     (format t "~&IA: this Maxima has no number-like hook, so IA uses the old way.~%"))
   (setf *ia-deferred* nil)
   (load (merge-pathnames way *load-truename*))
-  (cond ((string= way "ia-walk.cld.lisp")
+  (cond ((string= way "ia-walk-3b.cld.lisp")
+         (format t "~&IA: prototype 3b loaded (ia_way: prototype_3b).~%~
+                    Anything with an interval in it is held as typed; ~
+                    simp_intervals(expr) does the interval arithmetic,~%so ~
+                    ia(1,2) + ia(3,4) stays as it is until ~
+                    simp_intervals(ia(1,2) + ia(3,4)) gives ia(4,6,com).~%"))
+        ((string= way "ia-walk.cld.lisp")
          (format t "~&IA: prototype 3 loaded (ia_way: prototype_3).~%~
                     Maxima's own + * ^ are used; simp_intervals(expr) does the ~
                     interval arithmetic,~%so ia(1,2) + ia(3,4) stays as it is until ~

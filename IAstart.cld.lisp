@@ -30,6 +30,8 @@ Written by Claude (an AI) for Stewart Breier's interval package.
 ;;;   :old-way      IA's own + * ^ (old-way.cld.lisp), always
 ;;;   :prototype-3  Maxima's own + * ^, and simp_intervals(expr) does the
 ;;;                 interval arithmetic (ia-walk.cld.lisp)
+;;;   :prototype-3b anything with an interval in it held; simp_intervals(expr)
+;;;                 does the interval arithmetic (ia-walk-3b.cld.lisp)
 ;;; Set it before loading, e.g.  :lisp (defparameter cl-user::*ia-way* :old-way)
 ;;; and load this file again to switch.
 (defvar cl-user::*ia-way* :auto)
@@ -40,8 +42,9 @@ Written by Claude (an AI) for Stewart Breier's interval package.
       (handler-bind ((style-warning #'muffle-warning))
         (load (merge-pathnames "Claude-code/intervalA-ops.cld.lisp" *load-truename*)))
       (format t "~&IA loaded. Try: ~a~%"
-              (if (eq (symbol-value (find-symbol "$IA_WAY" "MAXIMA"))
-                      (find-symbol "$PROTOTYPE_3" "MAXIMA"))
+              (if (member (symbol-value (find-symbol "$IA_WAY" "MAXIMA"))
+                          (list (find-symbol "$PROTOTYPE_3" "MAXIMA")
+                                (find-symbol "$PROTOTYPE_3B" "MAXIMA")))
                   "simp_intervals(ia(1,2) + ia(3,4));"
                   "ia(1,2) + ia(3,4);
 ia_ops: false$ turns the interval operators off; ia_ops: true$ on.")))

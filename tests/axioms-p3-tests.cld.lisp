@@ -18,8 +18,8 @@ Written by Claude (an AI) for Stewart Breier's interval package.
 
 (in-package :maxima)
 
-(unless (eq $ia_way '$prototype_3)
-  (error "axioms-p3-tests: load IAstart.cld.lisp with prototype 3 first (ia_way is ~a)"
+(unless (member $ia_way '($prototype_3 $prototype_3b))
+  (error "axioms-p3-tests: load IAstart.cld.lisp with prototype 3 or 3b first (ia_way is ~a)"
          $ia_way))
 
 (let ((*package* (find-package :maxima)))

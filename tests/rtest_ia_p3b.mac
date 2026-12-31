@@ -1,0 +1,126 @@
+/* Tests for prototype 3b (Claude-code/ia-walk-3b.cld.lisp).
+   Run from the folder above tests/ with:
+     maxima --very-quiet --batch-string=':lisp (defparameter cl-user::*ia-way* :prototype-3b)
+     load("IAstart.cld.lisp")$ batch("tests/rtest_ia_p3b.mac", test)$'
+   Interval answers are compared as strings: a typed ia(...) in an expected
+   answer would get a new hidden tag.  Expected answers are IEEE 1788's (as
+   the old way gives them), or the one-quantity answer where an interval is
+   used twice.
+   Written by Claude (an AI) for Stewart Breier's interval package. */
+
+is(ia_way = prototype_3b);
+true$
+
+(kill(x, y, u, w, e, n2, p, q, k), ia_decorations: true, 0);
+0$
+
+/* anything with an interval in it is held: nothing is computed when typed */
+string(ia(1,2) + ia(3,4));
+"ia(3,4,com)+ia(1,2,com)"$
+
+string(simp_intervals(ia(1,2) + ia(3,4)));
+"ia(4,6,com)"$
+
+/* a number and an interval are not combined either */
+(e1: 1 + ia(1,2), [op(e1), string(simp_intervals(e1))]);
+["+", "ia(2,3,com)"]$
+
+/* x - x is held too, and simp_intervals uses the tag: one quantity */
+(x: ia(-1,4), y: ia(1,2), u: ia(2,3), w: ia(-2,-1), [op(x - x), simp_intervals(x - x)]);
+["+", 0]$
+
+simp_intervals(2*x + x - 3*x);
+0$
+
+/* two intervals typed separately are two quantities */
+string(simp_intervals(ia(1,2) - ia(1,2)));
+"ia(-1,1,com)"$
+
+/* x*x as pown(x,2): tight (two separate intervals would give ia(-4,16)) */
+string(simp_intervals(x*x));
+"ia(0,16,com)"$
+
+/* x/x: 1, and 1 with decoration trv where x holds 0 */
+string(simp_intervals(x/x));
+"ia(1,1,trv)"$
+
+simp_intervals(y/y);
+1$
+
+/* the same quantity, as written: products and powers of intervals */
+simp_intervals(x*y - x*y);
+0$
+
+simp_intervals((x+1)^2 - (x+1)^2);
+0$
+
+/* powers combined only when no restriction is lost:
+   sqrt(x)*sqrt(x) with x reaching below 0 is two sqrts (1788: trv) */
+string(simp_intervals(sqrt(x)*sqrt(x)));
+"ia(0,4,trv)"$
+
+string(simp_intervals(sqrt(u)*sqrt(u)));
+"ia(2,3,com)"$
+
+string(simp_intervals(sqrt(x)^2));
+"ia(0,4,trv)"$
+
+/* sqrt(x)/x = x^(-1/2): the true range for x in (0,4] */
+string(simp_intervals(sqrt(x)/x));
+"ia(1/2,inf,trv)"$
+
+/* x^0 held, then pown(x,0): a com point is the number 1 */
+[op(x^0), simp_intervals(x^0)];
+["^", 1]$
+
+/* the empty interval and NaI absorb in + * ^ */
+(e: ia(empty), string([0*e, e - e, e/e, e^0, p + e, p*e]));
+"[ia(empty),ia(empty),ia(empty),ia(empty),ia(empty),ia(empty)]"$
+
+(n2: ia(nai), string([n2 + e, e*n2, n2 - n2]));
+"[ia(nai),ia(nai),ia(nai)]"$
+
+/* functions of intervals are held, then done by IEEE 1788 */
+string(sin(x));
+"sin(ia(-1,4,com))"$
+
+string(simp_intervals(signum(ia(-5,-2,trv))));
+"ia(-1,-1,trv)"$
+
+string(simp_intervals(max(ia(-7,-5,trv), ia(2,4,def))));
+"ia(2,4,trv)"$
+
+string(simp_intervals(ceiling(ia(minf,inf))));
+"ia(minf,inf,def)"$
+
+string(simp_intervals(atan2(ia(0,0), ia(0,0))));
+"ia(empty)"$
+
+string(simp_intervals(log(w^2)));
+"ia(0,1.3862943611198908,com)"$
+
+string(simp_intervals(sin(asin(x))));
+"ia(-1.0,1.0,trv)"$
+
+/* no interval: Maxima's own, as usual */
+[p - p, 2*3, sqrt(p)^2, max(1, 2), log(p^2)];
+[0, 6, p, 2, 2*log(p)]$
+
+/* the parts without an interval are combined; the interval waits */
+string(simp_intervals(2*3 + p + x));
+"p+ia(5,10,com)"$
+
+/* simpexpt still applies ratsimpexpons to an exponent */
+string(ev(k^(q+1/q), ratsimpexpons));
+"k^((q^2+1)/q)"$
+
+/* bare intervals */
+string((ia_decorations: false, simp_intervals(ia(1,2) + ia(3,4))));
+"ia(4,6)"$
+
+(ia_decorations: true, 0);
+0$
+
+/* kill of a built-in operator keeps the holds (ia-keep-after-kill) */
+(put("*", 'bar, 'foo), kill(all), string(0*ia(empty)));
+"ia(empty)"$
