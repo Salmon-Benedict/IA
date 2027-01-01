@@ -469,6 +469,27 @@ to P bits."
 (defparameter *ziv-start* 64)
 (defparameter *ziv-max* 4096)
 
+(defun hp-ziv-both (fn)
+  "hp-ziv in both directions at once, from the same brackets: (down . up).
+Each direction gives what hp-ziv would give it, but FN is asked for each
+precision once, not once per direction."
+  (let ((last nil) (down nil) (up nil))
+    (loop for p = *ziv-start* then (* 2 p) while (<= p *ziv-max*) do
+      (let ((b (funcall fn p)))
+        (when (and b (= (car b) (cdr b)))      ; exact: the rational itself
+          (return-from hp-ziv-both (cons (or down (car b)) (or up (car b)))))
+        (when b
+          (setf last b)
+          (unless down
+            (let ((x (rat-double (car b) 'down)) (y (rat-double (cdr b) 'down)))
+              (when (eql x y) (setf down x))))
+          (unless up
+            (let ((x (rat-double (car b) 'up)) (y (rat-double (cdr b) 'up)))
+              (when (eql x y) (setf up x))))
+          (when (and down up) (return-from hp-ziv-both (cons down up))))))
+    (cons (or down (if last (rat-double (car last) 'down) 'minf))
+          (or up (if last (rat-double (cdr last) 'up) 'inf)))))
+
 (defun hp-ziv (fn dir)
   "FN maps a precision p to a bracket of the true value (or nil: try more
 precision).  Returns the double next to the true value in direction DIR, or
@@ -544,32 +565,49 @@ rounded argument give the ends of the answer."
         (setf *hp-ln2* (cons p r))
         r)))
 
-(defun hp-exp-taylor (r p)
-  "e^r for a rational |r| <= 1/2.  After the terms used, the rest is at most
-2 times the next term."
-  (let ((lo 1) (hi 1) (term (hp-pt 1)) (eps (expt 2 (- (+ p 6)))))
+(defun hp-exp-taylor (sl sh f)
+  "e^s for every s in [SL, SH] units of 2^-F (integers, |s| <= 1/2), as a
+bracket (lo . hi) in the same units.  Everything is a whole number of units,
+so no fractions need reducing: each term is the one before times s/k, taken
+over the corners of the two brackets, the low end rounded down (floor) and
+the high end up (ceiling), so each term's bracket holds the true term for
+every s in [SL, SH].  After the terms used, the rest is at most 2 times the
+next term (|s| <= 1/2), and the loop stops when that term is under 4 units."
+  (let* ((one (ash 1 f)) (lo one) (hi one) (tl one) (th one))
     (loop for k from 1 do
-      (setf term (hp-scale term (/ r k) p))
-      (let ((m (max (abs (car term)) (abs (cdr term)))))
-        (when (< m eps)
-          (return (cons (hp-rd (- lo (* 2 m)) p) (hp-ru (+ hi (* 2 m)) p))))
-        (setf lo (hp-rd (+ lo (car term)) p) hi (hp-ru (+ hi (cdr term)) p))))))
+      (let ((c1 (* tl sl)) (c2 (* tl sh)) (c3 (* th sl)) (c4 (* th sh))
+            (d (* k one)))
+        (setf tl (floor (min c1 c2 c3 c4) d)
+              th (ceiling (max c1 c2 c3 c4) d)))
+      (let ((m (max (abs tl) (abs th))))
+        (when (< m 4)
+          (return (cons (- lo (* 2 m)) (+ hi (* 2 m)))))
+        (setf lo (+ lo tl) hi (+ hi th))))))
 
 (defparameter *hp-exp-limit* 1000
   "hp-exp is used for |x| < this; callers deal with larger arguments.")
 
 (defun hp-exp (x p)
   "Bracket of e^x for a rational x with |x| < *hp-exp-limit*.
-x = k log 2 + r with |r| about 0.35 or less, e^r = (e^(r/64))^64, times 2^k."
+x = k log 2 + r with |r| about 0.35 or less, e^r = (e^(r/64))^64, times 2^k.
+The series and the squaring are done in whole units of 2^-f (hp-exp-taylor),
+so that no fractions need reducing: e^(r/64) is near 1, so f bits after the
+point are about f significant bits.  Squaring a bracket of positive values:
+the low end rounded down, the high end up."
   (if (zerop x)
       (hp-pt 1)
       (let* ((k (round x 6931471805599453/10000000000000000))
              (q (+ p 24 (integer-length k)))
              (r (hp- (hp-pt x) (hp-scale (hp-ln2 q) k q) q))
-             (b (cons (car (hp-exp-taylor (hp-rd (/ (car r) 64) q) q))
-                      (cdr (hp-exp-taylor (hp-ru (/ (cdr r) 64) q) q)))))
-        (dotimes (i 6) (setf b (hp* b b q)))
-        (hp-scale b (expt 2 k) q))))
+             (f (+ q 8))
+             (unit/64 (ash 1 (- f 6)))           ; r/64 in units of 2^-f
+             (b (hp-exp-taylor (floor (* (car r) unit/64))
+                               (ceiling (* (cdr r) unit/64)) f)))
+        (dotimes (i 6)
+          (setf b (cons (ash (* (car b) (car b)) (- f))
+                        (- (ash (- (* (cdr b) (cdr b))) (- f))))))
+        (let ((scale (expt 2 (- k f))))
+          (hp-round (cons (* (car b) scale) (* (cdr b) scale)) q)))))
 
 (defun hp-exp-b (b p)
   "e^x over a bracket B of arguments (increasing).  An argument past
@@ -577,11 +615,15 @@ x = k log 2 + r with |r| about 0.35 or less, e^r = (e^(r/64))^64, times 2^k."
 (above every double) or 2^-1100 (between 0 and the smallest double).  Only use
 the result for rounding, not in further arithmetic or comparisons; a caller
 that compares (pow-end) raises the limit, which moves the stand-ins too."
-  (flet ((at (x end)
-           (cond ((>= x *hp-exp-limit*) (expt 2 (+ *hp-exp-limit* 100)))
-                 ((<= x (- *hp-exp-limit*)) (expt 2 (- (+ *hp-exp-limit* 100))))
-                 (t (funcall end (hp-exp x p))))))
-    (cons (at (hp-rd (car b) p) #'car) (at (hp-ru (cdr b) p) #'cdr))))
+  (flet ((at (x)
+           (cond ((>= x *hp-exp-limit*) (hp-pt (expt 2 (+ *hp-exp-limit* 100))))
+                 ((<= x (- *hp-exp-limit*))
+                  (hp-pt (expt 2 (- (+ *hp-exp-limit* 100)))))
+                 (t (hp-exp x p)))))
+    (let ((lo (hp-rd (car b) p)) (hi (hp-ru (cdr b) p)))
+      (if (= lo hi)
+          (at lo)                       ; a point: one e^x gives both ends
+          (cons (car (at lo)) (cdr (at hi)))))))
 
 (defun hp-log (x p)
   "Bracket of log x for a rational x > 0.  x = 2^e m with m in [1/sqrt 2, sqrt 2],
@@ -1164,10 +1206,14 @@ ends are rounded outward to doubles, LO down and HI up."
 
 (defun increasing (fn a b lim-lo lim-hi fl)
   "f over [a,b] for an increasing f; LIM-LO and LIM-HI are f(minf), f(inf).
-The limits are exact values (0, -1, 1, inf ...)."
-  (round-pair (if (eq a 'minf) lim-lo (pdn fn (ex a)))
-              (if (eq b 'inf) lim-hi (pup fn (ex b)))
-              fl))
+The limits are exact values (0, -1, 1, inf ...).  For a point (a = b), both
+ends come from one run of Ziv's loop (hp-ziv-both)."
+  (if (and (numberp a) (numberp b) (= (ex a) (ex b)))
+      (let ((both (hp-ziv-both (lambda (p) (funcall fn (ex a) p)))))
+        (round-pair (car both) (cdr both) fl))
+      (round-pair (if (eq a 'minf) lim-lo (pdn fn (ex a)))
+                  (if (eq b 'inf) lim-hi (pup fn (ex b)))
+                  fl)))
 
 ;;; Exponentials and logarithms
 

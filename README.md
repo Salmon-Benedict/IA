@@ -1423,8 +1423,12 @@ to show why `mnump` should be left alone.
 9. [ ] Speed of `exp`, `log`, `sin` and `tan`. Measured 2026-12-22 (µs per
    call on doubles): `add` 2.3, `mult` 5.7, `div` 4.6, `sqrt` 25, `tan` 450,
    `sin` 730, `exp` 4,900, `log` 4,650 (mpmath: 4 to 43; C++ Boost.Interval:
-   about 0.1). Most of the time in `exp` goes to reducing fractions (bignum
-   GCD); numbers kept as m·2^e would avoid it.
+   about 0.1). Most of the time in `exp` went to reducing fractions (bignum
+   GCD, 90%), and a point computed `exp` four times. `exp` done 2027-01-01:
+   its series and squaring now work in whole units of 2^-f (no fractions),
+   and a point is computed once; 4,211 to 62 µs on a point, with the same
+   results (`exp2`, `expm1`, `sinh`, `tanh` gain too). Still to do: `log`
+   (about 4,000 µs), `sin` and the other series, `asinh`.
 
 10. [x] Circles that are sure to contain the answer: in `circle-mult`, |c|
     rounded up (`abs-up`, the upper end of `interval-sqrt`) instead of `abs`
