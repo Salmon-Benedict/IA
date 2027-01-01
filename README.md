@@ -1324,11 +1324,13 @@ domains. With `x: ia(-1,4)`:
 Two intervals typed separately have different tags, so
 `ia(1,2) - ia(1,2)` is `ia(-1,1,com)`. With prototype 3b, the ITF1788 suite
 through Maxima gives 9097 exact and 0 WRONG, as the old way does, the axiom
-checks find nothing unexpected, and Maxima's own test suite passes with it
-loaded. What no hold can reach is the same as in prototype 3: `ratsimp`,
+checks find nothing unexpected, and Maxima's own test suite (15,551 tests)
+gives the same results with it loaded as without it. What no hold can reach is the same as in prototype 3: `ratsimp`,
 `radcan` and `factor`, `subst` into an expression made before the interval
-was put in, and Lisp code that calls a simplifier directly. It has not been
-timed yet.
+was put in, and Lisp code that calls a simplifier directly. Maxima's test
+suite takes about 10.5% more CPU time with prototype 3b loaded: 89.8 s
+without IA, 99.3 s with it (means of three runs each, taken in turn,
+2027-01-01).
 
 **The old way: `Claude-code/old-way.cld.lisp`.** IA replaces Maxima's
 simplifiers for `+`, `*` and `^` with its own (`ia-plus`, `ia-times`,
@@ -1427,8 +1429,10 @@ to show why `mnump` should be left alone.
    GCD, 90%), and a point computed `exp` four times. `exp` done 2027-01-01:
    its series and squaring now work in whole units of 2^-f (no fractions),
    and a point is computed once; 4,211 to 62 µs on a point, with the same
-   results (`exp2`, `expm1`, `sinh`, `tanh` gain too). Still to do: `log`
-   (about 4,000 µs), `sin` and the other series, `asinh`.
+   results (`exp2`, `expm1`, `sinh`, `tanh` gain too). `log` done the same
+   way 2027-01-01 (its `atanh` series): 4,213 to 71 µs on a point, with the
+   same results (`log2`, `log10`, `logp1`, `atanh`, `asinh`, `acosh` gain
+   too; `pow` 28,032 to 1,151). Still to do: `sin` and the other series.
 
 10. [x] Circles that are sure to contain the answer: in `circle-mult`, |c|
     rounded up (`abs-up`, the upper end of `interval-sqrt`) instead of `abs`

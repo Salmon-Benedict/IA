@@ -548,13 +548,35 @@ After the terms used, the rest is at most (next term) / (1 - x^2) <= 4/3 of it."
             (setf lo (hp-rd (+ lo (car term)) p) hi (hp-ru (+ hi (cdr term)) p))
             (setf pw (hp* pw x2 p)))))))
 
+(defun hp-atanh-fixed (sl sh f)
+  "atanh(x) for every x in [SL, SH] units of 2^-F (integers, 0 <= x <= 1/2),
+as a bracket (lo . hi) in the same units: x + x^3/3 + x^5/5 + ...
+Like hp-exp-taylor, everything is a whole number of units: the powers of x
+and x^2 are rounded down at the low end (floor) and up at the high end
+(ceiling), and so are the terms.  All terms are >= 0.  When a term's high end
+is under 4 units the loop stops; the rest is at most (that term) / (1 - x^2)
+<= 4/3 of it, so 2 times it is added to the high end."
+  (let* ((one (ash 1 f))
+         (x2l (floor (* sl sl) one)) (x2h (ceiling (* sh sh) one))
+         (pl sl) (ph sh) (lo 0) (hi 0))
+    (loop for d from 1 by 2 do
+      (let ((tl (floor pl d)) (th (ceiling ph d)))
+        (when (< th 4) (return (cons lo (+ hi (* 2 th)))))
+        (setf lo (+ lo tl) hi (+ hi th)
+              pl (floor (* pl x2l) one) ph (ceiling (* ph x2h) one))))))
+
 (defun hp-atanh-small (x p)
-  "atanh(x) for a rational |x| <= 1/2.  Increasing and odd, so the ends of the
-rounded argument give the ends of the answer."
-  (if (minusp x)
-      (hp-neg (hp-atanh-small (- x) p))
-      (cons (car (hp-atanh-series (hp-rd x p) p))
-            (cdr (hp-atanh-series (hp-ru x p) p)))))
+  "atanh(x) for a rational |x| <= 1/2.  Increasing and odd.  The series is
+summed once over the bracket of x in units of 2^-f (hp-atanh-fixed).  x may
+be tiny (log of a number near 1), so f grows with 1/x: f = p + 8 bits past
+x's leading bit, and the bracket is good to about p bits relative to x."
+  (cond ((zerop x) (hp-pt 0))
+        ((minusp x) (hp-neg (hp-atanh-small (- x) p)))
+        (t (let* ((f (+ p 8 (max 0 (- (hp-ilog2 x)))))
+                  (n (ash (numerator x) f)) (d (denominator x))
+                  (b (hp-atanh-fixed (floor n d) (ceiling n d) f))
+                  (unit (ash 1 f)))
+             (hp-round (cons (/ (car b) unit) (/ (cdr b) unit)) p)))))
 
 (defvar *hp-ln2* nil)
 (defun hp-ln2 (p)
@@ -1233,9 +1255,16 @@ ends come from one run of Ziv's loop (hp-ziv-both)."
   "e^X - 1 (1788 recommended function), accurate near 0."
   (increasing #'hp-expm1 a b -1 'inf (fl-p a b)))
 
+(defun point-both (fn a fl)
+  "f at the point A, both ends from one run of Ziv's loop (hp-ziv-both)."
+  (let ((both (hp-ziv-both (lambda (p) (funcall fn (ex a) p)))))
+    (round-pair (car both) (cdr both) fl)))
+
 (defun log-like (fn a b fl)
-  "A logarithm over (0, inf]: the part of [a,b] above 0; a low end <= 0 gives minf."
+  "A logarithm over (0, inf]: the part of [a,b] above 0; a low end <= 0 gives minf.
+A point (a = b > 0) is done once, for both ends (point-both)."
   (cond ((x<= b 0) nil)
+        ((and (numberp a) (numberp b) (= (ex a) (ex b))) (point-both fn a fl))
         (t (round-pair (if (x<= a 0) 'minf (pdn fn (ex a)))
                 (if (eq b 'inf) 'inf (pup fn (ex b)))
                 fl))))
@@ -1255,6 +1284,8 @@ ends come from one run of Ziv's loop (hp-ziv-both)."
 (def-interval-op interval-logp1 (a b)
   "log(1 + X) (1788 recommended function), domain X > -1, accurate near 0."
   (cond ((x<= b -1) nil)
+        ((and (numberp a) (numberp b) (= (ex a) (ex b)))
+         (point-both #'hp-log1p* a (fl-p a b)))
         (t (round-pair (if (x<= a -1) 'minf (pdn #'hp-log1p* (ex a)))
                 (if (eq b 'inf) 'inf (pup #'hp-log1p* (ex b)))
                 (fl-p a b)))))
