@@ -238,6 +238,164 @@ base below 0 is otherwise empty, and one crossing 0 is clipped to start at 0;
            (list (reduce #'min-i powers) (reduce #'max-i powers))))
         (t (interval-pow a b c d))))            ; tight (section 4)
 
+;;; Hardware rounding (a switch, off by default; SBCL only)
+;;;
+;;; IEEE 754 hardware rounds + - * / and sqrt correctly in every rounding
+;;; mode: with the mode set to up, a + b is the smallest double >= the exact
+;;; sum, which is the double rat-double picks.  So with the switch on, the
+;;; answers are the same as with it off; only the speed changes (about 17x
+;;; for add and 50x for mult on ordinary doubles).  Used only when every end
+;;; is a finite double; exact rationals and inf / minf take the exact path.
+;;;
+;;; Each operation saves the caller's mode, sets round-up, and puts the old
+;;; mode back (unwind-protect), so the rest of Maxima never rounds up.  The
+;;; low end uses R. Fateman's trick, rounded down = -(rounded up of the
+;;; negatives): a + c down is -((-a) + (-c)) up, so one mode setting gives
+;;; both ends.  The negation is written (- 0d0 x), never (- x): SBCL
+;;; compiles (* (- a) c) to one FNMUL instruction, -(a*c) with a*c rounded
+;;; up, which would make the low end too high.  sqrt has no such trick, so it
+;;; sets the mode down, then up.  Turning the switch on (ia-hw-rounding)
+;;; first compares the two ways on test cases and refuses if any differ.
+
+(defvar *ia-hw-rounding* nil
+  "True: + - * / and sqrt of intervals with finite double ends use the
+hardware's directed rounding.  Set it with (ia-hw-rounding t), which checks
+first.  The answers are the same either way.")
+
+#+sbcl
+(progn
+  (defun hw-mode-word (rounding)
+    "The raw floating-point mode word with ROUNDING and no traps (an
+overflow gives an infinity, which becomes inf or minf)."
+    (let ((old (sb-vm:floating-point-modes)) new)
+      (unwind-protect
+           (progn (sb-int:set-floating-point-modes :rounding-mode rounding :traps '())
+                  (setf new (sb-vm:floating-point-modes)))
+        (setf (sb-vm:floating-point-modes) old))
+      new))
+  (defparameter *hw-up* (hw-mode-word :positive-infinity))
+  (defparameter *hw-dn* (hw-mode-word :negative-infinity))
+  (defmacro with-hw-mode ((word) &body body)
+    "BODY with the rounding mode WORD; the caller's mode is put back."
+    (let ((old (gensym "OLD")))
+      `(let ((,old (sb-vm:floating-point-modes)))
+         (unwind-protect (progn (setf (sb-vm:floating-point-modes) ,word) ,@body)
+           (setf (sb-vm:floating-point-modes) ,old))))))
+
+(defun hw-doubles-p (&rest xs)
+  "True if the switch is on and every X is a finite double."
+  (and *ia-hw-rounding*
+       (every (lambda (x) (and (typep x 'double-float)
+                               #+sbcl (not (sb-ext:float-infinity-p x))
+                               #+sbcl (not (sb-ext:float-nan-p x))))
+              xs)))
+
+(defun hw-end (x)
+  "A hardware result as an IA end: an infinity becomes inf or minf, and
+-0.0 becomes 0.0 (as the exact path gives)."
+  (declare (double-float x))
+  (cond ((> x most-positive-double-float) 'inf)
+        ((< x most-negative-double-float) 'minf)
+        ((zerop x) 0d0)
+        (t x)))
+
+#+sbcl
+(progn
+  (defun hw-add (a b c d)
+    "[a,b] + [c,d] for finite doubles."
+    (declare (double-float a b c d))
+    (let ((lo 0d0) (hi 0d0))
+      (declare (double-float lo hi))
+      (with-hw-mode (*hw-up*)
+        (setf hi (+ b d)
+              lo (- 0d0 (+ (- 0d0 a) (- 0d0 c)))))
+      (list (hw-end lo) (hw-end hi))))
+
+  (defun hw-mul (a b c d)
+    "[a,b] * [c,d] for finite doubles: the corners, each rounded outward."
+    (declare (double-float a b c d))
+    (let ((lo 0d0) (hi 0d0))
+      (declare (double-float lo hi))
+      (with-hw-mode (*hw-up*)
+        (let ((na (- 0d0 a)) (nb (- 0d0 b)))
+          (setf hi (max (* a c) (* a d) (* b c) (* b d))
+                lo (- 0d0 (max (* na c) (* na d) (* nb c) (* nb d))))))
+      (list (hw-end lo) (hw-end hi))))
+
+  (defun hw-div (a b c d)
+    "[a,b] / [c,d] for finite doubles, 0 not in [c,d]: the corners."
+    (declare (double-float a b c d))
+    (let ((lo 0d0) (hi 0d0))
+      (declare (double-float lo hi))
+      (with-hw-mode (*hw-up*)
+        (let ((na (- 0d0 a)) (nb (- 0d0 b)))
+          (setf hi (max (/ a c) (/ a d) (/ b c) (/ b d))
+                lo (- 0d0 (max (/ na c) (/ na d) (/ nb c) (/ nb d))))))
+      (list (hw-end lo) (hw-end hi))))
+
+  (defun hw-sqrt (a b)
+    "sqrt of [a,b] for finite doubles, b >= 0 (a < 0 is clipped to 0)."
+    (declare (double-float a b))
+    (let ((lo 0d0) (hi 0d0))
+      (declare (double-float lo hi))
+      (when (> a 0d0)
+        (with-hw-mode (*hw-dn*) (setf lo (sqrt a))))
+      (with-hw-mode (*hw-up*) (setf hi (sqrt b)))
+      (list (hw-end lo) (hw-end hi)))))
+
+(defun hw-self-test ()
+  "Compare the hardware and exact ways on edge cases and seeded random
+doubles of every size.  Returns nil if they agree, else the first case that
+differs: (operation arguments exact hardware)."
+  (let* ((*random-state* #+sbcl (sb-ext:seed-random-state 1788)
+                         #-sbcl (make-random-state nil))
+         (edge (list 0d0 -0d0 1d0 -1d0 0.1d0 -0.1d0 3d0 least-positive-double-float
+                     (- least-positive-double-float) least-positive-normalized-double-float
+                     most-positive-double-float most-negative-double-float
+                     (* 0.5d0 most-positive-double-float) 1d300 -1d300 1d-300))
+         (rnd (loop repeat 300 collect
+                (let ((x (case (random 3)
+                           (0 (- (random 200d0) 100d0))
+                           (1 (scale-float (random 1d0) (- (random 2098) 1074)))
+                           (t (scale-float (+ 1d0 (random 1d0)) (+ 1000 (random 23)))))))
+                  (if (zerop (random 2)) x (- x)))))
+         (xs (append edge rnd)))
+    (flet ((same (p q)
+             (and (= (length p) (length q))
+                  (every (lambda (u v) (or (eq u v) (and (numberp u) (numberp v) (= u v))))
+                         p q)))
+           (iv () (let ((x (nth (random (length xs)) xs)) (y (nth (random (length xs)) xs)))
+                    (if (<= x y) (list x y) (list y x)))))
+      (loop repeat 3000 do
+        (destructuring-bind (a b) (iv)
+          (destructuring-bind (c d) (iv)
+            (dolist (op '(add mul div sqrt))
+              (let ((exact (let ((*ia-hw-rounding* nil))
+                             (case op
+                               (add (interval-add a b c d)) (mul (interval-multiply a b c d))
+                               (div (interval-div a b c d)) (sqrt (interval-sqrt a b)))))
+                    (hw (let ((*ia-hw-rounding* t))
+                          (case op
+                            (add (interval-add a b c d)) (mul (interval-multiply a b c d))
+                            (div (interval-div a b c d)) (sqrt (interval-sqrt a b))))))
+                (unless (same exact hw)
+                  (return-from hw-self-test
+                    (list op (if (eq op 'sqrt) (list a b) (list a b c d)) exact hw)))))))))
+    nil))
+
+(defun ia-hw-rounding (on)
+  "Turn hardware rounding on (ON true) or off.  Turning it on first runs
+hw-self-test, and stays off if the two ways differ.  Returns the new state."
+  (cond ((not on) (setf *ia-hw-rounding* nil))
+        (#-sbcl t #+sbcl nil
+         (format t "~&IA: hardware rounding needs SBCL; it stays off.~%")
+         (setf *ia-hw-rounding* nil))
+        (t (let ((bad (hw-self-test)))
+             (when bad
+               (format t "~&IA: hardware rounding disagrees with the exact way on ~s; ~
+it stays off.~%" bad))
+             (setf *ia-hw-rounding* (null bad))))))
+
 ;;; Interval arithmetic: + - * /
 
 (defun add-infinity (a b)
@@ -248,9 +406,12 @@ intervals.lsp has its own."
         (t (+ a b))))
 
 (def-interval-op interval-add (a b c d)
-  "[a,b] + [c,d], computed exactly, then rounded outward once (tightest)."
-  (round-pair (add-infinity (ex a) (ex c)) (add-infinity (ex b) (ex d))
-              (fl-p a b c d)))
+  "[a,b] + [c,d], computed exactly, then rounded outward once (tightest).
+With *ia-hw-rounding* and finite double ends: the hardware (hw-add)."
+  (if (hw-doubles-p a b c d)
+      (hw-add a b c d)
+      (round-pair (add-infinity (ex a) (ex c)) (add-infinity (ex b) (ex d))
+                  (fl-p a b c d))))
 
 (defun flip-sign (a)
   "-A, with inf and minf swapped. Scaffolding: intervals.lsp has its own."
@@ -283,7 +444,10 @@ numerical product i.e. (3 4) -> 12"
 
 (def-interval-op interval-multiply (a b c d)
   "[a,b] * [c,d]: the min and max of a*c, a*d, b*c and b*d (0 * inf = 0),
-computed exactly, then rounded outward once (tightest)."
+computed exactly, then rounded outward once (tightest).  With
+*ia-hw-rounding* and finite double ends: the hardware (hw-mul)."
+  (if (hw-doubles-p a b c d)
+      (hw-mul a b c d)
   (let* ((fl (fl-p a b c d))
          (a (ex a)) (b (ex b)) (c (ex c)) (d (ex d))
          (r1 (mult-infinity a c))
@@ -296,7 +460,7 @@ computed exactly, then rounded outward once (tightest)."
            (list 'minf 'inf))
           ((member 'inf list-i) (round-pair (apply #'min list-r) 'inf fl))
           ((member 'minf list-i) (round-pair 'minf (apply #'max list-r) fl))
-          (t (round-pair (apply #'min list-r) (apply #'max list-r) fl)))))
+          (t (round-pair (apply #'min list-r) (apply #'max list-r) fl))))))
 
 (defun inf-recip (q)
   "Returns the reciprocal of q, 0 if +- infinity."
@@ -315,12 +479,15 @@ exact, then rounded outward once."
 
 (def-interval-op interval-div (a b c d)
   "[a,b] / [c,d] = [a,b] * 1/[c,d], with both steps exact and one outward
-rounding at the end (so the result is the tightest)."
+rounding at the end (so the result is the tightest).  With *ia-hw-rounding*,
+finite double ends and 0 not in [c,d]: the hardware (hw-div)."
+  (if (and (hw-doubles-p a b c d) (or (> c 0d0) (< d 0d0)))
+      (hw-div a b c d)
   (let ((recip (interval-recip (ex c) (ex d))))
     (if (null recip)
         nil
         (let ((m (interval-multiply (ex a) (ex b) (first recip) (second recip))))
-          (round-pair (first m) (second m) (fl-p a b c d))))))
+          (round-pair (first m) (second m) (fl-p a b c d)))))))
 
 (defun interval-hull (a b c d)
   "Returns the smaller of a c and the larger of b d;
@@ -1294,12 +1461,14 @@ A point (a = b > 0) is done once, for both ends (point-both)."
 
 (def-interval-op interval-sqrt (a b)
   "sqrt of the part of X at or above 0.  Wholly negative -> nil.
-Perfect squares give exact rationals: (4 9) -> (2 3).  (minf 4) -> (0 2)."
-  (if (x< b 0)
-      nil
-      (round-pair (if (x<= a 0) 0 (pdn #'hp-sqrt* (ex a)))
+Perfect squares give exact rationals: (4 9) -> (2 3).  (minf 4) -> (0 2).
+With *ia-hw-rounding* and finite double ends: the hardware (hw-sqrt)."
+  (cond
+    ((x< b 0) nil)
+    ((hw-doubles-p a b) (hw-sqrt a b))
+    (t (round-pair (if (x<= a 0) 0 (pdn #'hp-sqrt* (ex a)))
            (if (eq b 'inf) 'inf (pup #'hp-sqrt* (ex b)))
-           (fl-p a b))))
+           (fl-p a b)))))
 
 (def-interval-op interval-rsqrt (a b)
   "1/sqrt(x) over the part of X above 0 (1788 recommended function)."

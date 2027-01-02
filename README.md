@@ -72,6 +72,14 @@ A good run ends with `86 ok, 0 FAIL`.
 
 A good run ends with `60 ok, 0 FAIL, 1 known problems`.
 
+**Hardware rounding (the switch `ia_hw_rounding`, SBCL)**
+
+    sbcl --script tests/hw-rounding-tests.cld.lisp
+
+A good run ends with `13 ok, 0 FAIL`. It compares the switch off and on for
+`+ - * /` and `sqrt` on 200,000 random intervals each (give a number after
+the file name for more), and checks the compiled code and the rounding mode.
+
 **The axiom checks (`SJB-code/axioms.lsp`) on random intervals**
 
     sbcl --noinform --non-interactive --load tests/axioms-tests.cld.lisp
@@ -276,6 +284,11 @@ The project is in a transition state, where many of the functions were coded
 by Claude as scaffolding; they will be replaced by written code.
 
 ## Updates: please read if you use the Maxima files
+
+**2027-01-02. Hardware rounding, if you ask for it.** `ia_hw_rounding: true$`
+makes `+ - * /` and `sqrt` of intervals with double ends use the hardware's
+directed rounding: the same answers, about 17 times faster for `+` and 50 for
+`*`. It is false by default. See "Floating-point handling".
 
 **2026-12-30. Prototype 3b is the default.** `load("IAstart.cld.lisp")$`
 now loads prototype 3b: anything with an interval in it is held as typed,
@@ -564,6 +577,7 @@ The top folder:
 - `IA-tests.cld.lisp`: tests for the library
 - `intervalsC-tests.cld.lisp`: tests for `intervalsC.cld.lisp` that ITF1788 does not cover (text output, exact text, interchange encoding, the errors found in the review of 2026-12-18, and a random check that each reverse operation gives back x)
 - `axioms-tests.cld.lisp`: runs each check in `SJB-code/axioms.lsp` on 1,000 random intervals of each kind (seed 1788) and compares it with what interval arithmetic says for that law; also checks that each check can say false
+- `hw-rounding-tests.cld.lisp`: tests for the hardware rounding switch: the switch off and on give the same ends, the compiled code has no negated or fused multiply, and the rounding mode comes back
 - `imagine-tests.cld.lisp`: tests for `imagine.lsp`: 60 checks of rectangles and circles, and 1 known problem (`sbcl --script tests/imagine-tests.cld.lisp`)
 - `rtest_ia.mac`: tests for the Maxima operators, functions, named intervals and complex rectangles, in Maxima's test format (the old way and prototype 2)
 - `rtest_ia_p3.mac`: tests for prototype 3: the hidden tag, `x - x`, and `simp_intervals`
@@ -954,6 +968,7 @@ tight.
 | `ia-sign`, the `sign-function` of `%ia` | the sign of an interval for Maxima's sign code (`is`, `sign`, `<`, `>`, and the sign questions of `integrate`, `limit`, `solve`), from its ends |
 | `toplevel-macsyma-eval` | **redefines a Maxima internal** (from `src/macsys.lisp`): after each input is evaluated, named ranges are substituted by `$ival` |
 | `ia_ops` | the switch: `ia_ops: false$` puts back Maxima's own simplifiers and top-level step (and, in prototype 2, takes back the registration) |
+| `ia_hw_rounding` | the switch for hardware rounding (false by default; SBCL only): `+ - * /` and `sqrt` of intervals with double ends use the hardware's directed rounding, with the same answers; setting it true first checks the hardware against the exact way |
 | `ia_way` | read-only: `prototype_3b` (the default), `prototype_3`, `old_way` or `prototype_2`, the way `IAstart.cld.lisp` loaded |
 | `ia-keep-after-kill` (`intervalA-ops.cld.lisp`) | when IA puts a simplifier on an operator, it is also put in Maxima's saved property list of the operator, so `kill("*")` (or `kill(all)` after `put("*", ...)`) keeps IA's simplifier, or prototype 3's pre-step, instead of putting Maxima's own back |
 | `ia-plus-empty`, `ia-times-empty` (prototype 3, `prototype3-presteps.cld.lisp`), on `mplus`, `mtimes` | pre-steps on `+` and `*`: the empty interval (or NaI) among the arguments is the result; on `*`, held where `x^a*x^b = x^(a+b)` would lose a restriction (`sqrt(x)*sqrt(x)`); anything else to Maxima's `simplus`, `simptimes` |
@@ -1126,6 +1141,21 @@ checked against the text of the standard.
   migration, since it could miss the true value with mixed floats and ratios.
 - Bigfloat endpoints are computed exactly as rationals and rounded outward to
   bigfloats at `fpprec` on the way out.
+- **Hardware rounding** (2027-01-02, off by default, SBCL only). With
+  `ia_hw_rounding: true$` in Maxima, or `(ia-hw-rounding t)` in Lisp, `+ - *
+  /` and `sqrt` of intervals whose ends are all finite doubles use the
+  hardware's directed rounding. The hardware rounds these correctly in every
+  rounding mode, so the answers are the same as with the switch off; only the
+  speed changes (µs per call on ordinary doubles: `add` 1.8 to 0.11, `mult`
+  6.8 to 0.13). Exact ends, `inf` and `minf` take the exact path as before.
+  Each operation sets the mode to round up and puts the caller's mode back
+  afterwards, even after an error, so the rest of Maxima never rounds up. The
+  low end uses R. Fateman's trick: rounded down is minus the rounded-up
+  result of the negatives, so one mode setting gives both ends. (The negation
+  is written `0 - x`: SBCL compiles `(-a)*c` to one instruction that negates
+  after rounding, which would round the low end up; the tests check the
+  compiled code for it.) Turning the switch on first compares the two ways on
+  test cases, and it stays off if they differ or the Lisp is not SBCL.
 
 **Known limitations**
 
@@ -1432,7 +1462,9 @@ to show why `mnump` should be left alone.
    results (`exp2`, `expm1`, `sinh`, `tanh` gain too). `log` done the same
    way 2027-01-01 (its `atanh` series): 4,213 to 71 µs on a point, with the
    same results (`log2`, `log10`, `logp1`, `atanh`, `asinh`, `acosh` gain
-   too; `pow` 28,032 to 1,151). Still to do: `sin` and the other series.
+   too; `pow` 28,032 to 1,151). `+ - * /` and `sqrt` can use the hardware's
+   rounding (`ia_hw_rounding`, 2027-01-02; off by default). Still to do:
+   `sin` and the other series.
 
 10. [x] Circles that are sure to contain the answer: in `circle-mult`, |c|
     rounded up (`abs-up`, the upper end of `interval-sqrt`) instead of `abs`

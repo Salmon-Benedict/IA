@@ -79,6 +79,25 @@ for inf)."
 (defvar $ia_decorations t
   "If true, intervals carry IEEE 1788 decorations: ia(1,2,com).")
 
+;;; The switch ia_hw_rounding (false by default; SBCL only).  While true,
+;;; + - * / and sqrt of intervals with finite double ends use the hardware's
+;;; directed rounding (intervalsC.cld.lisp, ia-hw-rounding): the same answers,
+;;; faster.  Setting it true first checks the hardware against the exact way,
+;;; and it stays false if they differ or the Lisp is not SBCL.
+
+(defvar $ia_hw_rounding nil
+  "If true, + - * / and sqrt of intervals with double ends use the hardware's
+directed rounding.  The answers are the same as when false.")
+
+(defun ia-hw-rounding-assign (var val)
+  "The assign function of ia_hw_rounding: VAL must be true or false."
+  (unless (member val '(t nil))
+    (merror "~M must be true or false; found ~M" var val))
+  (unless (eq val (ia-hw-rounding val))
+    (merror "~M stays false (see the message above)." var)))
+
+(setf (get '$ia_hw_rounding 'assign) 'ia-hw-rounding-assign)
+
 (defparameter *max-decorations* '(($com . com) ($dac . dac) ($def . def) ($trv . trv))
   "The decorations an interval can show, as (Maxima symbol . library symbol).
 ill is not among them: an interval decorated ill is NaI, ia(nai).")
