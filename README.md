@@ -1452,7 +1452,7 @@ to show why `mnump` should be left alone.
     ~~two-piece division~~ (done: `interval-mul-rev-to-pair`); complex
     intervals (an extra, not part of IEEE 1788; next).
 
-9. [ ] Speed of `exp`, `log`, `sin` and `tan`. Measured 2026-12-22 (µs per
+9. [x] Speed of `exp`, `log`, `sin` and `tan` (done 2027-01-02). Measured 2026-12-22 (µs per
    call on doubles): `add` 2.3, `mult` 5.7, `div` 4.6, `sqrt` 25, `tan` 450,
    `sin` 730, `exp` 4,900, `log` 4,650 (mpmath: 4 to 43; C++ Boost.Interval:
    about 0.1). Most of the time in `exp` went to reducing fractions (bignum
@@ -1463,8 +1463,13 @@ to show why `mnump` should be left alone.
    way 2027-01-01 (its `atanh` series): 4,213 to 71 µs on a point, with the
    same results (`log2`, `log10`, `logp1`, `atanh`, `asinh`, `acosh` gain
    too; `pow` 28,032 to 1,151). `+ - * /` and `sqrt` can use the hardware's
-   rounding (`ia_hw_rounding`, 2027-01-02; off by default). Still to do:
-   `sin` and the other series.
+   rounding (`ia_hw_rounding`, 2027-01-02; off by default). `sin`, `cos`,
+   `tan`, `asin`, `acos`, `atan` and `atan2` done the same way 2027-01-02
+   (their series run once over a bracket, in whole units, and a point is
+   computed once), with the same results: µs on a point, `sin` 2,506 to 94,
+   `cos` 2,595 to 111, `tan` 2,424 to 116, `asin` 10,004 to 165, `acos`
+   11,694 to 206, `atan` 3,601 to 137, `atan2` 12,554 to 140; `sinh` near 0
+   253 to 22.
 
 10. [x] Circles that are sure to contain the answer: in `circle-mult`, |c|
     rounded up (`abs-up`, the upper end of `interval-sqrt`) instead of `abs`

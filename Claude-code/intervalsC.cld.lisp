@@ -835,26 +835,6 @@ log(1+u) = 2 atanh(u/(2+u))."
 
 ;;; Trigonometric
 
-(defun hp-sin-taylor (r p)
-  "sin r for a rational |r| <= 1: r - r^3/3! + ...  Alternating with
-decreasing terms, so the rest is at most the next term."
-  (let* ((r2 (* r r)) (lo r) (hi r) (term (hp-pt r)) (eps (* (abs r) (expt 2 (- (+ p 6))))))
-    (if (zerop r) (hp-pt 0)
-        (loop for k from 1 do
-          (setf term (hp-scale term (/ (- r2) (* (* 2 k) (+ (* 2 k) 1))) p))
-          (let ((m (max (abs (car term)) (abs (cdr term)))))
-            (when (< m eps) (return (cons (hp-rd (- lo m) p) (hp-ru (+ hi m) p))))
-            (setf lo (hp-rd (+ lo (car term)) p) hi (hp-ru (+ hi (cdr term)) p)))))))
-
-(defun hp-cos-taylor (r p)
-  "cos r for a rational |r| <= 1: 1 - r^2/2! + ..."
-  (let* ((r2 (* r r)) (lo 1) (hi 1) (term (hp-pt 1)) (eps (expt 2 (- (+ p 6)))))
-    (loop for k from 1 do
-      (setf term (hp-scale term (/ (- r2) (* (- (* 2 k) 1) (* 2 k))) p))
-      (let ((m (max (abs (car term)) (abs (cdr term)))))
-        (when (< m eps) (return (cons (hp-rd (- lo m) p) (hp-ru (+ hi m) p))))
-        (setf lo (hp-rd (+ lo (car term)) p) hi (hp-ru (+ hi (cdr term)) p))))))
-
 (defun hp-reduce-half-pi (x p)
   "x = k pi/2 + r.  Returns k and a bracket of r, |r| <= about pi/4."
   (let* ((q (+ p 24 (max 0 (+ 2 (hp-ilog2 x)))))
@@ -863,17 +843,68 @@ decreasing terms, so the rest is at most the next term."
          (k (round x (/ (+ (car h) (cdr h)) 2))))
     (values k (hp- (hp-pt x) (hp-scale h k q) q))))
 
+(defun hp-fix-bits (m p)
+  "Bits after the point for a fixed-point series whose answer is about M
+(a rational > 0) and must be good to P bits: P + 8, plus more for a small M."
+  (+ p 8 (max 0 (- (hp-ilog2 m)))))
+
+(defun hp-units (q f rounding)
+  "The rational Q in whole units of 2^-F, ROUNDING (floor or ceiling)."
+  (funcall rounding (ash (numerator q) f) (denominator q)))
+
+(defun hp-from-units (b f p)
+  "The bracket B of whole units of 2^-F as rationals, rounded outward to P bits."
+  (let ((u (ash 1 f)))
+    (hp-round (cons (/ (car b) u) (/ (cdr b) u)) p)))
+
+(defun hp-square-units (sl sh one)
+  "The bracket of x^2 for x in [SL, SH] units (ONE = one unit's count for 1)."
+  (cond ((>= sl 0) (cons (floor (* sl sl) one) (ceiling (* sh sh) one)))
+        ((<= sh 0) (cons (floor (* sh sh) one) (ceiling (* sl sl) one)))
+        (t (cons 0 (ceiling (max (* sl sl) (* sh sh)) one)))))
+
+(defun hp-alt-series (lo hi tl th r2l r2h one dfn)
+  "Sum an alternating series in whole units, starting from the sum so far
+[LO, HI] and the last term [TL, TH]: each next term is the last times -x^2
+(x^2 in [R2L, R2H]) over (funcall DFN k) for k = 1, 2, ...  The term's
+bracket is taken over the corners, the low end rounded down and the high end
+up, so it holds the true term for every x.  The terms decrease (|x| <= 1.2),
+so once a term is under 4 units the rest is at most that term."
+  (loop for k from 1 do
+    (let* ((d (* (funcall dfn k) one))
+           (c1 (* tl r2l)) (c2 (* tl r2h)) (c3 (* th r2l)) (c4 (* th r2h)))
+      (setf tl (floor (- (max c1 c2 c3 c4)) d)
+            th (ceiling (- (min c1 c2 c3 c4)) d)))
+    (let ((m (max (abs tl) (abs th))))
+      (when (< m 4) (return (cons (- lo m) (+ hi m))))
+      (setf lo (+ lo tl) hi (+ hi th)))))
+
 (defun hp-sin-r (r p)
-  "sin over a small bracket r (|r| < 1.2): increasing there."
-  (cons (car (hp-sin-taylor (hp-rd (car r) p) p))
-        (cdr (hp-sin-taylor (hp-ru (cdr r) p) p))))
+  "sin over a small bracket R (|r| < 1.2): r - r^3/3! + ..., summed once over
+the whole bracket in whole units of 2^-f (hp-alt-series), so no fractions
+need reducing.  f grows as r gets small, so the answer stays good to about P
+bits relative to r."
+  (let ((m (max (abs (car r)) (abs (cdr r)))))
+    (if (zerop m)
+        (hp-pt 0)
+        (let* ((f (hp-fix-bits m p)) (one (ash 1 f))
+               (sl (hp-units (car r) f #'floor)) (sh (hp-units (cdr r) f #'ceiling))
+               (r2 (hp-square-units sl sh one)))
+          (hp-from-units
+           (hp-alt-series sl sh sl sh (car r2) (cdr r2) one
+                          (lambda (k) (* (* 2 k) (+ (* 2 k) 1))))
+           f p)))))
 
 (defun hp-cos-r (r p)
-  "cos over a small bracket r: even, decreasing in |r|."
-  (let ((a (cond ((plusp (car r)) (car r)) ((minusp (cdr r)) (- (cdr r))) (t 0)))
-        (b (max (abs (car r)) (abs (cdr r)))))
-    (cons (car (hp-cos-taylor (hp-ru b p) p))
-          (if (zerop a) 1 (min 1 (cdr (hp-cos-taylor (hp-rd a p) p)))))))
+  "cos over a small bracket R (|r| < 1.2): 1 - r^2/2! + ..., summed once over
+the whole bracket in whole units (hp-alt-series).  cos r <= 1, so the high
+end is at most 1."
+  (let* ((f (+ p 8)) (one (ash 1 f))
+         (sl (hp-units (car r) f #'floor)) (sh (hp-units (cdr r) f #'ceiling))
+         (r2 (hp-square-units sl sh one))
+         (b (hp-alt-series one one one one (car r2) (cdr r2) one
+                           (lambda (k) (* (- (* 2 k) 1) (* 2 k))))))
+    (hp-from-units (cons (car b) (min one (cdr b))) f p)))
 
 (defun hp-sin (x p)
   "A bracket of sin(x) for the exact rational X, at P bits: X is reduced by
@@ -904,39 +935,53 @@ divisor's bracket holds 0 (needs more precision)."
           (if (evenp k) (hp/ s c p)
               (let ((b (hp/ c s p))) (and b (hp-neg b))))))))
 
-(defun hp-atan-series (x p)
-  "atan x for a rational 0 <= x <= 1/4: x - x^3/3 + x^5/5 - ...  Alternating
-with decreasing terms, so the rest is at most the next term."
-  (if (zerop x) (hp-pt 0)
-      (let ((x2 (hp-round (hp-pt (* x x)) p)) (pw (hp-pt x)) (lo 0) (hi 0)
-            (eps (* x (expt 2 (- (+ p 6))))))
-        (loop for k from 0 do
-          (let ((term (hp-scale pw (/ (if (evenp k) 1 -1) (+ (* 2 k) 1)) p)))
-            (let ((m (max (abs (car term)) (abs (cdr term)))))
-              (when (< m eps)
-                (return (cons (hp-rd (- lo m) p) (hp-ru (+ hi m) p)))))
-            (setf lo (hp-rd (+ lo (car term)) p) hi (hp-ru (+ hi (cdr term)) p))
-            (setf pw (hp* pw x2 p)))))))
+(defun hp-atan-fixed (sl sh f)
+  "atan x for every x in [SL, SH] units of 2^-F (0 <= x <= 1/4), as a bracket
+in the same units: x - x^3/3 + x^5/5 - ...  Whole units only: the powers of x
+are rounded down at the low end and up at the high end, and so are the
+terms.  Alternating with decreasing terms, so once a term is under 4 units
+the rest is at most that term."
+  (let* ((one (ash 1 f))
+         (x2l (floor (* sl sl) one)) (x2h (ceiling (* sh sh) one))
+         (pl sl) (ph sh) (lo 0) (hi 0))
+    (loop for d from 1 by 2 for plus = t then (not plus) do
+      (let ((tl (floor pl d)) (th (ceiling ph d)))
+        (when (< th 4) (return (cons (- lo th) (+ hi th))))
+        (if plus
+            (setf lo (+ lo tl) hi (+ hi th))
+            (setf lo (- lo th) hi (- hi tl)))
+        (setf pl (floor (* pl x2l) one) ph (ceiling (* ph x2h) one))))))
 
-(defun hp-atan (x p)
-  "Bracket of atan x for a rational x."
-  (cond ((zerop x) (hp-pt 0))
-        ((minusp x) (hp-neg (hp-atan (- x) p)))
-        ((> x 1)
+(defun hp-atan-b (lo hi p)
+  "Bracket of atan x for every x in [LO, HI] (rationals; atan is increasing).
+Past 1: atan x = pi/2 - atan(1/x).  Up to 1: atan x = 2 atan(x / (1 +
+sqrt(1+x^2))), twice, so the series' argument is <= tan(pi/16); then the
+series runs once over the bracket (hp-atan-fixed)."
+  (cond ((and (zerop lo) (zerop hi)) (hp-pt 0))
+        ((minusp hi) (hp-neg (hp-atan-b (- hi) (- lo) p)))
+        ((or (minusp lo) (and (<= lo 1) (> hi 1)))   ; across 0 or 1: each end
+         (cons (car (hp-atan-b lo lo p)) (cdr (hp-atan-b hi hi p))))
+        ((> lo 1)
          (let ((q (+ p 10)))
-           (hp- (hp-scale (hp-pi q) 1/2 q) (hp-atan (/ 1 x) q) q)))
+           (hp- (hp-scale (hp-pi q) 1/2 q) (hp-atan-b (/ 1 hi) (/ 1 lo) q) q)))
         (t
-         ;; atan x = 2 atan(x / (1 + sqrt(1+x^2))), twice: argument <= tan(pi/16)
          (let ((q (+ p 10)))
            (flet ((half (y dir)
                     (if (eq dir 'down)
                         (hp-rd (/ y (+ 1 (hp-sqrt-up (+ 1 (* y y)) q))) q)
                         (hp-ru (/ y (+ 1 (hp-sqrt-dn (+ 1 (* y y)) q))) q))))
-             (let ((lo (half (half (hp-rd x q) 'down) 'down))
-                   (hi (half (half (hp-ru x q) 'up) 'up)))
-               (hp-round (cons (* 4 (car (hp-atan-series lo q)))
-                               (* 4 (cdr (hp-atan-series hi q))))
-                         p)))))))
+             (let* ((l (half (half (hp-rd lo q) 'down) 'down))
+                    (h (half (half (hp-ru hi q) 'up) 'up)))
+               (if (zerop h)
+                   (hp-pt 0)
+                   (let* ((f (hp-fix-bits h q))
+                          (b (hp-atan-fixed (hp-units l f #'floor)
+                                            (hp-units h f #'ceiling) f)))
+                     (hp-from-units (cons (* 4 (car b)) (* 4 (cdr b))) f p)))))))))
+
+(defun hp-atan (x p)
+  "Bracket of atan x for a rational x."
+  (hp-atan-b x x p))
 
 ;;; More functions at a point.  Each takes an exact rational and a precision and
 ;;; returns a bracket.  Stand-ins: where a value is certainly beyond the
@@ -955,8 +1000,8 @@ with decreasing terms, so the rest is at most the next term."
         ((minusp x) (hp-neg (hp-asin (- x) p)))
         ((= x 1) (hp-scale (hp-pi (+ p 4)) 1/2 p))
         (t (let* ((q (+ p 10)) (w (* (- 1 x) (+ 1 x))))
-             (hp-round (cons (car (hp-atan (hp-rd (/ x (hp-sqrt-up w q)) q) q))
-                             (cdr (hp-atan (hp-ru (/ x (hp-sqrt-dn w q)) q) q)))
+             (hp-round (hp-atan-b (hp-rd (/ x (hp-sqrt-up w q)) q)
+                                  (hp-ru (/ x (hp-sqrt-dn w q)) q) q)
                        p)))))
 
 (defun hp-acos (x p)
@@ -964,9 +1009,8 @@ with decreasing terms, so the rest is at most the next term."
   (cond ((= x 1) (hp-pt 0))
         ((= x -1) (hp-pi p))
         (t (let* ((q (+ p 10)) (z (/ (- 1 x) (+ 1 x))))
-             (hp-round (cons (* 2 (car (hp-atan (hp-rd (hp-sqrt-dn z q) q) q)))
-                             (* 2 (cdr (hp-atan (hp-ru (hp-sqrt-up z q) q) q))))
-                       p)))))
+             (hp-scale (hp-atan-b (hp-rd (hp-sqrt-dn z q) q) (hp-ru (hp-sqrt-up z q) q) q)
+                       2 p)))))
 
 (defun hp-atan2 (y x p)
   "atan2(y, x) in [-pi, pi], for rationals, not both 0."
@@ -978,13 +1022,20 @@ with decreasing terms, so the rest is at most the next term."
           (t (hp- (hp-atan (/ y x) q) (hp-pi q) p)))))
 
 (defun hp-sinh-series (x p)
-  "sinh x for a rational 0 < x <= 1/2: x + x^3/3! + ...  The rest after the
+  "sinh x for a rational 0 < x <= 1/2: x + x^3/3! + ..., in whole units of
+2^-f (f grows as x gets small).  All terms are > 0, and the rest after the
 terms used is at most 2 times the next term."
-  (let ((x2 (* x x)) (lo x) (hi x) (term (hp-pt x)) (eps (* x (expt 2 (- (+ p 6))))))
-    (loop for k from 1 do
-      (setf term (hp-scale term (/ x2 (* (* 2 k) (+ (* 2 k) 1))) p))
-      (when (< (cdr term) eps) (return (cons lo (hp-ru (+ hi (* 2 (cdr term))) p))))
-      (setf lo (hp-rd (+ lo (car term)) p) hi (hp-ru (+ hi (cdr term)) p)))))
+  (let* ((f (hp-fix-bits x p)) (one (ash 1 f))
+         (sl (hp-units x f #'floor)) (sh (hp-units x f #'ceiling))
+         (x2l (floor (* sl sl) one)) (x2h (ceiling (* sh sh) one))
+         (lo sl) (hi sh) (tl sl) (th sh))
+    (hp-from-units
+     (loop for k from 1 do
+       (let ((d (* (* 2 k) (+ (* 2 k) 1) one)))
+         (setf tl (floor (* tl x2l) d) th (ceiling (* th x2h) d)))
+       (when (< th 4) (return (cons lo (+ hi (* 2 th)))))
+       (setf lo (+ lo tl) hi (+ hi th)))
+     f p)))
 
 (defun hp-sinh (x p)
   "sinh x: series near 0, else (E - 1/E)/2 with E = e^x (increasing in E)."
@@ -1604,7 +1655,8 @@ test with a 400-digit pi.)"
    a minimum (value -1) is at c = -1/2 for sin, 1 for cos.
    If one might lie in [a,b], the matching end is exactly 1 or -1.
 3. otherwise the ends of the range come from the values at the two ends,
-   because between extremes the function is monotone."
+   because between extremes the function is monotone.  Each end's value is
+   found once for both directions (hp-ziv-both), and a point once in all."
   (let ((fl (fl-p a b)))
     (if (inf-p a b)
         (round-pair -1 1 fl)
@@ -1614,9 +1666,13 @@ test with a 400-digit pi.)"
               (round-pair -1 1 fl)
               (let ((has-max (lattice-point-p ra rb (if (eq fn 'sin) 1/2 0) 2))
                     (has-min (lattice-point-p ra rb (if (eq fn 'sin) -1/2 1) 2)))
-                (round-pair (if has-min -1 (xmin (pdn f ra) (pdn f rb)))
-                     (if has-max 1 (xmax (pup f ra) (pup f rb)))
-                     fl)))))))
+                (if (and has-min has-max)
+                    (round-pair -1 1 fl)
+                    (let* ((va (hp-ziv-both (lambda (p) (funcall f ra p))))
+                           (vb (if (= ra rb) va (hp-ziv-both (lambda (p) (funcall f rb p))))))
+                      (round-pair (if has-min -1 (xmin (car va) (car vb)))
+                                  (if has-max 1 (xmax (cdr va) (cdr vb)))
+                                  fl)))))))))
 
 (def-interval-op interval-sin (a b)
   "sin of X.  Exactly -1 or 1 when X contains a minimum or maximum; an
@@ -1635,25 +1691,33 @@ the two branches is everything)."
     (if (or (inf-p a b)
             (lattice-point-p (rational a) (rational b) 1/2 1))
         (list 'minf 'inf)
-        (round-pair (pdn #'hp-tan (rational a)) (pup #'hp-tan (rational b)) fl))))
+        (if (= (rational a) (rational b))
+            (point-both #'hp-tan a fl)
+            (round-pair (pdn #'hp-tan (rational a)) (pup #'hp-tan (rational b)) fl)))))
 
 (def-interval-op interval-asin (a b)
   "asin of the part of X in [-1, 1]."
-  (if (or (x< b -1) (x< 1 a))
-      nil
-      (round-pair (pdn #'hp-asin (ex (xmax a -1))) (pup #'hp-asin (ex (xmin b 1))) (fl-p a b))))
+  (cond ((or (x< b -1) (x< 1 a)) nil)
+        ((and (numberp a) (numberp b) (= (ex a) (ex b)))
+         (point-both #'hp-asin a (fl-p a b)))
+        (t (round-pair (pdn #'hp-asin (ex (xmax a -1))) (pup #'hp-asin (ex (xmin b 1)))
+                       (fl-p a b)))))
 
 (def-interval-op interval-acos (a b)
   "acos of the part of X in [-1, 1] (decreasing)."
-  (if (or (x< b -1) (x< 1 a))
-      nil
-      (round-pair (pdn #'hp-acos (ex (xmin b 1))) (pup #'hp-acos (ex (xmax a -1))) (fl-p a b))))
+  (cond ((or (x< b -1) (x< 1 a)) nil)
+        ((and (numberp a) (numberp b) (= (ex a) (ex b)))
+         (point-both #'hp-acos a (fl-p a b)))
+        (t (round-pair (pdn #'hp-acos (ex (xmin b 1))) (pup #'hp-acos (ex (xmax a -1)))
+                       (fl-p a b)))))
 
 (def-interval-op interval-atan (a b)
   "atan of X; atan(minf) = -pi/2, atan(inf) = pi/2 (as rounded doubles)."
+  (if (and (numberp a) (numberp b) (= (ex a) (ex b)))
+      (point-both #'hp-atan a (fl-p a b))
   (round-pair (if (eq a 'minf) (- (half-pi-up)) (pdn #'hp-atan (ex a)))
        (if (eq b 'inf) (half-pi-up) (pup #'hp-atan (ex b)))
-       (fl-p a b)))
+       (fl-p a b))))
 
 (defun atan2-point (y x dir q3)
   "atan2(y, x) at a corner, rounded in DIR.  Infinite coordinates are limits.
@@ -1671,6 +1735,14 @@ the limit from below, -pi (the cut along the negative x-axis)."
           ((eq dir 'down) (pdn #'hp-atan2 (rational y) (rational x)))
           (t (pup #'hp-atan2 (rational y) (rational x))))))
 
+(defun atan2-point-both (y x q3)
+  "atan2-point rounded down and up, as (down . up), from one run of Ziv's
+loop where a run is needed."
+  (if (or (symbolp x) (symbolp y) (and (zerop x) (zerop y))
+          (and q3 (x= y 0) (x< x 0)))
+      (cons (atan2-point y x 'down q3) (atan2-point y x 'up q3))
+      (hp-ziv-both (lambda (p) (hp-atan2 (rational y) (rational x) p)))))
+
 (def-interval-op interval-atan2 (a b c d)
   "atan2(Y, X), the angle of the point (x, y), in [-pi, pi].  Arguments: Y
 first (a b), then X (c d), as in the standard.  (0, 0) is undefined; the
@@ -1682,7 +1754,7 @@ extremes at corners (a corner at the origin is left out)."
                      (when (x< a 0) (list (list a (xmin b 0) :neg)))))
          (xs (append (when (x<= 0 d) (list (list (xmax c 0) d :pos)))
                      (when (x< c 0) (list (list c (xmin d 0) :neg)))))
-         (los nil) (his nil))
+         (los nil) (his nil) (done nil))     ; done: ((y x q3) . (down . up))
     (dolist (yp ys)
       (dolist (xp xs)
         (let ((q3 (and (eq (third yp) :neg) (eq (third xp) :neg))))
@@ -1690,8 +1762,13 @@ extremes at corners (a corner at the origin is left out)."
             (dolist (x (list (first xp) (second xp)))
               (unless (or (and (x= x 0) (x= y 0))
                           (and (symbolp x) (symbolp y)))
-                (push (atan2-point y x 'down q3) los)
-                (push (atan2-point y x 'up q3) his)))))))
+                (let* ((key (list y x q3))
+                       (v (or (cdr (assoc key done :test #'equal))
+                              (let ((v (atan2-point-both y x q3)))
+                                (push (cons key v) done)
+                                v))))
+                  (push (car v) los)
+                  (push (cdr v) his))))))))
     (if (null los)
         nil
         (round-pair (reduce #'xmin los) (reduce #'xmax his) fl))))
